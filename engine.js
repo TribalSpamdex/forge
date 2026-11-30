@@ -307,7 +307,7 @@ function adaptedPlan(p,day,history=[],check={},recent=[],date=null,checks=[],gym
  if(r.level==="rest")return [];
  const block=date?trainingBlock(history,checks,date):{phase:"build",factor:1};
  return (block.phase==="recovery"?plan(safe,day):reviewedPlan(safe,day,history,checks,date)).map(x=>{const local=gymId===null?history:history.filter(h=>(h.gymId||"main")===gymId||h.cleared||h.pain).map(h=>(h.gymId||"main")===gymId||h.cleared?h:{...h,sets:[]});const t=target(x,local,r.level==="reduced"?"poor":"good");
- const muscle=muscleRecovery(history,date,check.soreMuscles||[])[x.muscle];
+ const muscle=check.forecast?null:muscleRecovery(history,date,check.soreMuscles||[])[x.muscle];
  const down=r.level==="reduced"||t.status==="decline"||block.phase==="recovery"||muscle?.level==="caution";
  return {...x,sets:down?Math.max(1,Math.floor(x.sets*.65)):x.sets,rir:down||x.support?4:2,adapted:down,recoveryReason:muscle?.level==="caution"?muscle.note:""};
  });
