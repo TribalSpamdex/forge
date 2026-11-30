@@ -82,7 +82,7 @@ const muscles=[...new Set(library.map(x=>x.muscle))],equipment=[...new Set(libra
 const defaults=()=>({name:"",age:"",weight:"",height:"",experience:"new",work:"active",minutes:45,cardio:20,days:[1,2,4,5],muscles:Object.fromEntries(muscles.map(m=>[m,"develop"])),equipment:[...equipment],excluded:[],preferred:[],unavailable:[]});
 const eligible=(p,x)=>p.muscles[x.muscle]&&p.muscles[x.muscle]!=="exclude"&&p.equipment.includes(x.equipment)&&!p.excluded.includes(x.id)&&!(p.unavailable||[]).includes(x.id);
 const rank=(p,x)=> (p.preferred.includes(x.id)?100:0)+({Machine:8,Cable:7,Dumbbells:6,Smith:5,Barbell:4,Bands:3,Bodyweight:2}[x.equipment]||0);
-function plan(p,day){
+function basePlan(p,day){
  const idx=p.days.indexOf(day);if(idx<0)return [];
  const all=library.filter(x=>eligible(p,x)),upper=all.some(x=>x.pattern!=="lower"&&x.pattern!=="core"),lower=all.some(x=>x.pattern==="lower");
  let group=lower&&upper?(idx%2===0?["push","pull","core"]:["lower","core"]):lower?["lower","core"]:idx%2===0?["push","core"]:["pull","core"];
@@ -96,6 +96,26 @@ function plan(p,day){
  for(let m of unique){let a=candidates(m);if(a.length){let first=a[0];if(idx>=2&&!p.preferred.includes(first.id)){let alt=a.find(x=>x.movement!==first.movement&&!isolation(x)&&rank(p,x)>=rank(p,first)-3);if(alt)first=alt}add(first)}}
  for(let m of unique){if(p.muscles[m]==="maintain"||m==="Core")continue;let a=candidates(m),prev=out.find(x=>x.muscle===m);if(!prev)continue;let alt=a.find(x=>x.movement!==prev.movement);if(alt)add(alt,true)}
  return out;
+}
+function plan(p,day){
+ const dates=[...new Set(p.days)].sort((a,b)=>(a+6)%7-(b+6)%7);
+ if(dates.length!==5)return basePlan({...p,days:dates},day);
+ if(!dates.includes(day))return [];
+ // Redistribute existing weekly working sets over five days, rather than adding volume.
+ // The middle selected day is a short, lower-volume support session.
+ const support=dates[2],baseDays=dates.filter(d=>d!==support),base={...p,days:baseDays};
+ const schedules=Object.fromEntries(baseDays.map(d=>[d,basePlan(base,d).map(x=>({...x}))]));
+ const donors=baseDays.flatMap(d=>schedules[d].map(x=>({day:d,x})));
+ const distance=d=>Math.min((d-support+7)%7,(support-d+7)%7);
+ donors.sort((a,b)=>Number(p.muscles[b.x.muscle]==="priority")-Number(p.muscles[a.x.muscle]==="priority")||Number(isolation(b.x))-Number(isolation(a.x))||distance(b.day)-distance(a.day));
+ const supportPlan=[],used=new Set(),muscleUsed=new Set();let remaining=Math.max(15,Math.min(120,Number(p.minutes)||45))-4;
+ for(const donor of donors){
+   const x=donor.x;if(x.sets<2||muscleUsed.has(x.muscle)||supportPlan.length>=6)continue;
+   const cost=2+(isolation(x)?1.7:2.5);if(cost>remaining)continue;
+   x.sets--;remaining-=cost;muscleUsed.add(x.muscle);used.add(x.id);
+   supportPlan.push({...x,sets:1,support:true,min:Math.max(10,x.min),max:Math.max(15,x.max)});
+ }
+ return day===support?supportPlan:schedules[day]||[];
 }
 function target(x,history,recovery="good"){
  let records=history.filter(h=>h.id===x.id&&h.sets.some(s=>s.done&&!s.warm)).slice(-5),last=records.at(-1),pain=history.slice().reverse().find(h=>h.id===x.id)?.pain;
