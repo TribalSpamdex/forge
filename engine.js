@@ -81,9 +81,11 @@ function movement(x){
 function isolation(x){return /fly|isolation|raise|curl|extension|pushdown|rotation|flexion|stability|forearm|abduction/.test(movement(x))&&!["hip-extension","knee-dominant"].includes(movement(x))}
 library.forEach(x=>{x.movement=movement(x);if(x.muscle==="Shoulders"&&x.movement==="rear-delt")x.pattern="pull";x.rest=isolation(x)?90:150;});
 const muscles=[...new Set(library.map(x=>x.muscle))],equipment=[...new Set(library.map(x=>x.equipment))];
-const defaults=()=>({name:"",age:"",weight:"",height:"",experience:"new",work:"active",minutes:45,cardio:20,days:[1,2,4,5],muscles:Object.fromEntries(muscles.map(m=>[m,"develop"])),equipment:[...equipment],excluded:[],preferred:[],unavailable:[]});
+const defaults=()=>({goal:"balanced",name:"",age:"",weight:"",height:"",experience:"new",work:"active",minutes:45,cardio:20,days:[1,2,4,5],muscles:Object.fromEntries(muscles.map(m=>[m,"develop"])),equipment:[...equipment],excluded:[],preferred:[],unavailable:[]});
 const eligible=(p,x)=>p.muscles[x.muscle]&&p.muscles[x.muscle]!=="exclude"&&p.equipment.includes(x.equipment)&&!p.excluded.includes(x.id)&&!(p.unavailable||[]).includes(x.id);
 const rank=(p,x)=> (p.preferred.includes(x.id)?100:0)+({Machine:8,Cable:7,Dumbbells:6,Smith:5,Barbell:4,Bands:3,Bodyweight:2}[x.equipment]||0);
+const goals=["balanced","strength","muscle","fitness"];
+function repRange(p,x){let iso=isolation(x);switch(p.goal){case "strength":return iso?[10,15]:[6,10];case "muscle":return iso?[12,18]:[8,12];case "fitness":return iso?[12,20]:[10,15];default:return iso?[12,18]:[8,12]}}
 function basePlan(p,day){
  const idx=p.days.indexOf(day);if(idx<0)return [];
  const all=library.filter(x=>eligible(p,x)),upper=all.some(x=>x.pattern!=="lower"&&x.pattern!=="core"),lower=all.some(x=>x.pattern==="lower");
@@ -93,7 +95,7 @@ function basePlan(p,day){
  let unique=[...new Set(pool.map(x=>x.muscle))].sort((a,b)=>Number(p.muscles[b]==="priority")-Number(p.muscles[a]==="priority")||priorities.indexOf(a)-priorities.indexOf(b));
  if(group.includes("push")&&group.includes("pull")&&unique.includes("Chest")&&unique.includes("Back")&&idx>=2){let a=unique.indexOf("Chest"),b=unique.indexOf("Back");if(p.muscles.Chest===p.muscles.Back)[unique[a],unique[b]]=[unique[b],unique[a]]}
  const budget=Math.max(15,Math.min(120,Number(p.minutes)||45)),out=[];let remaining=budget-4;
- function add(x,extra=false){let sets=p.muscles[x.muscle]==="maintain"||p.experience==="new"?2:3;if(extra)sets=2;let cost=2+sets*(isolation(x)?1.7:2.5);if(cost>remaining||out.length>=8)return false;remaining-=cost;out.push({...x,sets,min:isolation(x)?12:8,max:isolation(x)?18:12});return true}
+ function add(x,extra=false){let sets=p.muscles[x.muscle]==="maintain"||p.experience==="new"||p.goal==="fitness"?2:3;if(extra)sets=2;let cost=2+sets*(isolation(x)?1.7:2.5);if(cost>remaining||out.length>=8)return false;remaining-=cost;let [min,max]=repRange(p,x);out.push({...x,sets,min,max});return true}
  function candidates(m){return pool.filter(x=>x.muscle===m&&!out.some(y=>y.id===x.id)).sort((a,b)=>rank(p,b)-rank(p,a)+Number(!isolation(b))*3-Number(!isolation(a))*3)}
  for(let m of unique){let a=candidates(m);if(a.length){let first=a[0];if(idx>=2&&!p.preferred.includes(first.id)){let alt=a.find(x=>x.movement!==first.movement&&!isolation(x)&&rank(p,x)>=rank(p,first)-3);if(alt)first=alt}add(first)}}
  for(let m of unique){if(p.muscles[m]==="maintain"||m==="Core")continue;let a=candidates(m),prev=out.find(x=>x.muscle===m);if(!prev)continue;let alt=a.find(x=>x.movement!==prev.movement);if(alt)add(alt,true)}
@@ -203,7 +205,7 @@ function weeklyReview(p,history=[],checks=[],date){
  for(const m of muscles){
   if(p.muscles[m]==="exclude"||p.muscles[m]==="maintain"||adjustments[m])continue;
   const items=library.filter(x=>x.muscle===m&&eligible(p,x));
-  const statuses=items.map(x=>{const h=[...prior,...recent].filter(r=>r.id===x.id&&!r.support&&!r.adapted);if(h.length<3||!recent.some(r=>r.id===x.id))return null;const latest=h.at(-1),sets=latest.sets.filter(s=>s.done&&!s.warm),count=Math.min(3,sets.length);if(count<1)return null;return target({...x,sets:count,min:isolation(x)?12:8,max:isolation(x)?18:12},h).status}).filter(Boolean);
+  const statuses=items.map(x=>{const h=[...prior,...recent].filter(r=>r.id===x.id&&!r.support&&!r.adapted);if(h.length<3||!recent.some(r=>r.id===x.id))return null;const latest=h.at(-1),sets=latest.sets.filter(s=>s.done&&!s.warm),count=Math.min(3,sets.length);if(count<1)return null;return target({...x,sets:count,min:repRange(p,x)[0],max:repRange(p,x)[1]},h).status}).filter(Boolean);
   if(statuses.includes("decline")&&load[m].direct>=3){adjustments[m]=-1;reasons[m]="Repeated comparable performance decline";continue}
   if(fatigue===0&&new Set(checks.filter(c=>c.date>=a&&c.date<start&&c.level==="normal").map(c=>c.date)).size>=required&&statuses.includes("progress")&&!statuses.some(v=>["decline","reduce","pain"].includes(v))&&load[m].direct>=2&&load[m].equivalent<12&&load[m].direct<=old[m].direct+1){adjustments[m]=1;reasons[m]="Consistent attendance, reserve and manageable workload"}
  }
@@ -256,6 +258,25 @@ function personalBests(history,id){
  const maxReps=work.reduce((a,b)=>!a||Number(b.reps)>Number(a.reps)?b:a,null);
  return {heaviest,maxReps,records:work.length};
 }
+
+// Weight trends use weekly mean weights from at least three distinct days per week.
+// No automatic calorie targets or body-fat estimates.
+function weightReview(history=[],date){
+ const start=weekStart(date);if(!start)return null;
+ const a=shiftDate(start,-7),b=shiftDate(start,-14);
+ const daily=new Map();for(const h of history)if(Number(h.kg)>=30&&Number(h.kg)<=350&&h.date<start)daily.set(h.date,Number(h.kg));
+ const values=(lo,hi)=>[...daily].filter(([d])=>d>=lo&&d<hi).map(([,v])=>v);
+ const recent=values(a,start),prior=values(b,a);
+ if(recent.length<3||prior.length<3)return {status:"baseline",note:"At least three weigh-ins on separate days in each of two completed weeks are needed for a comparison."};
+ const mean=v=>v.reduce((n,x)=>n+x,0)/v.length,now=mean(recent),old=mean(prior),change=now-old,pct=change/old*100;
+ return {status:"trend",recent:now,prior:old,change,pct,note:Math.abs(pct)>1?"A large short-term change may reflect fluid changes. Avoid reacting to one week; seek advice for unexpected persistent changes.":"Review the trend alongside training performance and recovery, rather than judging individual weigh-ins."};
+}
+function goalGuidance(p){return {balanced:"Build strength and aerobic fitness with a repeatable routine.",strength:"Prioritise controlled compound movements and adequate rest. No maximal lifts required.",muscle:"Prioritise consistent working sets and controlled repetitions, with gradual progression.",fitness:"Use manageable strength volume and regular conversational cardio."}[p.goal||"balanced"]||"Build a repeatable routine."}
+function sessionSummary(entries=[],cardio=null,replaced=[]){
+ const sets=entries.flatMap(x=>x.sets||[]),planned=sets.filter(s=>!s.warm).length,done=sets.filter(s=>!s.warm&&s.done).length;
+ const prior=replaced.flatMap(x=>x.sets||[]).filter(s=>!s.warm&&s.done).length;
+ return {planned:planned+prior,done:done+prior,exercises:entries.length,finished:entries.filter(x=>x.sets.some(s=>!s.warm)&&x.sets.filter(s=>!s.warm).every(s=>s.done)).length,cardioDone:cardio?.status==="completed",cardioPlanned:!!cardio?.plan?.type};
+}
 function adaptedPlan(p,day,history=[],check={},recent=[],date=null,checks=[]){
  const latest=new Map();for(const h of history)latest.set(h.id,h);
  const blocked=[...latest.values()].filter(h=>h.pain).map(h=>h.id);
@@ -300,5 +321,5 @@ const cues={
  "forearm":"Use light controlled resistance. Keep the wrist movement within a comfortable range."
 };
 function guidance(x){return cues[x.movement||movement(x)]||"Use controlled repetitions through a comfortable range. Stop if painful."}
-return {library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests};
+return {library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange};
 })();
