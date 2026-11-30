@@ -60,6 +60,7 @@ const rows=[
 ["Glutes","lower","Bands","Band glute bridge|Band hip abduction"]
 ];
 rows.push(...[["Chest","push","Machine","Plate loaded horizontal chest press|Plate loaded incline chest press|Plate loaded decline chest press|Single arm chest press machine|Standing chest press machine|Machine chest fly"],["Chest","push","Cable","Incline cable press|Decline cable press|Supine cable fly|Single arm cable fly|Seated cable fly"],["Chest","push","Dumbbells","Dumbbell floor press|Single arm dumbbell bench press|Dumbbell squeeze press"],["Back","pull","Machine","Plate loaded high row|Plate loaded low row|Iso lateral pulldown|Iso lateral chest supported row|Machine pullover|Wide grip seated row machine|Neutral grip seated row machine|T bar row machine"],["Back","pull","Cable","Close grip pulldown|Half kneeling single arm pulldown|Standing cable row|Chest supported cable row|High cable row|Rope pullover"],["Back","pull","Dumbbells","Seal dumbbell row|Neutral grip chest supported dumbbell row|Two arm dumbbell row"],["Shoulders","push","Machine","Plate loaded shoulder press|Iso lateral shoulder press|Seated rear delt machine|Single arm lateral raise machine"],["Shoulders","push","Cable","Seated cable lateral raise|Single arm cable rear delt fly|Cross body cable rear delt fly|High cable face pull"],["Shoulders","push","Dumbbells","Standing dumbbell shoulder press|Single arm seated dumbbell press|Lean away lateral raise|Seated dumbbell lateral raise|Side lying lateral raise|Incline rear delt raise"],["Biceps","pull","Machine","Single arm preacher curl machine|Plate loaded preacher curl"],["Biceps","pull","Cable","EZ attachment cable curl|Straight bar cable curl|Bayesian cable curl|Reverse grip cable curl|Seated cable curl"],["Biceps","pull","Dumbbells","Cross body hammer curl|Zottman curl|Standing supinating curl|Seated hammer curl"],["Triceps","push","Machine","Plate loaded dip machine|Single arm triceps extension machine|Assisted dip"],["Triceps","push","Cable","Reverse grip pushdown|Cross body cable extension|Lying cable triceps extension|Seated overhead cable extension"],["Triceps","push","Dumbbells","Neutral grip dumbbell floor press|Cross body dumbbell extension|Incline dumbbell skull crusher"],["Forearms","pull","Cable","Behind back cable wrist curl|Cable wrist extension"],["Forearms","pull","Dumbbells","Dumbbell pronation|Dumbbell supination|Seated wrist extension"],["Core","core","Bodyweight","Bent knee crunch|Heel taps|Seated knee tuck|Alternating toe touch|Standing cross body crunch|Side crunch"],["Core","core","Cable","Kneeling rope crunch|Standing cable crunch|Low to high woodchop|High to low woodchop"],["Core","core","Machine","Seated abdominal crunch|Kneeling abdominal crunch machine"],["Quadriceps","lower","Machine","45 degree leg press|Plate loaded leg extension|Single leg extension|V squat machine|Leverage squat machine|Vertical leg press"],["Quadriceps","lower","Dumbbells","Heel elevated goblet squat|Dumbbell walking lunge|Dumbbell lateral lunge|Dumbbell Bulgarian split squat"],["Quadriceps","lower","Smith","Smith front squat|Smith reverse lunge|Smith heel elevated squat"],["Hamstrings","lower","Machine","Single leg seated curl|Single leg lying curl|Nordic curl assisted machine"],["Hamstrings","lower","Cable","Standing cable leg curl|Prone cable leg curl"],["Glutes","lower","Machine","Plate loaded hip thrust|Standing hip extension machine|Seated hip abduction"],["Glutes","lower","Dumbbells","Dumbbell hip thrust|Dumbbell glute bridge"],["Glutes","lower","Smith","Smith hip thrust|Smith glute bridge"],["Calves","lower","Machine","Horizontal leg press calf raise|Donkey calf raise machine|Single leg calf raise machine"],["Calves","lower","Bodyweight","Standing bodyweight calf raise|Single leg bodyweight calf raise"],["Calves","lower","Dumbbells","Seated dumbbell calf raise"],["Back","pull","Bands","Band single arm row|Band straight arm pulldown|Band high row"],["Shoulders","push","Bands","Band reverse fly|Band face pull"],["Core","core","Bands","Band Pallof press|Band woodchop"],["Triceps","push","Bands","Band kickback|Band single arm pushdown"]]);
+rows.push(...[["Chest","push","Machine","Independent arm flat chest press|Independent arm incline press|Standing plate loaded chest press"],["Chest","push","Dumbbells","Incline neutral grip dumbbell press|Decline neutral grip dumbbell press|Incline dumbbell squeeze press|Alternating dumbbell bench press|Single arm dumbbell floor press"],["Chest","push","Cable","Standing alternating cable press|Half kneeling single arm cable press|Incline single arm cable press|Low cable cross-over|High cable cross-over"],["Chest","push","Barbell","Paused bench press|Spoto press|Barbell floor press"],["Chest","push","Bodyweight","Deficit push-up|Ring push-up|Suspension chest press|Kneeling push-up"],["Back","pull","Machine","Independent arm high row|Independent arm low row|Plate loaded wide grip pulldown|Assisted neutral grip pull-up"],["Back","pull","Cable","Supinated seated cable row|Rope seated cable row|Standing single arm high row|Kneeling straight arm pulldown|Single arm lat prayer"],["Back","pull","Dumbbells","Kneeling bench supported dumbbell row|Elbows out dumbbell row|Dumbbell seal row wide grip"],["Back","pull","Barbell","Underhand barbell row|Chest supported barbell row|Meadows row|Barbell seal row"],["Back","pull","Bodyweight","Neutral grip pull-up|Wide grip pull-up|Suspension row|Feet elevated inverted row"],["Shoulders","push","Cable","Low pulley single arm lateral raise|Cross body cable lateral raise|Half kneeling cable shoulder press|Rope front raise"],["Shoulders","push","Dumbbells","Standing Arnold press|Dumbbell scaption raise|Seated rear delt fly|Prone incline Y raise"],["Shoulders","push","Barbell","Push press|Single arm landmine press|Half kneeling landmine press"],["Biceps","pull","Dumbbells","Prone incline dumbbell curl|Single arm concentration hammer curl|Standing alternating hammer curl"],["Biceps","pull","Barbell","Wide grip EZ curl|Close grip EZ curl|Barbell drag curl"],["Biceps","pull","Cable","Dual cable high curl|Face away single arm cable curl|Cable drag curl"],["Triceps","push","Cable","Dual rope overhead extension|Single arm reverse grip pushdown|Straight bar overhead extension|Incline cable skull crusher"],["Triceps","push","Dumbbells","Tate press|Dumbbell rolling triceps extension|Single dumbbell lying extension"],["Triceps","push","Bodyweight","Diamond push-up|Bodyweight triceps extension on bar"],["Forearms","pull","Dumbbells","Dumbbell wrist radial deviation|Dumbbell wrist ulnar deviation|Dumbbell finger curl"],["Forearms","pull","Barbell","Behind back barbell wrist curl|Barbell finger curl"],["Core","core","Bodyweight","Bent knee reverse crunch|Alternating dead bug|Hanging straight leg raise|Stability ball crunch|V-up|Alternating V-up"],["Core","core","Cable","Half kneeling Pallof press|Seated cable woodchop|Standing anti-rotation cable press"],["Quadriceps","lower","Machine","Single leg horizontal press|Sissy squat machine|Plate loaded belt squat"],["Quadriceps","lower","Barbell","Zercher squat|Paused front squat|High bar squat|Barbell reverse lunge"],["Quadriceps","lower","Bodyweight","Supported split squat|Bodyweight lateral lunge|Cyclist squat"],["Hamstrings","lower","Bodyweight","Nordic hamstring curl|Sliding leg curl|Single leg sliding curl"],["Hamstrings","lower","Barbell","Stiff leg deadlift|Deficit Romanian deadlift"],["Glutes","lower","Machine","Standing hip abduction machine|Prone hip extension machine"],["Glutes","lower","Bodyweight","Frog pump|Quadruped hip extension|Side lying hip abduction"],["Glutes","lower","Dumbbells","Single leg dumbbell hip thrust|Dumbbell sumo squat"],["Calves","lower","Machine","Calf raise on hack squat|Single leg seated calf raise"],["Calves","lower","Bands","Band seated calf press|Band standing calf raise"]]);
 const library=rows.flatMap(([muscle,pattern,equipment,names])=>names.split("|").map(name=>({id:name.toLowerCase().replace(/[^a-z0-9]+/g,"-"),name,muscle,pattern,equipment})));
 function movement(x){
  const n=x.name.toLowerCase();
@@ -77,7 +78,7 @@ function movement(x){
  default:return "forearm";
  }}
 function isolation(x){return /fly|isolation|raise|curl|extension|pushdown|rotation|flexion|stability|forearm|abduction/.test(movement(x))&&!["hip-extension","knee-dominant"].includes(movement(x))}
-library.forEach(x=>{x.movement=movement(x);x.rest=isolation(x)?90:150;});
+library.forEach(x=>{x.movement=movement(x);if(x.muscle==="Shoulders"&&x.movement==="rear-delt")x.pattern="pull";x.rest=isolation(x)?90:150;});
 const muscles=[...new Set(library.map(x=>x.muscle))],equipment=[...new Set(library.map(x=>x.equipment))];
 const defaults=()=>({name:"",age:"",weight:"",height:"",experience:"new",work:"active",minutes:45,cardio:20,days:[1,2,4,5],muscles:Object.fromEntries(muscles.map(m=>[m,"develop"])),equipment:[...equipment],excluded:[],preferred:[],unavailable:[]});
 const eligible=(p,x)=>p.muscles[x.muscle]&&p.muscles[x.muscle]!=="exclude"&&p.equipment.includes(x.equipment)&&!p.excluded.includes(x.id)&&!(p.unavailable||[]).includes(x.id);
@@ -184,13 +185,54 @@ function readiness(check={},recent=[]){
  if(check.manualPoor||tired||sore||flags.length>=2||repeated&&flags.length)return {level:"reduced",flags:flags.length?flags:["Reported poor recovery"],factor:.65,note:"Reduce working sets, keep 3–4 reps in reserve and keep cardio easy. Rest if needed."};
  return {level:"normal",flags,factor:1,note:"Train as planned if you feel well. Adjust effort if your condition changes."};
 }
-function adaptedPlan(p,day,history=[],check={},recent=[]){
+
+// Review only completed calendar weeks; decisions stay stable throughout the current week.
+function weekStart(date){const d=new Date(date+"T12:00:00Z");if(!Number.isFinite(+d))return null;d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10)}
+function shiftDate(date,n){const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
+function weeklyReview(p,history=[],checks=[],date){
+ const start=weekStart(date);if(!start)return {status:"baseline",adjustments:{},note:"Establish a training baseline."};
+ const a=shiftDate(start,-7),b=shiftDate(start,-14),recent=history.filter(h=>h.date>=a&&h.date<start),prior=history.filter(h=>h.date>=b&&h.date<a);
+ const completed=h=>h.filter(r=>totals(r.sets||[]).sets>0);
+ const recentDays=new Set(completed(recent).map(h=>h.date)).size,priorDays=new Set(completed(prior).map(h=>h.date)).size;
+ const required=Math.max(2,Math.ceil(p.days.length*.75));
+ const fatigue=checks.filter(c=>c.date>=a&&c.date<start&&["reduced","rest"].includes(c.level)).length;
+ const load=muscleLoad(recent),old=muscleLoad(prior),adjustments={},reasons={};
+ if(fatigue>=3){for(const m of muscles)if(p.muscles[m]!=="exclude"&&load[m].direct>=3){adjustments[m]=-1;reasons[m]="Repeated poor recovery"}}
+ if(recentDays<required||priorDays<required)return {status:fatigue>=3?"recover":"baseline",adjustments,reasons,recentDays,priorDays,note:fatigue>=3?"Repeated poor recovery: reduce next week's workload conservatively.":"Two sufficiently logged weeks are needed before adding volume."};
+ for(const m of muscles){
+  if(p.muscles[m]==="exclude"||p.muscles[m]==="maintain"||adjustments[m])continue;
+  const items=library.filter(x=>x.muscle===m&&eligible(p,x));
+  const statuses=items.map(x=>{const h=[...prior,...recent].filter(r=>r.id===x.id&&!r.support&&!r.adapted);if(h.length<3||!recent.some(r=>r.id===x.id))return null;const latest=h.at(-1),sets=latest.sets.filter(s=>s.done&&!s.warm),count=Math.min(3,sets.length);if(count<1)return null;return target({...x,sets:count,min:isolation(x)?12:8,max:isolation(x)?18:12},h).status}).filter(Boolean);
+  if(statuses.includes("decline")&&load[m].direct>=3){adjustments[m]=-1;reasons[m]="Repeated comparable performance decline";continue}
+  if(fatigue===0&&statuses.includes("progress")&&!statuses.some(v=>["decline","reduce","pain"].includes(v))&&load[m].direct>=2&&load[m].equivalent<12&&load[m].direct<=old[m].direct+1){adjustments[m]=1;reasons[m]="Consistent attendance, reserve and manageable workload"}
+ }
+ return {status:Object.values(adjustments).includes(-1)?"recover":Object.values(adjustments).includes(1)?"progress":"maintain",adjustments,reasons,recentDays,priorDays,note:"Completed-week review: adjust at most one direct set per muscle; respect time and recovery."};
+}
+function reviewedPlan(p,day,history,checks,date){
+ const baseline=plan(p,day);if(!date)return baseline;
+ const review=weeklyReview(p,history,checks,date);
+ const schedules=p.days.map(d=>({day:d,items:plan(p,d)}));
+ for(const [m,delta] of Object.entries(review.adjustments)){
+  const choices=schedules.flatMap(r=>r.items.filter(x=>x.muscle===m&&!x.support).map(x=>({r,x})));
+  if(delta<0){const best=choices.filter(c=>c.x.sets>1).sort((a,b)=>b.x.sets-a.x.sets)[0];if(best){best.x.sets--;best.x.volumeAdjustment=-1}}
+  else if(delta>0){const best=choices.filter(c=>c.x.sets<4&&4+c.r.items.reduce((v,x)=>v+2+x.sets*(isolation(x)?1.7:2.5),0)+(isolation(c.x)?1.7:2.5)<=Number(p.minutes)).sort((a,b)=>a.x.sets-b.x.sets)[0];if(best){best.x.sets++;best.x.volumeAdjustment=1}}
+ }
+ return schedules.find(r=>r.day===day)?.items||[];
+}
+function loadRecommendation(x,history,step,recovery="good"){
+ const t=target(x,history,recovery),w=t.weight,inc=Number(step);
+ if(w===null||!Number.isFinite(w)||w<=0||!Number.isFinite(inc)||inc<=0||inc>50||x.support||x.adapted||recovery!=="good")return {...t,suggested:null};
+ if(t.status==="progress"&&inc/w<=.10)return {...t,suggested:Math.round((w+inc)*100)/100};
+ if(t.status==="reduce"&&inc<w&&inc/w<=.20)return {...t,suggested:Math.round((w-inc)*100)/100};
+ return {...t,suggested:null};
+}
+function adaptedPlan(p,day,history=[],check={},recent=[],date=null,checks=[]){
  const latest=new Map();for(const h of history)latest.set(h.id,h);
  const blocked=[...latest.values()].filter(h=>h.pain).map(h=>h.id);
  const safe={...p,unavailable:[...new Set([...(p.unavailable||[]),...blocked])]};
  const r=readiness(check,recent);
  if(r.level==="rest")return [];
- return plan(safe,day).map(x=>{const t=target(x,history,r.level==="reduced"?"poor":"good");
+ return reviewedPlan(safe,day,history,checks,date).map(x=>{const t=target(x,history,r.level==="reduced"?"poor":"good");
  const down=r.level==="reduced"||t.status==="decline";
  return {...x,sets:down?Math.max(1,Math.floor(x.sets*.65)):x.sets,rir:down||x.support?4:2,adapted:down};
  });
@@ -227,5 +269,5 @@ const cues={
  "forearm":"Use light controlled resistance. Keep the wrist movement within a comfortable range."
 };
 function guidance(x){return cues[x.movement||movement(x)]||"Use controlled repetitions through a comfortable range. Stop if painful."}
-return {library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance};
+return {library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation};
 })();
