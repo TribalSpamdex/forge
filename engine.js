@@ -352,21 +352,26 @@ function measurementTrend(records,key){
  if(!a.length)return {count:0};
  return {count:a.length,first:Number(a[0].values[key]),latest:Number(a.at(-1).values[key]),change:Number(a.at(-1).values[key])-Number(a[0].values[key]),dates:[a[0].date,a.at(-1).date]};
 }
+const sportsResearch=[{"author":"Helms, Aragon & Fitschen (2014)","topic":"Bodybuilding nutrition and muscle retention; contest preparation is not a general prescription.","url":"https://pubmed.ncbi.nlm.nih.gov/24864135/"},{"author":"Jäger et al. (2017), ISSN","topic":"Protein intake for healthy exercising adults, meal distribution and training adaptation.","url":"https://pubmed.ncbi.nlm.nih.gov/28642676/"},{"author":"Morton et al. (2018)","topic":"Protein supplementation and resistance-training adaptation; diminishing returns.","url":"https://pubmed.ncbi.nlm.nih.gov/28698222/"},{"author":"Trexler, Smith-Ryan & Norton (2014)","topic":"Energy expenditure adaptation during athletic weight loss.","url":"https://pubmed.ncbi.nlm.nih.gov/24571926/"},{"author":"Garthe et al. (2011)","topic":"Gradual rather than rapid weight loss in elite athletes; limited generalisability.","url":"https://pubmed.ncbi.nlm.nih.gov/21558571/"},{"author":"Schoenfeld & Aragon (2018)","topic":"Nutrient timing in context of daily nutrition.","url":"https://pubmed.ncbi.nlm.nih.gov/30702982/"},{"author":"Schoenfeld et al. (2021)","topic":"Repetition continuum, muscle growth and maximal strength.","url":"https://pubmed.ncbi.nlm.nih.gov/33671664/"},{"author":"Grgic et al. (2022)","topic":"Resistance training to failure versus non-failure.","url":"https://pubmed.ncbi.nlm.nih.gov/33497853/"}];
 function lifestyleReview(p,weights,habits,checks,date){
  const trend=weightReview(weights,date),start=weekStart(date),since=shiftDate(start,-7);
  const logs=habits.filter(x=>x.date>=since&&x.date<start);
  const fatigue=checks.filter(x=>x.date>=since&&x.date<start&&["reduced","rest"].includes(x.level)).length;
- let actions=[];
- if(fatigue>=2)actions.push("Prioritise regular meals, adequate recovery and manageable exercise. Do not compensate for fatigue by adding cardio.");
+ let actions=[],evidence=[];
+ function add(message,refs){actions.push(message);evidence.push(refs)}
+ if(fatigue>=2)add("Repeated poor recovery: prioritise sufficient food, carbohydrate to support training, regular protein-containing meals and recovery. Do not add cardio to compensate.","Helms; Trexler");
  if(logs.length>=3){
  const n=key=>logs.filter(x=>x[key]===true).length;
- if(n("produce")<logs.length/2)actions.push("Try including fruit or vegetables with more meals.");
- if(n("protein")<logs.length/2)actions.push("Include a suitable protein source in regular meals, such as beans, eggs, fish, dairy or tofu.");
- if(n("water")<logs.length/2)actions.push("Make water or other unsweetened drinks readily available.");
+ if(n("protein")<logs.length/2)add("Make protein a regular part of meals. Total daily intake matters more than chasing a narrow post-workout window.","ISSN; Morton; Schoenfeld & Aragon");
+ if(n("produce")<logs.length/2)add("Keep food variety and nutrient-rich foods in your routine alongside training fuel.","Helms");
+ if(n("water")<logs.length/2)add("Keep fluids accessible during training and throughout your workday.","Practical coaching habit");
  }
- if(!actions.length)actions.push("Keep meals varied and regular, and maintain a sustainable training routine.");
- if(p.weightGoal==="loss"&&trend?.status==="trend")actions.push("Review weight and waist trends alongside strength and recovery. Do not automatically change food intake or exercise based on a single week.");
- return {trend,loggedDays:logs.length,actions};
+ if(!actions.length)add("Maintain a repeatable nutrition routine with sufficient energy, regular protein-containing meals and carbohydrate to support training.","ISSN; Helms");
+ if(p.weightGoal==="loss"&&trend?.status==="trend"){
+ if(trend.pct < -1)add("A large weekly weight drop can include water and lean mass. Do not accelerate weight loss; prioritise adequate food and recovery, and seek professional advice if it persists.","Garthe; Helms; Trexler");
+ else add("Compare completed-week weight trends with training performance and recovery. Energy expenditure can adapt over time; do not escalate restriction or cardio from a single week of data.","Trexler; Garthe");
+ }
+ return {trend,loggedDays:logs.length,actions,evidence};
 }
 function techniqueDetail(x){
  const n=x.name.toLowerCase(),m=x.movement,base=guidance(x);
@@ -374,5 +379,5 @@ function techniqueDetail(x){
  let specific=/preacher/.test(n)?"Support the upper arms on the pad; avoid forcing the elbows into full extension.":/leg press/.test(n)?"Keep your pelvis against the pad and use a depth you can control without rounding the lower back.":/pulldown/.test(n)&&m==="vertical-pull"?"Set the thigh pad to prevent lifting off the seat; bring elbows down without swinging.":/hip thrust/.test(n)?"Secure the bench or machine pad; finish by extending the hips, not the lower back.":/lateral raise/.test(n)?"Lead with the elbows in a comfortable arm path; use a light enough load to avoid momentum.":/incline/.test(n)&&x.muscle==="Chest"?"Use a modest incline and a comfortable pressing or fly path.":/single arm|single leg/.test(n)?"Train both sides with controlled technique. Record load consistently per side.":"";
  return {setup,execution:base,specific,stop:"Stop if painful or if control is lost. Ask gym staff to demonstrate unfamiliar equipment."};
 }
-return {library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,measurementFields,measurementTrend,lifestyleReview,techniqueDetail};
+return {library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch};
 })();
