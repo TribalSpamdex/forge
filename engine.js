@@ -295,8 +295,8 @@ function muscleRecovery(history,date,sore=[]){
  return out;
 }
 function programmeCoverage(p){
- const all=p.days.flatMap(d=>plan(p,d)),out=Object.fromEntries(muscles.map(m=>[m,{sets:0,days:0}]));
- for(const m of muscles){out[m].sets=all.filter(x=>x.muscle===m).reduce((n,x)=>n+x.sets,0);out[m].days=p.days.filter(d=>plan(p,d).some(x=>x.muscle===m)).length}
+ const schedules=p.days.map(d=>plan(p,d)),all=schedules.flat(),out=Object.fromEntries(muscles.map(m=>[m,{sets:0,days:0}]));
+ for(const m of muscles){out[m].sets=all.filter(x=>x.muscle===m).reduce((n,x)=>n+x.sets,0);out[m].days=schedules.filter(day=>day.some(x=>x.muscle===m)).length}
  return out;
 }
 function adaptedPlan(p,day,history=[],check={},recent=[],date=null,checks=[],gymId=null){
@@ -306,8 +306,9 @@ function adaptedPlan(p,day,history=[],check={},recent=[],date=null,checks=[],gym
  const r=readiness(check,recent);
  if(r.level==="rest")return [];
  const block=date?trainingBlock(history,checks,date):{phase:"build",factor:1};
- return (block.phase==="recovery"?plan(safe,day):reviewedPlan(safe,day,history,checks,date)).map(x=>{const local=gymId===null?history:history.filter(h=>(h.gymId||"main")===gymId||h.cleared||h.pain).map(h=>(h.gymId||"main")===gymId||h.cleared?h:{...h,sets:[]});const t=target(x,local,r.level==="reduced"?"poor":"good");
- const muscle=check.forecast?null:muscleRecovery(history,date,check.soreMuscles||[])[x.muscle];
+ const local=gymId===null?history:history.filter(h=>(h.gymId||"main")===gymId||h.cleared||h.pain).map(h=>(h.gymId||"main")===gymId||h.cleared?h:{...h,sets:[]});const muscleFlags=check.forecast?{}:muscleRecovery(history,date,check.soreMuscles||[]);
+ return (block.phase==="recovery"?plan(safe,day):reviewedPlan(safe,day,history,checks,date)).map(x=>{const t=target(x,local,r.level==="reduced"?"poor":"good");
+ const muscle=muscleFlags[x.muscle];
  const down=r.level==="reduced"||t.status==="decline"||block.phase==="recovery"||muscle?.level==="caution";
  return {...x,sets:down?Math.max(1,Math.floor(x.sets*.65)):x.sets,rir:down||x.support?4:2,adapted:down,recoveryReason:muscle?.level==="caution"?muscle.note:""};
  });
