@@ -204,7 +204,7 @@ function weeklyReview(p,history=[],checks=[],date){
   const items=library.filter(x=>x.muscle===m&&eligible(p,x));
   const statuses=items.map(x=>{const h=[...prior,...recent].filter(r=>r.id===x.id&&!r.support&&!r.adapted);if(h.length<3||!recent.some(r=>r.id===x.id))return null;const latest=h.at(-1),sets=latest.sets.filter(s=>s.done&&!s.warm),count=Math.min(3,sets.length);if(count<1)return null;return target({...x,sets:count,min:isolation(x)?12:8,max:isolation(x)?18:12},h).status}).filter(Boolean);
   if(statuses.includes("decline")&&load[m].direct>=3){adjustments[m]=-1;reasons[m]="Repeated comparable performance decline";continue}
-  if(fatigue===0&&statuses.includes("progress")&&!statuses.some(v=>["decline","reduce","pain"].includes(v))&&load[m].direct>=2&&load[m].equivalent<12&&load[m].direct<=old[m].direct+1){adjustments[m]=1;reasons[m]="Consistent attendance, reserve and manageable workload"}
+  if(fatigue===0&&new Set(checks.filter(c=>c.date>=a&&c.date<start&&c.level==="normal").map(c=>c.date)).size>=required&&statuses.includes("progress")&&!statuses.some(v=>["decline","reduce","pain"].includes(v))&&load[m].direct>=2&&load[m].equivalent<12&&load[m].direct<=old[m].direct+1){adjustments[m]=1;reasons[m]="Consistent attendance, reserve and manageable workload"}
  }
  return {status:Object.values(adjustments).includes(-1)?"recover":Object.values(adjustments).includes(1)?"progress":"maintain",adjustments,reasons,recentDays,priorDays,note:"Completed-week review: adjust at most one direct set per muscle; respect time and recovery."};
 }
