@@ -278,14 +278,14 @@ function sessionSummary(entries=[],cardio=null,replaced=[]){
  const prior=replaced.flatMap(x=>x.sets||[]).filter(s=>!s.warm&&s.done).length;
  return {planned:planned+prior,done:done+prior,exercises:entries.length,finished:entries.filter(x=>x.sets.some(s=>!s.warm)&&x.sets.filter(s=>!s.warm).every(s=>s.done)).length,cardioDone:cardio?.status==="completed",cardioPlanned:!!cardio?.plan?.type};
 }
-function adaptedPlan(p,day,history=[],check={},recent=[],date=null,checks=[]){
+function adaptedPlan(p,day,history=[],check={},recent=[],date=null,checks=[],gymId=null){
  const latest=new Map();for(const h of history)latest.set(h.id,h);
  const blocked=[...latest.values()].filter(h=>h.pain).map(h=>h.id);
  const safe={...p,unavailable:[...new Set([...(p.unavailable||[]),...blocked])]};
  const r=readiness(check,recent);
  if(r.level==="rest")return [];
  const block=date?trainingBlock(history,checks,date):{phase:"build",factor:1};
- return (block.phase==="recovery"?plan(safe,day):reviewedPlan(safe,day,history,checks,date)).map(x=>{const t=target(x,history,r.level==="reduced"?"poor":"good");
+ return (block.phase==="recovery"?plan(safe,day):reviewedPlan(safe,day,history,checks,date)).map(x=>{const local=gymId===null?history:history.filter(h=>(h.gymId||"main")===gymId||h.cleared||h.pain).map(h=>(h.gymId||"main")===gymId||h.cleared?h:{...h,sets:[]});const t=target(x,local,r.level==="reduced"?"poor":"good");
  const down=r.level==="reduced"||t.status==="decline"||block.phase==="recovery";
  return {...x,sets:down?Math.max(1,Math.floor(x.sets*.65)):x.sets,rir:down||x.support?4:2,adapted:down};
  });
