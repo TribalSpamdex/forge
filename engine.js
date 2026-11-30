@@ -59,34 +59,58 @@ const rows=[
 ["Hamstrings","lower","Bands","Band leg curl"],
 ["Glutes","lower","Bands","Band glute bridge|Band hip abduction"]
 ];
+rows.push(...[["Chest","push","Machine","Plate loaded horizontal chest press|Plate loaded incline chest press|Plate loaded decline chest press|Single arm chest press machine|Standing chest press machine|Machine chest fly"],["Chest","push","Cable","Incline cable press|Decline cable press|Supine cable fly|Single arm cable fly|Seated cable fly"],["Chest","push","Dumbbells","Dumbbell floor press|Single arm dumbbell bench press|Dumbbell squeeze press"],["Back","pull","Machine","Plate loaded high row|Plate loaded low row|Iso lateral pulldown|Iso lateral chest supported row|Machine pullover|Wide grip seated row machine|Neutral grip seated row machine|T bar row machine"],["Back","pull","Cable","Close grip pulldown|Half kneeling single arm pulldown|Standing cable row|Chest supported cable row|High cable row|Rope pullover"],["Back","pull","Dumbbells","Seal dumbbell row|Neutral grip chest supported dumbbell row|Two arm dumbbell row"],["Shoulders","push","Machine","Plate loaded shoulder press|Iso lateral shoulder press|Seated rear delt machine|Single arm lateral raise machine"],["Shoulders","push","Cable","Seated cable lateral raise|Single arm cable rear delt fly|Cross body cable rear delt fly|High cable face pull"],["Shoulders","push","Dumbbells","Standing dumbbell shoulder press|Single arm seated dumbbell press|Lean away lateral raise|Seated dumbbell lateral raise|Side lying lateral raise|Incline rear delt raise"],["Biceps","pull","Machine","Single arm preacher curl machine|Plate loaded preacher curl"],["Biceps","pull","Cable","EZ attachment cable curl|Straight bar cable curl|Bayesian cable curl|Reverse grip cable curl|Seated cable curl"],["Biceps","pull","Dumbbells","Cross body hammer curl|Zottman curl|Standing supinating curl|Seated hammer curl"],["Triceps","push","Machine","Plate loaded dip machine|Single arm triceps extension machine|Assisted dip"],["Triceps","push","Cable","Reverse grip pushdown|Cross body cable extension|Lying cable triceps extension|Seated overhead cable extension"],["Triceps","push","Dumbbells","Neutral grip dumbbell floor press|Cross body dumbbell extension|Incline dumbbell skull crusher"],["Forearms","pull","Cable","Behind back cable wrist curl|Cable wrist extension"],["Forearms","pull","Dumbbells","Dumbbell pronation|Dumbbell supination|Seated wrist extension"],["Core","core","Bodyweight","Bent knee crunch|Heel taps|Seated knee tuck|Alternating toe touch|Standing cross body crunch|Side crunch"],["Core","core","Cable","Kneeling rope crunch|Standing cable crunch|Low to high woodchop|High to low woodchop"],["Core","core","Machine","Seated abdominal crunch|Kneeling abdominal crunch machine"],["Quadriceps","lower","Machine","45 degree leg press|Plate loaded leg extension|Single leg extension|V squat machine|Leverage squat machine|Vertical leg press"],["Quadriceps","lower","Dumbbells","Heel elevated goblet squat|Dumbbell walking lunge|Dumbbell lateral lunge|Dumbbell Bulgarian split squat"],["Quadriceps","lower","Smith","Smith front squat|Smith reverse lunge|Smith heel elevated squat"],["Hamstrings","lower","Machine","Single leg seated curl|Single leg lying curl|Nordic curl assisted machine"],["Hamstrings","lower","Cable","Standing cable leg curl|Prone cable leg curl"],["Glutes","lower","Machine","Plate loaded hip thrust|Standing hip extension machine|Seated hip abduction"],["Glutes","lower","Dumbbells","Dumbbell hip thrust|Dumbbell glute bridge"],["Glutes","lower","Smith","Smith hip thrust|Smith glute bridge"],["Calves","lower","Machine","Horizontal leg press calf raise|Donkey calf raise machine|Single leg calf raise machine"],["Calves","lower","Bodyweight","Standing bodyweight calf raise|Single leg bodyweight calf raise"],["Calves","lower","Dumbbells","Seated dumbbell calf raise"],["Back","pull","Bands","Band single arm row|Band straight arm pulldown|Band high row"],["Shoulders","push","Bands","Band reverse fly|Band face pull"],["Core","core","Bands","Band Pallof press|Band woodchop"],["Triceps","push","Bands","Band kickback|Band single arm pushdown"]]);
 const library=rows.flatMap(([muscle,pattern,equipment,names])=>names.split("|").map(name=>({id:name.toLowerCase().replace(/[^a-z0-9]+/g,"-"),name,muscle,pattern,equipment})));
+function movement(x){
+ const n=x.name.toLowerCase();
+ switch(x.muscle){
+ case "Chest":return /fly|flye|pec deck/.test(n)?"chest-fly":/incline|low to high/.test(n)?"incline-press":/decline|dip|high to low/.test(n)?"decline-press":"horizontal-press";
+ case "Back":return /pullover|straight arm/.test(n)?"lat-isolation":/pulldown|pull-up|chin-up/.test(n)?"vertical-pull":"horizontal-pull";
+ case "Shoulders":return /rear delt|reverse|face pull|pull apart/.test(n)?"rear-delt":/lateral raise/.test(n)?"lateral-raise":/front raise/.test(n)?"front-raise":"overhead-press";
+ case "Biceps":return /hammer|reverse|zottman/.test(n)?"neutral-curl":"curl";
+ case "Triceps":return /overhead|skull|lying|cross body/.test(n)?"lengthened-extension":/press|dip|push-up/.test(n)?"triceps-press":"pushdown";
+ case "Quadriceps":return /extension/.test(n)?"knee-extension":/lunge|split|step-up|single leg/.test(n)?"single-leg":"knee-dominant";
+ case "Hamstrings":return /curl/.test(n)?"knee-flexion":"hip-hinge";
+ case "Glutes":return /abduction/.test(n)?"hip-abduction":/deadlift|back extension|pull through/.test(n)?"hip-hinge":"hip-extension";
+ case "Calves":return /seated/.test(n)?"seated-calf":"standing-calf";
+ case "Core":return /pallof|bird dog|dead bug/.test(n)?"stability":/woodchop|rotation|bicycle|side|cross body/.test(n)?"rotation":"trunk-flexion";
+ default:return "forearm";
+ }}
+function isolation(x){return /fly|isolation|raise|curl|extension|pushdown|rotation|flexion|stability|forearm|abduction/.test(movement(x))&&!["hip-extension","knee-dominant"].includes(movement(x))}
+library.forEach(x=>{x.movement=movement(x);x.rest=isolation(x)?90:150;});
 const muscles=[...new Set(library.map(x=>x.muscle))],equipment=[...new Set(library.map(x=>x.equipment))];
 const defaults=()=>({name:"",age:"",weight:"",height:"",experience:"new",work:"active",minutes:45,cardio:20,days:[1,2,4,5],muscles:Object.fromEntries(muscles.map(m=>[m,"develop"])),equipment:[...equipment],excluded:[],preferred:[],unavailable:[]});
 const eligible=(p,x)=>p.muscles[x.muscle]&&p.muscles[x.muscle]!=="exclude"&&p.equipment.includes(x.equipment)&&!p.excluded.includes(x.id)&&!(p.unavailable||[]).includes(x.id);
 const rank=(p,x)=> (p.preferred.includes(x.id)?100:0)+({Machine:8,Cable:7,Dumbbells:6,Smith:5,Barbell:4,Bands:3,Bodyweight:2}[x.equipment]||0);
 function plan(p,day){
  const idx=p.days.indexOf(day);if(idx<0)return [];
- const hasLower=muscles.some(m=>library.some(x=>x.muscle===m&&x.pattern==="lower"&&eligible(p,x)));
- const hasUpper=library.some(x=>x.pattern!=="lower"&&eligible(p,x));
- let group=hasLower&&hasUpper?(idx%2===0?["push","pull","core"]:["lower","core"]):hasLower?["lower","core"]:idx%2===0?["push","core"]:["pull","core"];
- if(!library.some(x=>group.includes(x.pattern)&&eligible(p,x)))group=hasLower?["lower","core"]:["push","pull","core"];
- let pool=library.filter(x=>group.includes(x.pattern)&&eligible(p,x)).sort((a,b)=>rank(p,b)-rank(p,a));
- let unique=[...new Set(pool.map(x=>x.muscle))].sort((a,b)=>Number(p.muscles[b]==="priority")-Number(p.muscles[a]==="priority"));
- let limit=Math.max(2,Math.min(7,Math.floor(Number(p.minutes)/7))),out=[];
- for(const m of unique){if(out.length>=limit)break;let a=pool.filter(x=>x.muscle===m),i=idx>=2&&a.length>1&&!p.preferred.includes(a[0].id)?1:0;out.push(a[i]);}
- for(const m of unique){if(out.length>=limit)break;if(p.muscles[m]==="maintain"||m==="Core"||p.experience==="new")continue;let x=pool.find(x=>x.muscle===m&&!out.some(o=>o.id===x.id));if(x)out.push(x);}
- return out.map(x=>({...x,sets:p.muscles[x.muscle]==="maintain"||p.experience==="new"?2:3,min:10,max:15}));
+ const all=library.filter(x=>eligible(p,x)),upper=all.some(x=>x.pattern!=="lower"&&x.pattern!=="core"),lower=all.some(x=>x.pattern==="lower");
+ let group=lower&&upper?(idx%2===0?["push","pull","core"]:["lower","core"]):lower?["lower","core"]:idx%2===0?["push","core"]:["pull","core"];
+ if(!all.some(x=>group.includes(x.pattern)&&x.pattern!=="core"))group=lower?["lower","core"]:["push","pull","core"];
+ const pool=all.filter(x=>group.includes(x.pattern));const priorities=["Chest","Back","Quadriceps","Hamstrings","Glutes","Shoulders","Triceps","Biceps","Calves","Forearms","Core"];
+ let unique=[...new Set(pool.map(x=>x.muscle))].sort((a,b)=>Number(p.muscles[b]==="priority")-Number(p.muscles[a]==="priority")||priorities.indexOf(a)-priorities.indexOf(b));
+ if(group.includes("push")&&group.includes("pull")&&unique.includes("Chest")&&unique.includes("Back")&&idx>=2){let a=unique.indexOf("Chest"),b=unique.indexOf("Back");if(p.muscles.Chest===p.muscles.Back)[unique[a],unique[b]]=[unique[b],unique[a]]}
+ const budget=Math.max(15,Math.min(120,Number(p.minutes)||45)),out=[];let remaining=budget-4;
+ function add(x,extra=false){let sets=p.muscles[x.muscle]==="maintain"||p.experience==="new"?2:3;if(extra)sets=2;let cost=2+sets*(isolation(x)?1.7:2.5);if(cost>remaining||out.length>=8)return false;remaining-=cost;out.push({...x,sets,min:isolation(x)?12:8,max:isolation(x)?18:12});return true}
+ function candidates(m){return pool.filter(x=>x.muscle===m&&!out.some(y=>y.id===x.id)).sort((a,b)=>rank(p,b)-rank(p,a)+Number(!isolation(b))*3-Number(!isolation(a))*3)}
+ for(let m of unique){let a=candidates(m);if(a.length){let first=a[0];if(idx>=2&&!p.preferred.includes(first.id)){let alt=a.find(x=>x.movement!==first.movement&&!isolation(x)&&rank(p,x)>=rank(p,first)-3);if(alt)first=alt}add(first)}}
+ for(let m of unique){if(p.muscles[m]==="maintain"||m==="Core")continue;let a=candidates(m),prev=out.find(x=>x.muscle===m);if(!prev)continue;let alt=a.find(x=>x.movement!==prev.movement);if(alt)add(alt,true)}
+ return out;
 }
 function target(x,history,recovery="good"){
- let last=history.slice().reverse().find(h=>h.id===x.id&&h.sets.some(s=>s.done&&!s.warm));
- if(!last)return {weight:null,note:"Choose a manageable load leaving 2–3 repetitions in reserve."};
- let work=last.sets.filter(s=>s.done&&!s.warm),w=Number(work[0].weight), same=work.every(s=>Number(s.weight)===w);
- if(last.pain)return {weight:null,note:"Pain reported previously. Do not repeat painful movement; choose an alternative or get professional advice."};
- if(recovery==="poor")return {weight:w,note:"Poor recovery: keep effort easy, reduce sets or rest."};
- if(same&&w>0&&work.length>=x.sets&&work.every(s=>Number(s.reps)>=x.max&&s.rir!==""&&s.rir!=null&&Number(s.rir)>=2))return {weight:w,note:"All targets met with reserve. Consider the smallest available increase (about 2–5%) if technique remains good."};
- return {weight:w,note:"Match or improve repetitions at controlled effort; no forced increase."};
+ let records=history.filter(h=>h.id===x.id&&h.sets.some(s=>s.done&&!s.warm)).slice(-5),last=records.at(-1),pain=history.slice().reverse().find(h=>h.id===x.id)?.pain;
+ if(pain)return {weight:null,note:"Pain previously reported. Avoid this movement until safe to resume.",status:"pain"};
+ if(!last)return {weight:null,note:"Choose a manageable load leaving 2–3 repetitions in reserve.",status:"baseline"};
+ let work=last.sets.filter(s=>s.done&&!s.warm),w=Number(work[0].weight),same=work.every(s=>Number(s.weight)===w),count=Math.max(1,Number(x.sets)||2),known=s=>s.rir!==""&&s.rir!=null&&Number.isFinite(Number(s.rir));
+ if(recovery==="poor")return {weight:w,note:"Poor recovery: keep effort easy; reduce sets or rest.",status:"recovery"};
+ if(same&&work.length>=count&&work.every(s=>Number(s.reps)>=x.max&&known(s)&&Number(s.rir)>=2))return {weight:w,note:w>0?"Targets reached with reserve. Try the smallest available increase (around 2–5%) if technique remains good.":"Targets reached with reserve. Consider a harder variation or modest resistance.",status:"progress"};
+ if(work.length>=2&&work.every(s=>Number(s.reps)<x.min&&known(s)&&Number(s.rir)<=1))return {weight:w,note:"Below target at high effort. Consider reducing resistance by 5–10% next session.",status:"reduce"};
+ let comparable=records.map(h=>h.sets.filter(s=>s.done&&!s.warm&&Number(s.weight)===w)).filter(a=>a.length>=count).map(a=>a.slice(0,count).reduce((t,s)=>t+Number(s.reps),0));
+ if(comparable.length>=3&&comparable.at(-1)<comparable.at(-2)&&comparable.at(-2)<comparable.at(-3))return {weight:w,note:"Repeated decline at comparable load. Review sleep and workload; consider a lighter session.",status:"decline"};
+ if(comparable.length>=3&&comparable.slice(-3).every(v=>v===comparable.at(-1)))return {weight:w,note:"Stable performance over three comparable sessions. Check effort and rest before changing the programme.",status:"plateau"};
+ return {weight:w,note:"Match or improve repetitions with controlled effort; no forced increase.",status:"maintain"};
 }
-const alternatives=(p,x)=>library.filter(y=>y.id!==x.id&&y.muscle===x.muscle&&eligible(p,y)).sort((a,b)=>rank(p,b)-rank(p,a));
+const alternatives=(p,x)=>library.filter(y=>y.id!==x.id&&y.muscle===x.muscle&&eligible(p,y)).sort((a,b)=>(Number(b.movement===x.movement)-Number(a.movement===x.movement))*200+rank(p,b)-rank(p,a));
 const totals=sets=>sets.filter(s=>s.done&&!s.warm).reduce((a,s)=>({sets:a.sets+1,reps:a.reps+Number(s.reps),volume:a.volume+Number(s.weight)*Number(s.reps)}),{sets:0,reps:0,volume:0});
 const cardioModes=[
 {type:"Exercise bike",low:true,setting:"Light resistance; comfortable cadence."},
@@ -104,9 +128,14 @@ function cardio(p,recovery,history=[],day=1,lower=false){
  let pool=cardioModes.filter(x=>available.includes(x.type)&&(!easy||x.low)&&(p.experience!=="new"||x.type!=="Treadmill running"));
  if(!pool.length||cap===0)return {type:null,minutes:0,effort:"easy",setting:"",note:cap===0?"Cardio disabled.":"No suitable cardio available for current recovery. Rest or adjust settings."};
  const recent=history.slice(-4).reverse(),last=recent[0]?.type,start=(day+6)%7;
- const score=x=>(x.type===last?14:0)+recent.filter(h=>h.type===x.type).length*3+(cardioModes.indexOf(x)-start+cardioModes.length)%cardioModes.length;
+ const score=x=>(x.type===last?14:0)+recent.filter(h=>h.type===x.type).length*3+(cardioModes.indexOf(x)-start+cardioModes.length)%cardioModes.length+(recent.find(h=>h.type===x.type)?.effort==="hard"?8:0);
  pool.sort((a,b)=>score(a)-score(b));const x=pool[0];
- return {type:x.type,minutes:recovery==="poor"?Math.min(10,cap):lower?Math.min(20,cap):cap,effort:easy?"easy":"moderate",setting:x.setting,note:recovery==="poor"?"Gentle movement only, or rest.":lower?"Keep effort easy after lower-body training.":p.work==="manual"?"Keep effort easy to account for physical work.":"Steady conversational effort; no all-out intervals."};
+ const sessions=history.filter(h=>h.type===x.type&&Number(h.minutes)>0).slice(-3),prev=sessions.at(-1);
+ const startMinutes=p.experience==="new"?Math.min(15,cap):cap;
+ let duration=prev?Math.min(cap,Number(prev.minutes)):startMinutes;
+ if(sessions.length===3&&sessions.every(h=>h.effort==="easy"||h.effort==="moderate")&&!easy)duration=Math.min(cap,duration+Math.min(5,Math.max(1,Math.floor(duration*.1))));
+ if(prev?.effort==="hard")duration=Math.max(1,Math.floor(duration*.8));
+ return {type:x.type,minutes:recovery==="poor"?Math.min(10,duration):lower?Math.min(20,duration):duration,effort:easy?"easy":"moderate",setting:x.setting,note:recovery==="poor"?"Gentle movement only, or rest.":lower?"Keep effort easy after lower-body training.":p.work==="manual"?"Keep effort easy to account for physical work.":"Steady conversational effort; no all-out intervals."};
 }
 return {library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes};
 })();
