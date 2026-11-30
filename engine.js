@@ -157,5 +157,75 @@ function cardio(p,recovery,history=[],day=1,lower=false){
  if(prev?.effort==="hard")duration=Math.max(1,Math.floor(duration*.8));
  return {type:x.type,minutes:recovery==="poor"?Math.min(10,duration):lower?Math.min(20,duration):duration,effort:easy?"easy":"moderate",setting:x.setting,note:recovery==="poor"?"Gentle movement only, or rest.":lower?"Keep effort easy after lower-body training.":p.work==="manual"?"Keep effort easy to account for physical work.":"Steady conversational effort; no all-out intervals."};
 }
-return {library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes};
+
+// Conservative coaching estimates: secondary sets count as half a direct set,
+// not a physiological measurement. See Pelland et al., PMID 41343037.
+function secondary(x){
+ const m=x.movement||movement(x);
+ const map={"horizontal-press":["Triceps","Shoulders"],"incline-press":["Triceps","Shoulders"],"decline-press":["Triceps","Shoulders"],"overhead-press":["Triceps"],"horizontal-pull":["Biceps","Forearms","Shoulders"],"vertical-pull":["Biceps","Forearms"],"triceps-press":["Chest","Shoulders"],"knee-dominant":["Glutes"],"single-leg":["Glutes"],"hip-hinge":["Glutes","Hamstrings"],"hip-extension":["Hamstrings"],"neutral-curl":["Forearms"],"curl":["Forearms"]};
+ return (map[m]||[]).filter(v=>v!==x.muscle);
+}
+function muscleLoad(history){
+ const out=Object.fromEntries(muscles.map(m=>[m,{direct:0,indirect:0,equivalent:0}]));
+ for(const h of history){const x=library.find(v=>v.id===h.id);if(!x)continue;const n=totals(h.sets||[]).sets;out[x.muscle].direct+=n;for(const m of secondary(x))if(out[m])out[m].indirect+=n}
+ for(const m of muscles)out[m].equivalent=out[m].direct+out[m].indirect*.5;
+ return out;
+}
+function readiness(check={},recent=[]){
+ const sleep=check.sleep===""||check.sleep==null?null:Number(check.sleep);
+ const tired=check.fatigue==="high",sore=check.soreness==="high",work=check.workload==="heavy";
+ let flags=[];
+ if(sleep!==null&&sleep<6)flags.push("Short sleep");
+ if(tired)flags.push("High fatigue");
+ if(sore)flags.push("High soreness");
+ if(work)flags.push("Heavy workday");
+ if(check.ill) return {level:"rest",flags:["Illness / feeling unwell"],factor:0,note:"Rest today. Resume when recovered; seek advice if symptoms are concerning."};
+ let repeated=recent.slice(-3).filter(x=>x.level==="reduced"||x.level==="rest").length>=2;
+ if(check.manualPoor||tired||sore||flags.length>=2||repeated&&flags.length)return {level:"reduced",flags:flags.length?flags:["Reported poor recovery"],factor:.65,note:"Reduce working sets, keep 3–4 reps in reserve and keep cardio easy. Rest if needed."};
+ return {level:"normal",flags,factor:1,note:"Train as planned if you feel well. Adjust effort if your condition changes."};
+}
+function adaptedPlan(p,day,history=[],check={},recent=[]){
+ const latest=new Map();for(const h of history)latest.set(h.id,h);
+ const blocked=[...latest.values()].filter(h=>h.pain).map(h=>h.id);
+ const safe={...p,unavailable:[...new Set([...(p.unavailable||[]),...blocked])]};
+ const r=readiness(check,recent);
+ if(r.level==="rest")return [];
+ return plan(safe,day).map(x=>{const t=target(x,history,r.level==="reduced"?"poor":"good");
+ const down=r.level==="reduced"||t.status==="decline";
+ return {...x,sets:down?Math.max(1,Math.floor(x.sets*.65)):x.sets,rir:down||x.support?4:2,adapted:down};
+ });
+}
+const cues={
+ "horizontal-press":"Set handles near mid-chest. Keep feet stable and wrists stacked. Press smoothly without bouncing.",
+ "incline-press":"Use a comfortable incline. Keep shoulders controlled and avoid arching excessively.",
+ "decline-press":"Use a secure setup. Lower under control; stop before uncomfortable shoulder range.",
+ "chest-fly":"Keep a slight elbow bend. Move through a comfortable arc without forcing the stretch.",
+ "horizontal-pull":"Keep torso steady. Pull elbows back without jerking or excessive leaning.",
+ "vertical-pull":"Pull elbows down towards the ribs. Avoid swinging or pulling behind the neck.",
+ "lat-isolation":"Keep elbows softly bent. Move through the shoulders without forcing the lower back to arch.",
+ "overhead-press":"Brace the trunk and press through a comfortable range. Avoid excessive back arch.",
+ "lateral-raise":"Raise arms in a comfortable plane with soft elbows. Avoid swinging or shrugging.",
+ "rear-delt":"Keep torso stable; move arms out and back without momentum.",
+ "front-raise":"Lift smoothly in a comfortable range; avoid leaning backward.",
+ "curl":"Keep elbows controlled and avoid swinging your torso. Lower the load slowly.",
+ "neutral-curl":"Keep wrists neutral where appropriate and avoid momentum.",
+ "pushdown":"Keep elbows close to your sides. Extend under control without rocking.",
+ "lengthened-extension":"Keep the upper arm steady and use a comfortable elbow and shoulder range.",
+ "triceps-press":"Use a comfortable grip and controlled elbow path. Avoid painful depth.",
+ "knee-dominant":"Keep feet stable and knees tracking comfortably. Control depth and avoid bouncing.",
+ "single-leg":"Use a stable stance or support. Control the lowering phase and keep balance.",
+ "knee-extension":"Align the machine pivot with the knee where adjustable. Move smoothly within a comfortable range.",
+ "knee-flexion":"Set pads securely and keep hips stable. Curl without jerking.",
+ "hip-hinge":"Hinge at the hips with a controlled trunk position. Use a comfortable range without rounding under load.",
+ "hip-extension":"Drive through the hips without overextending your lower back.",
+ "hip-abduction":"Keep pelvis stable and avoid using momentum.",
+ "standing-calf":"Rise through the forefoot smoothly, then lower under control.",
+ "seated-calf":"Set pads comfortably and move through a controlled ankle range.",
+ "trunk-flexion":"Move deliberately through a comfortable range; avoid pulling on the neck.",
+ "rotation":"Use a light load and controlled movement. Avoid sudden twisting.",
+ "stability":"Maintain a comfortable stable trunk position and breathe normally.",
+ "forearm":"Use light controlled resistance. Keep the wrist movement within a comfortable range."
+};
+function guidance(x){return cues[x.movement||movement(x)]||"Use controlled repetitions through a comfortable range. Stop if painful."}
+return {library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance};
 })();
