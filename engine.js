@@ -61,8 +61,8 @@ const rows=[
 ];
 const library=rows.flatMap(([muscle,pattern,equipment,names])=>names.split("|").map(name=>({id:name.toLowerCase().replace(/[^a-z0-9]+/g,"-"),name,muscle,pattern,equipment})));
 const muscles=[...new Set(library.map(x=>x.muscle))],equipment=[...new Set(library.map(x=>x.equipment))];
-const defaults=()=>({name:"",age:"",weight:"",height:"",experience:"new",work:"active",minutes:45,cardio:20,days:[1,2,4,5],muscles:Object.fromEntries(muscles.map(m=>[m,"develop"])),equipment:[...equipment],excluded:[],preferred:[]});
-const eligible=(p,x)=>p.muscles[x.muscle]&&p.muscles[x.muscle]!=="exclude"&&p.equipment.includes(x.equipment)&&!p.excluded.includes(x.id);
+const defaults=()=>({name:"",age:"",weight:"",height:"",experience:"new",work:"active",minutes:45,cardio:20,days:[1,2,4,5],muscles:Object.fromEntries(muscles.map(m=>[m,"develop"])),equipment:[...equipment],excluded:[],preferred:[],unavailable:[]});
+const eligible=(p,x)=>p.muscles[x.muscle]&&p.muscles[x.muscle]!=="exclude"&&p.equipment.includes(x.equipment)&&!p.excluded.includes(x.id)&&!(p.unavailable||[]).includes(x.id);
 const rank=(p,x)=> (p.preferred.includes(x.id)?100:0)+({Machine:8,Cable:7,Dumbbells:6,Smith:5,Barbell:4,Bands:3,Bodyweight:2}[x.equipment]||0);
 function plan(p,day){
  const idx=p.days.indexOf(day);if(idx<0)return [];
