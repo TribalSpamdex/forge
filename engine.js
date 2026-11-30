@@ -81,11 +81,12 @@ function movement(x){
 function isolation(x){return /fly|isolation|raise|curl|extension|pushdown|rotation|flexion|stability|forearm|abduction/.test(movement(x))&&!["hip-extension","knee-dominant"].includes(movement(x))}
 library.forEach(x=>{x.movement=movement(x);if(x.muscle==="Shoulders"&&x.movement==="rear-delt")x.pattern="pull";x.rest=isolation(x)?90:150;});
 const muscles=[...new Set(library.map(x=>x.muscle))],equipment=[...new Set(library.map(x=>x.equipment))];
-const defaults=()=>({goal:"balanced",name:"",age:"",weight:"",height:"",experience:"new",work:"active",minutes:45,cardio:20,days:[1,2,4,5],muscles:Object.fromEntries(muscles.map(m=>[m,"develop"])),equipment:[...equipment],excluded:[],preferred:[],unavailable:[]});
-const eligible=(p,x)=>p.muscles[x.muscle]&&p.muscles[x.muscle]!=="exclude"&&p.equipment.includes(x.equipment)&&!p.excluded.includes(x.id)&&!(p.unavailable||[]).includes(x.id);
+const defaults=()=>({goal:"balanced",repStyle:"auto",name:"",age:"",weight:"",height:"",experience:"new",work:"active",minutes:45,cardio:20,days:[1,2,4,5],muscles:Object.fromEntries(muscles.map(m=>[m,"develop"])),equipment:[...equipment],excluded:[],preferred:[],unavailable:[]});
+const eligible=(p,x)=>x.name!=="Farmer hold"&&p.muscles[x.muscle]&&p.muscles[x.muscle]!=="exclude"&&p.equipment.includes(x.equipment)&&!p.excluded.includes(x.id)&&!(p.unavailable||[]).includes(x.id);
 const rank=(p,x)=> (p.preferred.includes(x.id)?100:0)+({Machine:8,Cable:7,Dumbbells:6,Smith:5,Barbell:4,Bands:3,Bodyweight:2}[x.equipment]||0);
 const goals=["balanced","strength","muscle","fitness"];
-function repRange(p,x){let iso=isolation(x);switch(p.goal){case "strength":return iso?[10,15]:[6,10];case "muscle":return iso?[12,18]:[8,12];case "fitness":return iso?[12,20]:[10,15];default:return iso?[12,18]:[8,12]}}
+const repStyles=["auto","moderate","higher"];
+function repRange(p,x){let iso=isolation(x);if(p.repStyle==="higher")return iso?[15,20]:[12,18];if(p.repStyle==="moderate")return iso?[12,18]:[10,15];switch(p.goal){case "strength":return iso?[10,15]:[6,10];case "muscle":return iso?[12,18]:[8,12];case "fitness":return iso?[12,20]:[10,15];default:return iso?[12,18]:[8,12]}}
 function basePlan(p,day){
  const idx=p.days.indexOf(day);if(idx<0)return [];
  const all=library.filter(x=>eligible(p,x)),upper=all.some(x=>x.pattern!=="lower"&&x.pattern!=="core"),lower=all.some(x=>x.pattern==="lower");
@@ -93,7 +94,8 @@ function basePlan(p,day){
  if(!all.some(x=>group.includes(x.pattern)&&x.pattern!=="core"))group=lower?["lower","core"]:["push","pull","core"];
  const pool=all.filter(x=>group.includes(x.pattern));const priorities=["Chest","Back","Quadriceps","Hamstrings","Glutes","Shoulders","Triceps","Biceps","Calves","Forearms","Core"];
  let unique=[...new Set(pool.map(x=>x.muscle))].sort((a,b)=>Number(p.muscles[b]==="priority")-Number(p.muscles[a]==="priority")||priorities.indexOf(a)-priorities.indexOf(b));
- if(group.includes("push")&&group.includes("pull")&&unique.includes("Chest")&&unique.includes("Back")&&idx>=2){let a=unique.indexOf("Chest"),b=unique.indexOf("Back");if(p.muscles.Chest===p.muscles.Back)[unique[a],unique[b]]=[unique[b],unique[a]]}
+ // Rotate equal-priority groups on the second exposure when time is limited.
+ if(idx>=2&&Number(p.minutes)<55){for(const mode of ["priority","develop","maintain"]){let indexes=unique.map((m,i)=>p.muscles[m]===mode?i:-1).filter(i=>i>=0);if(indexes.length>1){let values=indexes.map(i=>unique[i]),offset=Math.ceil(values.length/2);indexes.forEach((i,j)=>unique[i]=values[(j+offset)%values.length])}}}
  const budget=Math.max(15,Math.min(120,Number(p.minutes)||45)),out=[];let remaining=budget-4;
  function add(x,extra=false){let sets=p.muscles[x.muscle]==="maintain"||p.experience==="new"||p.goal==="fitness"?2:3;if(extra)sets=2;let cost=2+sets*(isolation(x)?1.7:2.5);if(cost>remaining||out.length>=8)return false;remaining-=cost;let [min,max]=repRange(p,x);out.push({...x,sets,min,max});return true}
  function candidates(m){return pool.filter(x=>x.muscle===m&&!out.some(y=>y.id===x.id)).sort((a,b)=>rank(p,b)-rank(p,a)+Number(!isolation(b))*3-Number(!isolation(a))*3)}
@@ -278,6 +280,25 @@ function sessionSummary(entries=[],cardio=null,replaced=[]){
  const prior=replaced.flatMap(x=>x.sets||[]).filter(s=>!s.warm&&s.done).length;
  return {planned:planned+prior,done:done+prior,exercises:entries.length,finished:entries.filter(x=>x.sets.some(s=>!s.warm)&&x.sets.filter(s=>!s.warm).every(s=>s.done)).length,cardioDone:cardio?.status==="completed",cardioPlanned:!!cardio?.plan?.type};
 }
+
+// Local muscle flags combine reported soreness with recent hard sets.
+// These are coaching prompts, not measured recovery percentages.
+function muscleRecovery(history,date,sore=[]){
+ const out=Object.fromEntries(muscles.map(m=>[m,{level:"normal",hard:0,note:"No specific recovery concern recorded."}]));
+ if(date){
+ const since=shiftDate(date,-1);
+ for(const h of history){if(h.date<since||h.date>date)continue;const x=library.find(v=>v.id===h.id);if(!x)continue;
+ const hard=(h.sets||[]).filter(s=>s.done&&!s.warm&&s.rir!==""&&s.rir!=null&&Number(s.rir)<=1).length;
+ out[x.muscle].hard+=hard;for(const m of secondary(x))out[m].hard+=hard*.5;
+ }}
+ for(const m of muscles){let x=out[m];if(sore.includes(m)||x.hard>=5){x.level="caution";x.note=sore.includes(m)?"Reported local soreness: reduce effort or skip if uncomfortable.":"Several recent hard sets: use conservative effort.";}}
+ return out;
+}
+function programmeCoverage(p){
+ const all=p.days.flatMap(d=>plan(p,d)),out=Object.fromEntries(muscles.map(m=>[m,{sets:0,days:0}]));
+ for(const m of muscles){out[m].sets=all.filter(x=>x.muscle===m).reduce((n,x)=>n+x.sets,0);out[m].days=p.days.filter(d=>plan(p,d).some(x=>x.muscle===m)).length}
+ return out;
+}
 function adaptedPlan(p,day,history=[],check={},recent=[],date=null,checks=[],gymId=null){
  const latest=new Map();for(const h of history)latest.set(h.id,h);
  const blocked=[...latest.values()].filter(h=>h.pain).map(h=>h.id);
@@ -286,8 +307,9 @@ function adaptedPlan(p,day,history=[],check={},recent=[],date=null,checks=[],gym
  if(r.level==="rest")return [];
  const block=date?trainingBlock(history,checks,date):{phase:"build",factor:1};
  return (block.phase==="recovery"?plan(safe,day):reviewedPlan(safe,day,history,checks,date)).map(x=>{const local=gymId===null?history:history.filter(h=>(h.gymId||"main")===gymId||h.cleared||h.pain).map(h=>(h.gymId||"main")===gymId||h.cleared?h:{...h,sets:[]});const t=target(x,local,r.level==="reduced"?"poor":"good");
- const down=r.level==="reduced"||t.status==="decline"||block.phase==="recovery";
- return {...x,sets:down?Math.max(1,Math.floor(x.sets*.65)):x.sets,rir:down||x.support?4:2,adapted:down};
+ const muscle=muscleRecovery(history,date,check.soreMuscles||[])[x.muscle];
+ const down=r.level==="reduced"||t.status==="decline"||block.phase==="recovery"||muscle?.level==="caution";
+ return {...x,sets:down?Math.max(1,Math.floor(x.sets*.65)):x.sets,rir:down||x.support?4:2,adapted:down,recoveryReason:muscle?.level==="caution"?muscle.note:""};
  });
 }
 const cues={
@@ -322,5 +344,5 @@ const cues={
  "forearm":"Use light controlled resistance. Keep the wrist movement within a comfortable range."
 };
 function guidance(x){return cues[x.movement||movement(x)]||"Use controlled repetitions through a comfortable range. Stop if painful."}
-return {library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange};
+return {library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage};
 })();
