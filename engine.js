@@ -122,7 +122,8 @@ function plan(p,day){
  return day===support?supportPlan:schedules[day]||[];
 }
 function target(x,history,recovery="good"){
- let records=history.filter(h=>h.id===x.id&&(x.support||(!h.support&&!h.adapted))&&h.sets.some(s=>s.done&&!s.warm)).slice(-5),last=records.at(-1),pain=history.slice().reverse().find(h=>h.id===x.id)?.pain;
+ let all=history.filter(h=>h.id===x.id),clear=-1;for(let i=0;i<all.length;i++)if(all[i].cleared)clear=i;
+ let records=all.slice(clear+1).filter(h=>(x.support||(!h.support&&!h.adapted))&&h.sets.some(s=>s.done&&!s.warm)).slice(-5),last=records.at(-1),pain=all.at(-1)?.pain;
  if(pain)return {weight:null,note:"Pain previously reported. Avoid this movement until safe to resume.",status:"pain"};
  if(!last)return {weight:null,note:"Choose a manageable load leaving 2–3 repetitions in reserve.",status:"baseline"};
  let work=last.sets.filter(s=>s.done&&!s.warm),w=Number(work[0].weight),same=work.every(s=>Number(s.weight)===w),count=Math.max(1,Number(x.sets)||2),known=s=>s.rir!==""&&s.rir!=null&&Number.isFinite(Number(s.rir));
