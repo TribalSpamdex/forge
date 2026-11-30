@@ -206,7 +206,7 @@ function weeklyReview(p,history=[],checks=[],date){
  for(const m of muscles){
   if(p.muscles[m]==="exclude"||p.muscles[m]==="maintain"||adjustments[m])continue;
   const items=library.filter(x=>x.muscle===m&&eligible(p,x));
-  const statuses=items.map(x=>{const h=[...prior,...recent].filter(r=>r.id===x.id&&!r.support&&!r.adapted);if(h.length<3||!recent.some(r=>r.id===x.id))return null;const latest=h.at(-1),sets=latest.sets.filter(s=>s.done&&!s.warm),count=Math.min(3,sets.length);if(count<1)return null;return target({...x,sets:count,min:repRange(p,x)[0],max:repRange(p,x)[1]},h).status}).filter(Boolean);
+  const statuses=items.map(x=>{const h=[...prior,...recent].filter(r=>r.id===x.id&&!r.support&&!r.adapted);if(h.length<3||!recent.some(r=>r.id===x.id))return null;const latest=h.at(-1),local=h.filter(r=>(r.gymId||"main")===(latest.gymId||"main"));if(local.length<3)return null;const sets=latest.sets.filter(s=>s.done&&!s.warm),count=Math.min(3,sets.length);if(count<1)return null;return target({...x,sets:count,min:repRange(p,x)[0],max:repRange(p,x)[1]},local).status}).filter(Boolean);
   if(statuses.includes("decline")&&load[m].direct>=3){adjustments[m]=-1;reasons[m]="Repeated comparable performance decline";continue}
   if(fatigue===0&&new Set(checks.filter(c=>c.date>=a&&c.date<start&&c.level==="normal").map(c=>c.date)).size>=required&&statuses.includes("progress")&&!statuses.some(v=>["decline","reduce","pain"].includes(v))&&load[m].direct>=2&&load[m].equivalent<12&&load[m].direct<=old[m].direct+1){adjustments[m]=1;reasons[m]="Consistent attendance, reserve and manageable workload"}
  }
@@ -247,7 +247,7 @@ function trainingBlock(history=[],checks=[],date){
 }
 function cardioComparison(history,type){
  const list=history.filter(h=>h.type===type&&Number(h.minutes)>0);
- const same=(a,b)=>a.effort===b.effort&&a.effort!=="hard"&&Math.abs(Number(a.minutes)-Number(b.minutes))<=Math.max(2,Number(b.minutes)*.1)&&["incline","resistance"].every(k=>String(a[k]??"")===String(b[k]??""));
+ const same=(a,b)=>(a.gymId||"main")===(b.gymId||"main")&&a.effort===b.effort&&a.effort!=="hard"&&Math.abs(Number(a.minutes)-Number(b.minutes))<=Math.max(2,Number(b.minutes)*.1)&&["incline","resistance"].every(k=>String(a[k]??"")===String(b[k]??""));
  const last=list.at(-1),previous=last?list.slice(0,-1).reverse().find(h=>same(last,h)&&h.date!==last.date):null;
  const speed=x=>x&&Number(x.distance)>0?Number(x.distance)*60/Number(x.minutes):null;
  const a=speed(last),b=speed(previous);
