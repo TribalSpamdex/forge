@@ -345,5 +345,34 @@ const cues={
  "forearm":"Use light controlled resistance. Keep the wrist movement within a comfortable range."
 };
 function guidance(x){return cues[x.movement||movement(x)]||"Use controlled repetitions through a comfortable range. Stop if painful."}
-return {library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage};
+
+const measurementFields=["Waist","Hips","Chest","Upper arm","Thigh"];
+function measurementTrend(records,key){
+ const a=records.filter(x=>Number(x.values?.[key])>=10&&Number(x.values?.[key])<=300).sort((a,b)=>a.date.localeCompare(b.date));
+ if(!a.length)return {count:0};
+ return {count:a.length,first:Number(a[0].values[key]),latest:Number(a.at(-1).values[key]),change:Number(a.at(-1).values[key])-Number(a[0].values[key]),dates:[a[0].date,a.at(-1).date]};
+}
+function lifestyleReview(p,weights,habits,checks,date){
+ const trend=weightReview(weights,date),start=weekStart(date),since=shiftDate(start,-7);
+ const logs=habits.filter(x=>x.date>=since&&x.date<start);
+ const fatigue=checks.filter(x=>x.date>=since&&x.date<start&&["reduced","rest"].includes(x.level)).length;
+ let actions=[];
+ if(fatigue>=2)actions.push("Prioritise regular meals, adequate recovery and manageable exercise. Do not compensate for fatigue by adding cardio.");
+ if(logs.length>=3){
+ const n=key=>logs.filter(x=>x[key]===true).length;
+ if(n("produce")<logs.length/2)actions.push("Try including fruit or vegetables with more meals.");
+ if(n("protein")<logs.length/2)actions.push("Include a suitable protein source in regular meals, such as beans, eggs, fish, dairy or tofu.");
+ if(n("water")<logs.length/2)actions.push("Make water or other unsweetened drinks readily available.");
+ }
+ if(!actions.length)actions.push("Keep meals varied and regular, and maintain a sustainable training routine.");
+ if(p.weightGoal==="loss"&&trend?.status==="trend")actions.push("Review weight and waist trends alongside strength and recovery. Do not automatically change food intake or exercise based on a single week.");
+ return {trend,loggedDays:logs.length,actions};
+}
+function techniqueDetail(x){
+ const n=x.name.toLowerCase(),m=x.movement,base=guidance(x);
+ let setup=x.equipment==="Machine"?"Adjust the seat and pads to suit your body; start with light resistance.":x.equipment==="Cable"?"Set pulley height and attachment for this movement. Check the pin and clip.":x.equipment==="Smith"?"Set safety stops and check the bar path before loading.":x.equipment==="Barbell"?"Check collars and use suitable rack safeties or a spotter where needed.":x.equipment==="Bands"?"Inspect the band and secure the anchor; avoid its recoil path.":x.equipment==="Dumbbells"?"Choose a controllable pair or single dumbbell and a stable setup.":"Use a stable surface and any necessary secure supports.";
+ let specific=/preacher/.test(n)?"Support the upper arms on the pad; avoid forcing the elbows into full extension.":/leg press/.test(n)?"Keep your pelvis against the pad and use a depth you can control without rounding the lower back.":/pulldown/.test(n)&&m==="vertical-pull"?"Set the thigh pad to prevent lifting off the seat; bring elbows down without swinging.":/hip thrust/.test(n)?"Secure the bench or machine pad; finish by extending the hips, not the lower back.":/lateral raise/.test(n)?"Lead with the elbows in a comfortable arm path; use a light enough load to avoid momentum.":/incline/.test(n)&&x.muscle==="Chest"?"Use a modest incline and a comfortable pressing or fly path.":/single arm|single leg/.test(n)?"Train both sides with controlled technique. Record load consistently per side.":"";
+ return {setup,execution:base,specific,stop:"Stop if painful or if control is lost. Ask gym staff to demonstrate unfamiliar equipment."};
+}
+return {library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,measurementFields,measurementTrend,lifestyleReview,techniqueDetail};
 })();
