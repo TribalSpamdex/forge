@@ -88,6 +88,25 @@ function target(x,history,recovery="good"){
 }
 const alternatives=(p,x)=>library.filter(y=>y.id!==x.id&&y.muscle===x.muscle&&eligible(p,y)).sort((a,b)=>rank(p,b)-rank(p,a));
 const totals=sets=>sets.filter(s=>s.done&&!s.warm).reduce((a,s)=>({sets:a.sets+1,reps:a.reps+Number(s.reps),volume:a.volume+Number(s.weight)*Number(s.reps)}),{sets:0,reps:0,volume:0});
-const cardio=(p,recovery)=>({minutes:recovery==="poor"?Math.min(10,Number(p.cardio)):Number(p.cardio),note:recovery==="poor"?"Easy movement only, or rest if needed.":"Easy to moderate effort; able to talk in sentences. Shorten if tired."});
-return {library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio};
+const cardioModes=[
+{type:"Exercise bike",low:true,setting:"Light resistance; comfortable cadence."},
+{type:"Incline treadmill",low:true,setting:"Comfortable walking pace; gentle incline."},
+{type:"Cross trainer",low:true,setting:"Light resistance; steady rhythm."},
+{type:"Rowing",low:false,setting:"Easy stroke rate; controlled technique."},
+{type:"Stair climber",low:false,setting:"Low step rate; steady effort."},
+{type:"Treadmill running",low:false,setting:"Conversational jog; walk breaks if needed."},
+{type:"Outdoor walking",low:true,setting:"Comfortable pace."},
+{type:"Swimming",low:false,setting:"Easy lengths with rests as needed."}];
+const defaultCardioModes=cardioModes.filter(x=>!["Treadmill running","Swimming"].includes(x.type)).map(x=>x.type);
+function cardio(p,recovery,history=[],day=1,lower=false){
+ const available=Array.isArray(p.cardioEquipment)?p.cardioEquipment:defaultCardioModes;
+ const cap=Math.max(0,Math.min(120,Number(p.cardio)||0)),easy=recovery==="poor"||lower||p.work==="manual";
+ let pool=cardioModes.filter(x=>available.includes(x.type)&&(!easy||x.low)&&(p.experience!=="new"||x.type!=="Treadmill running"));
+ if(!pool.length||cap===0)return {type:null,minutes:0,effort:"easy",setting:"",note:cap===0?"Cardio disabled.":"No suitable cardio available for current recovery. Rest or adjust settings."};
+ const recent=history.slice(-4).reverse(),last=recent[0]?.type,start=(day+6)%7;
+ const score=x=>(x.type===last?14:0)+recent.filter(h=>h.type===x.type).length*3+(cardioModes.indexOf(x)-start+cardioModes.length)%cardioModes.length;
+ pool.sort((a,b)=>score(a)-score(b));const x=pool[0];
+ return {type:x.type,minutes:recovery==="poor"?Math.min(10,cap):lower?Math.min(20,cap):cap,effort:easy?"easy":"moderate",setting:x.setting,note:recovery==="poor"?"Gentle movement only, or rest.":lower?"Keep effort easy after lower-body training.":p.work==="manual"?"Keep effort easy to account for physical work.":"Steady conversational effort; no all-out intervals."};
+}
+return {library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes};
 })();
