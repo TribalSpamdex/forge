@@ -160,8 +160,8 @@ function cardio(p,recovery,history=[],day=1,lower=false){
  const sessions=history.filter(h=>h.type===x.type&&Number(h.minutes)>0).slice(-3),prev=sessions.at(-1);
  const startMinutes=p.experience==="new"?Math.min(15,cap):cap;
  let duration=prev?Math.min(cap,Number(prev.minutes)):startMinutes;
- if(sessions.length===3&&sessions.every(h=>h.effort==="easy"||h.effort==="moderate")&&!easy)duration=Math.min(cap,duration+Math.min(5,Math.max(1,Math.floor(duration*.1))));
- if(prev?.effort==="hard")duration=Math.max(1,Math.floor(duration*.8));
+ if(sessions.length===3&&sessions.every(h=>(h.effort==="easy"||h.effort==="moderate")&&h.reviewCapacity!=="less")&&!easy)duration=Math.min(cap,duration+Math.min(5,Math.max(1,Math.floor(duration*.1))));
+ if(prev?.effort==="hard"||prev?.reviewCapacity==="less")duration=Math.max(1,Math.floor(duration*.8));
  return {type:x.type,minutes:recovery==="poor"?Math.min(10,duration):lower?Math.min(20,duration):duration,effort:easy?"easy":"moderate",setting:x.setting,note:recovery==="poor"?"Gentle movement only, or rest.":lower?"Keep effort easy after lower-body training.":p.work==="manual"?"Keep effort easy to account for physical work.":"Steady conversational effort; no all-out intervals."};
 }
 
@@ -455,12 +455,30 @@ function restRecommendation(x,history,date,gym){return exerciseEvidence(x,histor
 function recentSessionFeedback(sessions,day,date){
  if(!date)return {reduce:false,note:""};
  const latest=sessions.filter(s=>s.day===day&&s.sets>0&&s.date<date&&s.date>=shiftDate(date,-14)&&s.kind!=="quick"&&s.review).sort((a,b)=>a.date.localeCompare(b.date)).at(-1);
- return latest?.review.effort==="hard"?{reduce:true,note:"Your last comparable session felt hard. Reduce working sets and keep 3–4 reps in reserve."}:{reduce:false,note:""};
+ return sessionReviewSignal(latest?.review);
 }
-function sessionReviewAdvice(review){
- if(review.effort==="hard")return "Next comparable session: prioritise manageable workload and longer rest. The coach will check recovery before increasing sets.";
- if(review.effort==="easy")return "Useful feedback. The coach will check logged repetitions and reserve before increasing workload.";
- return "Keep building on this baseline. The coach will use your logged sets to guide progression.";
+function sessionReviewSignal(review){
+ if(review?.effort==="hard")return {reduce:true,note:"Your last comparable weights session felt too demanding. Reduce working sets and keep 3–4 reps in reserve."};
+ if(review?.feeling==="exhausted")return {reduce:true,note:"You reported feeling exhausted after the last comparable workout. Begin conservatively and check recovery."};
+ return {reduce:false,note:""};
+}
+function customReviewSignal(sessions,ids,date,gym){
+ const key=[...new Set(ids)].sort().join("|");
+ if(!key||!date)return {reduce:false,note:""};
+ const latest=sessions.filter(s=>s.kind==="custom"&&s.sets>0&&s.date<date&&s.date>=shiftDate(date,-14)&&(s.gymId||"main")===gym&&Array.isArray(s.exerciseIds)&&[...new Set(s.exerciseIds)].sort().join("|")===key&&s.review).sort((a,b)=>a.date.localeCompare(b.date)).at(-1);
+ return sessionReviewSignal(latest?.review);
+}
+function sessionReviewAdvice(review={}){
+ const notes=[];
+ const strength=sessionReviewSignal(review);
+ if(strength.reduce)notes.push("Start your next comparable weights session conservatively; check recovery before increasing workload.");
+ else if(review.effort==="easy")notes.push("There may be room to progress. Logged repetitions, technique and reps in reserve must support any increase.");
+ if(review.feeling==="tired"||review.feeling==="exhausted")notes.push("Prioritise recovery and reassess how you feel before your next session.");
+ if(review.cardioCapacity==="less")notes.push("Next comparable cardio session: reduce duration or effort.");
+ else if(review.cardioCapacity==="more")notes.push("Keep cardio progression gradual; feeling able to do more is not a reason to sprint or train to exhaustion.");
+ if(review.timeFit==="long")notes.push("Allow more time or choose fewer optional sets if your schedule is tight. Do not rush rest.");
+ if(review.timeFit==="short")notes.push("A shorter session is fine if the planned work is complete. Do not add unnecessary volume.");
+ return notes.length?notes.join(" "):"Keep building on this baseline. Your logged sets and recovery guide progression.";
 }
 function catchUp(p,sessions,date,history=[]){
  const start=weekStart(date),day=new Date(date+"T12:00:00Z").getUTCDay(),idx=(day+6)%7;
@@ -557,5 +575,5 @@ function sessionDuration(entries=[],cardio=null){
  return {strength,cardio:aerobic,total:strength+aerobic};
 }
 
-return {sessionDuration,muscleInsight,coachingQuestion,library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,recentSessionFeedback,catchUp,coachingReport,coachAnswer};
+return {sessionDuration,customReviewSignal,muscleInsight,coachingQuestion,library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,recentSessionFeedback,catchUp,coachingReport,coachAnswer};
 })();
