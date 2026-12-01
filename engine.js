@@ -309,8 +309,9 @@ function adaptedPlan(p,day,history=[],check={},recent=[],date=null,checks=[],gym
  const local=gymId===null?history:history.filter(h=>(h.gymId||"main")===gymId||h.cleared||h.pain).map(h=>(h.gymId||"main")===gymId||h.cleared?h:{...h,sets:[]});const muscleFlags=check.forecast?{}:muscleRecovery(history,date,check.soreMuscles||[]);
  return (block.phase==="recovery"?plan(safe,day):reviewedPlan(safe,day,history,checks,date)).map(x=>{const t=target(x,local,r.level==="reduced"?"poor":"good");
  const muscle=muscleFlags[x.muscle];
- const down=r.level==="reduced"||t.status==="decline"||block.phase==="recovery"||muscle?.level==="caution";
- return {...x,sets:down?Math.max(1,Math.floor(x.sets*.65)):x.sets,rir:down||x.support?4:2,adapted:down,recoveryReason:muscle?.level==="caution"?muscle.note:""};
+ const early=date?earlyFeedback(x,local,date):{delta:0,note:""};
+ const down=r.level==="reduced"||t.status==="decline"||block.phase==="recovery"||muscle?.level==="caution"||early.delta<0;
+ return {...x,sets:down?Math.max(1,Math.floor(x.sets*.65)):x.sets,rir:down||x.support?4:2,adapted:down,recoveryReason:muscle?.level==="caution"?muscle.note:early.note};
  });
 }
 const cues={
@@ -379,5 +380,30 @@ function techniqueDetail(x){
  let specific=/preacher/.test(n)?"Support the upper arms on the pad; avoid forcing the elbows into full extension.":/leg press/.test(n)?"Keep your pelvis against the pad and use a depth you can control without rounding the lower back.":/pulldown/.test(n)&&m==="vertical-pull"?"Set the thigh pad to prevent lifting off the seat; bring elbows down without swinging.":/hip thrust/.test(n)?"Secure the bench or machine pad; finish by extending the hips, not the lower back.":/lateral raise/.test(n)?"Lead with the elbows in a comfortable arm path; use a light enough load to avoid momentum.":/incline/.test(n)&&x.muscle==="Chest"?"Use a modest incline and a comfortable pressing or fly path.":/single arm|single leg/.test(n)?"Train both sides with controlled technique. Record load consistently per side.":"";
  return {setup,execution:base,specific,stop:"Stop if painful or if control is lost. Ask gym staff to demonstrate unfamiliar equipment."};
 }
-return {library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch};
+
+const feedbackOptions=["easy","right","too-hard"];
+function liveSetAdvice(x,step){
+ const work=(x.sets||[]).filter(s=>s.done&&!s.warm),last=work.at(-1),remaining=(x.sets||[]).filter(s=>!s.done&&!s.warm).length,rest=x.rest||90;
+ if(x.pain)return {status:"stop",note:"Stop this movement. Choose a pain-free alternative or finish the exercise.",rest,suggested:null};
+ if(!last)return {status:"baseline",note:"Start with a controllable load. Log your actual reps and estimated repetitions in reserve (RIR).",rest,suggested:null};
+ let w=Number(last.weight),reps=Number(last.reps),rir=last.rir===""||last.rir==null?null:Number(last.rir),inc=Number(step),valid=Number.isFinite(inc)&&inc>=.25&&inc<=50&&w>0;
+ if(rir!==null&&rir<=1)return {status:"hard",note:"Closer to failure than planned. Rest longer; reduce load or stop if technique deteriorates.",rest:Math.min(300,rest+30),suggested:remaining&&valid&&inc<w&&inc/w<=.2?Math.round((w-inc)*100)/100:null};
+ if(x.adapted||x.support)return {status:"light",note:"Keep this lighter session controlled; leave 3–4 reps in reserve.",rest,suggested:null};
+ if(rir===null)return {status:"unknown",note:"Record RIR if you can. Keep the load steady until effort is clearer.",rest,suggested:null};
+ if(reps>=x.max&&rir>=4)return {status:"easy",note:"Comfortably above the effort target. Keep good technique; consider a small increase if the next set remains manageable.",rest,suggested:remaining&&work.length>=2&&work.slice(-2).every(s=>Number(s.weight)===w&&Number(s.reps)>=x.max&&s.rir!==""&&s.rir!=null&&Number(s.rir)>=4)&&valid&&inc/w<=.1?Math.round((w+inc)*100)/100:null};
+ if(reps<x.min)return {status:"below",note:"Below the rep range. Rest fully and consider a lighter load; don't force reps.",rest:Math.min(300,rest+30),suggested:null};
+ return {status:"on-track",note:"Keep the next set controlled at a similar load. Stop before technique breaks down.",rest,suggested:null};
+}
+function earlyFeedback(x,history,date){
+ const records=history.filter(h=>h.id===x.id&&h.date<date&&!h.support&&!h.adapted&&h.sets?.some(s=>s.done&&!s.warm));
+ const last=records.at(-1);
+ if(!last||last.pain||last.cleared)return {delta:0,note:""};
+ const age=(Date.parse(date)-Date.parse(last.date))/86400000;
+ if(age>21)return {delta:0,note:""};
+ if(last.feedback==="too-hard")return {delta:-1,note:"Last exercise workload was too hard. Start with fewer sets."};
+ const work=last.sets.filter(s=>s.done&&!s.warm);
+ if(work.length&&work.every(s=>s.rir!==""&&s.rir!=null&&Number(s.rir)<=1&&Number(s.reps)<x.min))return {delta:-1,note:"Last workout was below the rep target at high effort. Reduce workload."};
+ return {delta:0,note:last.feedback==="easy"?"Last workload felt easy. Confirm with performance before adding volume.":last.feedback==="right"?"Last workload felt appropriate. Build on that baseline.":""};
+}
+return {library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions};
 })();
