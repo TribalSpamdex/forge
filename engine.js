@@ -513,7 +513,7 @@ function longTermProfile(history=[],sessions=[],checks=[],cardio=[],date,gym="ma
  const poorDays=distinct(checks.filter(c=>within(c,14)&&["reduced","rest"].includes(c.level))).length;
  const hardReviews=distinct(reviews.filter(s=>within(s,14)&&(s.review.effort==="hard"||s.review.feeling==="exhausted"))).length;
  const cardioDays=distinct(cardio.filter(c=>within(c,180)&&Number(c.minutes)>0));
- const cardioRecent=cardio.filter(c=>within(c,28)&&Number(c.minutes)>0);
+ const cardioRecent=cardio.filter(c=>within(c,28)&&Number.isFinite(Number(c.minutes))&&Number(c.minutes)>0);
  const confidence=strengthDays.length>=12&&Object.values(groups).some(g=>g.confidence==="established")?"established":strengthDays.length?"learning":"unobserved";
  return {confidence,strengthDays:strengthDays.length,firstObserved:strengthDays[0]||null,spanDays:strengthDays.length?Math.round((Date.parse(date)-Date.parse(strengthDays[0]))/86400000)+1:0,groups,recovery:{reviewDays:distinct(reviews).length,poorDays,hardReviews,caution:poorDays>=3||hardReviews>=2},cardio:{days:cardioDays.length,recentDays:distinct(cardioRecent).length,recentMinutes:cardioRecent.reduce((n,h)=>n+Number(h.minutes),0)}};
 }
