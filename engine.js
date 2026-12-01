@@ -157,7 +157,7 @@ function cardioBaseline(history=[],date){
  const first=prior[0]?.date,elapsed=first?Math.max(0,Math.floor((Date.parse(date)-Date.parse(first))/86400000)):0;
  const recent=prior.filter(h=>h.date>=shiftDate(date,-28)),good=h=>["easy","moderate"].includes(h.effort)&&h.reviewCapacity!=="less"&&Number(h.minutes)>=10&&(!h.format||["recovery","steady"].includes(h.format));
  const days=new Set(recent.filter(good).map(h=>h.date)).size;
- return {elapsed,days,learning:elapsed<14||days<6};
+ return {elapsed,days,learning:elapsed<knowledge.cardio.baselineDays||days<knowledge.cardio.baselineSessions};
 }
 function cardio(p,recovery,history=[],day=1,lower=false,ctx={}){
  const available=Array.isArray(p.cardioEquipment)?p.cardioEquipment:defaultCardioModes;
@@ -204,7 +204,7 @@ function cardio(p,recovery,history=[],day=1,lower=false,ctx={}){
   const lowest=Math.min(...recentSteady.map(h=>Number(h.minutes)));
   duration=Math.min(120,target+15,Math.max(target,lowest)+5);
  }
- if(hard||recentExhausted)duration=Math.max(1,Math.floor(target*.8));
+ if((hard||recentExhausted)&&!phase.learning)duration=Math.max(1,Math.floor(target*.8));
  if(poor)duration=Math.min(duration,10);
  if(check.ill)duration=0;
  const format=easy?"recovery":"steady";
@@ -274,7 +274,7 @@ function reviewedPlan(p,day,history,checks,date){
 function loadRecommendation(x,history,step,recovery="good"){
  const t=target(x,history,recovery),w=t.weight,inc=Number(step);
  if(w===null||!Number.isFinite(w)||w<=0||!Number.isFinite(inc)||inc<=0||inc>50||x.support||x.adapted||recovery!=="good")return {...t,suggested:null};
- if(t.status==="progress"&&inc/w<=.10)return {...t,suggested:Math.round((w+inc)*100)/100};
+ if(t.status==="progress"&&inc/w<=knowledge.load.maxIncrease)return {...t,suggested:Math.round((w+inc)*100)/100};
  if(t.status==="reduce"&&inc<w&&inc/w<=.20)return {...t,suggested:Math.round((w-inc)*100)/100};
  return {...t,suggested:null};
 }
@@ -350,6 +350,7 @@ function programmeCoverage(p){
  return out;
 }
 function adaptedPlan(p,day,history=[],check={},recent=[],date=null,checks=[],gymId=null,sessions=[]){
+ if(date)history=history.filter(h=>h.date<=date).slice().sort((a,b)=>a.date.localeCompare(b.date));
  const latest=new Map();for(const h of history)latest.set(h.id,h);
  const blocked=[...latest.values()].filter(h=>h.pain).map(h=>h.id);
  const safe={...p,learnedScores:learnedPreferences(p,history,date,gymId),unavailable:[...new Set([...(p.unavailable||[]),...blocked])]};
@@ -368,9 +369,9 @@ function adaptedPlan(p,day,history=[],check={},recent=[],date=null,checks=[],gym
  const stalled=["plateau","declining"].includes(plateau.status);
  const down=r.level==="reduced"||t.status==="decline"||["recovery","reentry"].includes(block.phase)||plateau.status==="declining"&&plateau.reason==="recovery"||muscle?.level==="caution"||early.delta<0||review.reduce;
  const cost=isolation(x)?1.7:2.5;
- const extra=!down&&!stalled&&block.phase==="build"&&!profile?.recovery.caution&&!profile?.groups[x.muscle]?.caution&&!x.support&&!added&&early.delta>0&&r.level==="normal"&&p.muscles[x.muscle]!=="maintain"&&x.sets<4&&!x.volumeAdjustment&&!base.some(y=>y.volumeAdjustment>0)&&timeLeft>=cost&&t.status!=="reduce"&&t.status!=="pain"&&!check.forecast;
+ const extra=!down&&!stalled&&block.phase==="build"&&!profile?.recovery.caution&&!profile?.groups[x.muscle]?.caution&&!x.support&&!added&&early.delta>0&&r.level==="normal"&&p.muscles[x.muscle]!=="maintain"&&x.sets<knowledge.volume.maxAutoSets&&!x.volumeAdjustment&&!base.some(y=>y.volumeAdjustment>0)&&timeLeft>=cost&&t.status!=="reduce"&&t.status!=="pain"&&!check.forecast;
  if(extra){added=true;timeLeft-=cost}
- return {...x,rest:date?Math.max(restRecommendation(x,history,date,gymId||"main"),plateau.reason==="rest"?Math.min(300,(x.rest||90)+30):0):x.rest,sets:down?Math.max(1,Math.floor(x.sets*(block.phase==="reentry"?.75:.65))):Math.max(1,x.sets-(x.volumeAdjustment>0&&(stalled||profile?.groups[x.muscle]?.caution)?1:0))+(extra?1:0),rir:down||x.support?4:2,adapted:down,recoveryReason:muscle?.level==="caution"?muscle.note:review.reduce?review.note:stalled?plateau.note:early.delta>0&&(profile?.recovery.caution||profile?.groups[x.muscle]?.caution)?"Hold workload steady: repeated recent difficulty or recovery concerns.":early.note};
+ return {...x,rest:date?Math.max(restRecommendation(x,history,date,gymId||"main"),plateau.reason==="rest"?Math.min(300,(x.rest||90)+30):0):x.rest,sets:down?Math.max(1,Math.floor(x.sets*(block.phase==="reentry"?.75:.65))):Math.max(1,x.sets-(x.volumeAdjustment>0&&(stalled||profile?.groups[x.muscle]?.caution)?1:0))+(extra?1:0),rir:down||x.support?knowledge.recovery.lightReserve:knowledge.effort.minReserve,adapted:down,recoveryReason:muscle?.level==="caution"?muscle.note:review.reduce?review.note:stalled?plateau.note:early.delta>0&&(profile?.recovery.caution||profile?.groups[x.muscle]?.caution)?"Hold workload steady: repeated recent difficulty or recovery concerns.":early.note};
  });
 }
 const cues={
@@ -628,6 +629,50 @@ function promptCheck(check={},responses=[],date){
  return {...check,manualPoor:!!check.manualPoor||yes.some(r=>r.id==="fatigue"),soreMuscles:[...new Set([...(check.soreMuscles||[]),...yes.filter(r=>r.id.startsWith("muscle:")).map(r=>r.id.slice(7)).filter(m=>muscles.includes(m))])],coachCardioEasy:yes.some(r=>r.id==="cardio")};
 }
 
+
+/* FORGE internal knowledge base: evidence and app policy are deliberately separate.
+   Numeric thresholds below are conservative software heuristics, not research-derived prescriptions. */
+const knowledge=Object.freeze({
+ effort:Object.freeze({sources:["https://pubmed.ncbi.nlm.nih.gov/33497853/","https://doi.org/10.1007/s40279-022-01667-2"],principle:"Failure is not required for adaptation. Estimated reserve is imperfect.",policy:"Leave reserve; do not increase load from unknown effort.",minReserve:2}),
+ volume:Object.freeze({sources:["https://pubmed.ncbi.nlm.nih.gov/41343037/","https://pubmed.ncbi.nlm.nih.gov/27433992/"],principle:"Training volume has a dose-response relationship with diminishing returns; individual response differs.",policy:"Use small evidence-gated additions; do not add work simply to meet a volume target.",maxAutoSets:4,maxExtraSets:1}),
+ load:Object.freeze({sources:["https://pubmed.ncbi.nlm.nih.gov/33671664/"],principle:"Different load ranges can support adaptation; heavier loads favour maximal strength.",policy:"Use the smallest known increment, after repeated comparable success.",maxIncrease:.10,minimumDays:2}),
+ recovery:Object.freeze({sources:[],principle:"Symptoms and repeated difficulty take priority over performance targets.",policy:"Pain or illness overrides progression; fatigue and return weeks block increases.",lightReserve:4}),
+ cardio:Object.freeze({sources:[],principle:"Progression should be tolerable and specific to the activity.",policy:"User preference: normal duration 30 minutes; at least 14 days and six logged easy/moderate days before intervals. Shorten for safety or vigorous interval format.",baselineDays:14,baselineSessions:6,normalMinutes:30}),
+ body:Object.freeze({sources:["https://pubmed.ncbi.nlm.nih.gov/21558571/","https://pubmed.ncbi.nlm.nih.gov/24864135/"],principle:"Weight trends and strength retention provide context, not direct composition measurement.",policy:"Do not prescribe restriction or extra cardio from weight change alone."})
+});
+function decisionGuard(x,ctx={}){
+ const {history=[],sessions=[],checks=[],date,gym="main",check={},recent=[]}=ctx;
+ const base={allowIncrease:false,confidence:"limited",reason:"More comparable performance is needed.",rule:"load"};
+ if(!x||x.pain)return {...base,reason:"Pain or unavailable exercise: do not progress.",rule:"recovery"};
+ if(x.support||x.adapted||x.rir>=4||readiness(check,recent).level!=="normal"||ctx.recovery==="poor")return {...base,reason:"Recovery or lighter-session guidance takes priority.",rule:"recovery"};
+ if(!date)return base;
+ const block=trainingBlock(history,checks,date,sessions);
+ if(["recovery","reentry"].includes(block.phase))return {...base,reason:block.note,rule:"recovery"};
+ const profile=longTermProfile(history,sessions,checks,[],date,gym);
+ if(profile.recovery.caution||profile.groups[x.muscle]?.caution)return {...base,reason:"Repeated workload or recovery concerns: hold progression.",rule:"recovery"};
+ const plateau=plateauEvidence(x,history,date,gym,checks);
+ if(plateau.status==="pain"||plateau.status==="declining"||plateau.status==="plateau"&&["recovery","rest"].includes(plateau.reason))return {...base,reason:plateau.note,rule:"recovery"};
+ const all=history.filter(h=>h.id===x.id&&h.date<=date).sort((a,b)=>a.date.localeCompare(b.date));
+ const clear=all.filter(h=>h.cleared).at(-1)?.date;
+ if(all.at(-1)?.pain)return {...base,reason:"Pain previously reported: do not progress.",rule:"recovery"};
+ const valid=all.filter(h=>h.date<date&&h.date>=shiftDate(date,-28)&&(h.gymId||"main")===gym&&(!clear||h.date>clear)&&!h.pain&&!h.support&&!h.adapted&&workSets(h).length);
+ const rows=[...new Map(valid.map(h=>[h.date,h])).values()].slice(-knowledge.load.minimumDays);
+ const count=Math.max(1,Number(Array.isArray(x.sets)?x.sets.filter(s=>!s.warm).length:x.sets)||2);
+ const last=rows.at(-1),weight=last?Number(workSets(last)[0].weight):null;
+ const ready=rows.length>=knowledge.load.minimumDays&&weight>0&&rows.every(h=>{const sets=workSets(h);return sets.length>=count&&sets.every(s=>s.weight!==""&&s.weight!=null&&Number(s.weight)===weight&&knownRir(s)&&Number(s.rir)>=knowledge.effort.minReserve&&Number(s.reps)>=x.max)&&h.feedback!=="too-hard"});
+ return ready?{allowIncrease:true,confidence:"corroborated",reason:"Two recent comparable sessions reached the rep target with reserve.",rule:"load"}:base;
+}
+function guardedLoad(x,history,step,recovery,ctx={}){
+ const t=loadRecommendation(x,history,step,recovery),g=decisionGuard(x,{...ctx,history:ctx.history||history,recovery});
+ const positive=t.status==="progress";
+ return positive&&!g.allowIncrease?{...t,status:"maintain",suggested:null,note:g.reason,decision:g}:{...t,decision:g};
+}
+function guardedLive(x,step,ctx={}){
+ const t=liveSetAdvice(x,step),last=workSets(x).at(-1),g=decisionGuard(x,ctx);
+ if(t.suggested!==null&&last&&t.suggested>Number(last.weight)&&!g.allowIncrease)return {...t,suggested:null,note:g.reason,decision:g};
+ return {...t,decision:g};
+}
+
 function exerciseEvidence(x,history=[],date,gym="main"){
  const all=history.filter(h=>h.id===x.id&&h.date<=date);let clear=-1;all.forEach((h,i)=>{if(h.cleared)clear=i});
  const recent=all.slice(clear+1).filter(h=>(h.gymId||"main")===gym&&h.date>=shiftDate(date,-56)&&workSets(h).length&&!h.pain&&!h.adapted&&!h.support);
@@ -696,6 +741,7 @@ function coachingReport(p,history,sessions,checks,cardio,date){
 }
 function coachAnswer(topic,ctx){
  const {p,history,sessions,checks,cardio,date,gym,check}=ctx,profile=athleteProfile(history,sessions,checks,cardio,date,gym);
+ if(topic==="reliability")return "FORGE uses comparable logged evidence. "+knowledge.effort.principle+" "+knowledge.load.policy+" "+knowledge.recovery.policy+" Numeric limits are conservative app rules, not clinical prescriptions.";
  if(topic==="body")return bodyComposition(p,ctx.weights||[],ctx.measurements||[],history,checks,date,gym).note;
  if(topic==="profile")return profileSummary(longTermProfile(history,sessions,checks,cardio,date,gym));
  if(topic==="recovery"){let r=readiness(check||{},checks.filter(x=>x.date<date).slice(-3));return r.note+" "+profile.poor+" reduced/rest check-ins recorded in the last seven days."}
@@ -748,7 +794,7 @@ function coachingQuestion(question,ctx){
  }
  const m=Object.keys(aliases).find(m=>aliases[m].some(a=>q.split(" ").includes(a)));
  if(m){let v=muscleInsight(p,history,date,gym,m);return result("progress",m+": "+v.note+" "+v.pairs+" matched performance comparisons at your current gym.")}
- const routes=[["body",/\b(body composition|waist|fat loss|body fat|measurements|muscle retention)\b/],["block",/\b(training block|training phase|training cycle|return week)\b/],["profile",/\b(athlete profile|long term|long-term|training history|what have you learned)\b/],["recovery",/\b(recovery|sleep|tired|fatigue|sore|rest|deload)\b/],["schedule",/\b(missed|schedule|reschedule|catch up|training days|workout days)\b/],["nutrition",/\b(protein|nutrition|food|diet|calories|hydration)\b/],["cardio",/\b(cardio|treadmill|cycling|running|rowing|fitness|heart rate)\b/],["plateau",/\b(plateau|stalled|stall|stuck|decline)\b/],["progress",/\b(progress|improvement|improve|stronger|report|week|results|weight)\b/],["overview",/\b(training|train|workout|sets|reps|programme|program)\b/]];
+ const routes=[["reliability",/\b(confidence|reliable|reliability|evidence|research|why increase)\b/],["body",/\b(body composition|waist|fat loss|body fat|measurements|muscle retention)\b/],["block",/\b(training block|training phase|training cycle|return week)\b/],["profile",/\b(athlete profile|long term|long-term|training history|what have you learned)\b/],["recovery",/\b(recovery|sleep|tired|fatigue|sore|rest|deload)\b/],["schedule",/\b(missed|schedule|reschedule|catch up|training days|workout days)\b/],["nutrition",/\b(protein|nutrition|food|diet|calories|hydration)\b/],["cardio",/\b(cardio|treadmill|cycling|running|rowing|fitness|heart rate)\b/],["plateau",/\b(plateau|stalled|stall|stuck|decline)\b/],["progress",/\b(progress|improvement|improve|stronger|report|week|results|weight)\b/],["overview",/\b(training|train|workout|sets|reps|programme|program)\b/]];
  const route=routes.find(([k,re])=>re.test(q));return route?result(route[0],coachAnswer(route[0],ctx)):result("overview","I cannot reliably interpret that question yet. Ask about an exercise by name, a muscle, training progress, recovery, cardio, nutrition or scheduling. No changes have been made.");
 }
 
@@ -777,5 +823,5 @@ function sessionDuration(entries=[],cardio=null){
  return {strength,cardio:aerobic,total:strength+aerobic};
 }
 
-return {bodyComposition,muscleDevelopment,coachPrompt,promptCheck,promptAnswers,plateauEvidence,cardioTrend,longTermProfile,profileSummary,cardioBaseline,cardioFormats,sessionDuration,customReviewSignal,muscleInsight,coachingQuestion,library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,recentSessionFeedback,catchUp,coachingReport,coachAnswer};
+return {knowledge,decisionGuard,guardedLoad,guardedLive,bodyComposition,muscleDevelopment,coachPrompt,promptCheck,promptAnswers,plateauEvidence,cardioTrend,longTermProfile,profileSummary,cardioBaseline,cardioFormats,sessionDuration,customReviewSignal,muscleInsight,coachingQuestion,library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,recentSessionFeedback,catchUp,coachingReport,coachAnswer};
 })();

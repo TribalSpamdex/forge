@@ -1,0 +1,35 @@
+const fs=require("node:fs"),path=require("node:path");
+const E=new Function(fs.readFileSync(path.join(__dirname,"../engine.js"),"utf8")+"\nreturn Forge;")();
+function reliabilityTests(E){
+ const names=[],ok=(n,v)=>{if(!v)throw Error(n);names.push(n)};
+ const date="2026-12-01",p=E.defaults(),x={...E.library.find(x=>x.muscle==="Chest"),sets:2,min:10,max:15},id=x.id;
+ const day=n=>new Date(Date.parse(date)-n*86400000).toISOString().slice(0,10);
+ const r=(n,extra={},set={})=>({id,date:day(n),gymId:"main",sets:Array.from({length:2},()=>({done:true,warm:false,weight:25,reps:15,rir:3,...set})),...extra});
+ const hist=[r(21),r(10),r(3)],ctx={p,history:hist,sessions:[],checks:[],cardio:[],date,gym:"main",check:{}};
+ const guard=(over={},y=x)=>E.decisionGuard(y,{...ctx,...over});
+ ok("repeated evidence permits small progression",guard().allowIncrease);
+ ok("one day insufficient",!guard({history:[r(3)]}).allowIncrease);
+ ok("duplicate day insufficient",!guard({history:[r(3),r(3)]}).allowIncrease);
+ ok("other gym insufficient",!guard({gym:"other"}).allowIncrease);
+ ok("unknown reserve insufficient",!guard({history:hist.map(h=>({...h,sets:h.sets.map(s=>({...s,rir:""}))}))}).allowIncrease);
+ ok("pain overrides",!guard({history:[...hist,r(1,{pain:true})]}).allowIncrease);
+ ok("illness overrides",!guard({check:{ill:true}}).allowIncrease);
+ ok("fatigue overrides",!guard({check:{fatigue:"high"}}).allowIncrease);
+ ok("lighter plan overrides",!guard({}, {...x,adapted:true}).allowIncrease);
+ ok("support session overrides",!guard({}, {...x,support:true}).allowIncrease);
+ ok("recovery history overrides",!guard({checks:[1,2,3].map(n=>({date:day(n),level:"reduced"}))}).allowIncrease);
+ ok("future logs excluded",!guard({history:[r(-1),r(-2)]}).allowIncrease);
+ ok("changed load not comparable",!guard({history:[r(4),r(3,{}, {weight:27})]}).allowIncrease);
+ ok("guarded load permits justified increment",E.guardedLoad(x,hist,2,"good",ctx).suggested===27);
+ ok("oversized increment blocked",E.guardedLoad(x,hist,10,"good",ctx).suggested===null);
+ ok("guarded load denies unsupported increase",E.guardedLoad(x,[r(3)],2,"good",{...ctx,history:[r(3)]}).suggested===null);
+ const live={...x,sets:[...r(3).sets.map(s=>({...s,rir:4})),{done:false,warm:false}]};
+ ok("guarded live blocks unsupported increase",E.guardedLive(live,2,{...ctx,history:[]}).suggested===null);
+ ok("guarded live blocks fatigue increase",E.guardedLive(live,2,{...ctx,check:{fatigue:"high"}}).suggested===null);
+ ok("knowledge rules documented",Object.values(E.knowledge).every(r=>r.policy&&r.principle&&Array.isArray(r.sources)));
+ ok("cardio first two weeks 30 despite prior hard session if otherwise well",E.cardio(p,"good",[{date:day(1),type:"Exercise bike",minutes:30,effort:"hard"}],1,false,{date}).minutes===30);
+ ok("illness still rest",E.cardio(p,"good",[],1,false,{date,check:{ill:true}}).minutes===0);
+ ok("reliability topic",E.coachingQuestion("How reliable is your evidence?",ctx).topic==="reliability");
+ return names;
+}
+console.log(reliabilityTests(E).length+" reliability checks passed");
