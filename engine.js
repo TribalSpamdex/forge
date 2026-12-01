@@ -83,7 +83,7 @@ library.forEach(x=>{x.movement=movement(x);if(x.muscle==="Shoulders"&&x.movement
 const muscles=[...new Set(library.map(x=>x.muscle))],equipment=[...new Set(library.map(x=>x.equipment))];
 const defaults=()=>({goal:"balanced",repStyle:"auto",name:"",age:"",weight:"",height:"",experience:"new",work:"active",minutes:45,cardio:20,days:[1,2,4,5],muscles:Object.fromEntries(muscles.map(m=>[m,"develop"])),equipment:[...equipment],excluded:[],preferred:[],unavailable:[]});
 const eligible=(p,x)=>x.name!=="Farmer hold"&&p.muscles[x.muscle]&&p.muscles[x.muscle]!=="exclude"&&p.equipment.includes(x.equipment)&&!p.excluded.includes(x.id)&&!(p.unavailable||[]).includes(x.id);
-const rank=(p,x)=> (p.preferred.includes(x.id)?100:0)+({Machine:8,Cable:7,Dumbbells:6,Smith:5,Barbell:4,Bands:3,Bodyweight:2}[x.equipment]||0);
+const rank=(p,x)=> (p.preferred.includes(x.id)?100:0)+Math.max(-5,Math.min(5,p.learnedScores?.[x.id]||0))+({Machine:8,Cable:7,Dumbbells:6,Smith:5,Barbell:4,Bands:3,Bodyweight:2}[x.equipment]||0);
 const goals=["balanced","strength","muscle","fitness"];
 const repStyles=["auto","moderate","higher"];
 function repRange(p,x){let iso=isolation(x);if(p.repStyle==="higher")return iso?[15,20]:[12,18];if(p.repStyle==="moderate")return iso?[12,18]:[10,15];switch(p.goal){case "strength":return iso?[10,15]:[6,10];case "muscle":return iso?[12,18]:[8,12];case "fitness":return iso?[12,20]:[10,15];default:return iso?[12,18]:[8,12]}}
@@ -302,7 +302,7 @@ function programmeCoverage(p){
 function adaptedPlan(p,day,history=[],check={},recent=[],date=null,checks=[],gymId=null){
  const latest=new Map();for(const h of history)latest.set(h.id,h);
  const blocked=[...latest.values()].filter(h=>h.pain).map(h=>h.id);
- const safe={...p,unavailable:[...new Set([...(p.unavailable||[]),...blocked])]};
+ const safe={...p,learnedScores:learnedPreferences(p,history,date,gymId),unavailable:[...new Set([...(p.unavailable||[]),...blocked])]};
  const r=readiness(check,recent);
  if(r.level==="rest")return [];
  const block=date?trainingBlock(history,checks,date):{phase:"build",factor:1};
@@ -316,7 +316,7 @@ function adaptedPlan(p,day,history=[],check={},recent=[],date=null,checks=[],gym
  const cost=isolation(x)?1.7:2.5;
  const extra=!down&&!x.support&&!added&&early.delta>0&&r.level==="normal"&&p.muscles[x.muscle]!=="maintain"&&x.sets<4&&!x.volumeAdjustment&&!base.some(y=>y.volumeAdjustment>0)&&timeLeft>=cost&&t.status!=="reduce"&&t.status!=="pain"&&!check.forecast;
  if(extra){added=true;timeLeft-=cost}
- return {...x,sets:down?Math.max(1,Math.floor(x.sets*.65)):x.sets+(extra?1:0),rir:down||x.support?4:2,adapted:down,recoveryReason:muscle?.level==="caution"?muscle.note:early.note};
+ return {...x,rest:date?restRecommendation(x,history,date,gymId||"main"):x.rest,sets:down?Math.max(1,Math.floor(x.sets*.65)):x.sets+(extra?1:0),rir:down||x.support?4:2,adapted:down,recoveryReason:muscle?.level==="caution"?muscle.note:early.note};
  });
 }
 const cues={
@@ -414,5 +414,73 @@ function earlyFeedback(x,history,date){
  if(prior&&Date.parse(last.date)-Date.parse(prior.date)<=21*86400000&&easy(last)&&easy(prior))return {delta:1,note:"Two recent workouts felt easy with adequate reserve. A small volume increase may be appropriate."};
  return {delta:0,note:last.feedback==="easy"?"Last workload felt easy. Confirm with performance before adding volume.":last.feedback==="right"?"Last workload felt appropriate. Build on that baseline.":""};
 }
-return {library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions};
+
+/* Individual coaching memory. All observations are local, evidence-limited and gym-specific. */
+const workSets=h=>(h.sets||[]).filter(s=>s.done&&!s.warm);
+const knownRir=s=>s.rir!==""&&s.rir!=null&&Number.isFinite(Number(s.rir));
+function athleteProfile(history=[],sessions=[],checks=[],cardio=[],date,gym="main"){
+ const cutoff=shiftDate(date,-42),recent=history.filter(h=>h.date>=cutoff&&h.date<=date),local=recent.filter(h=>(h.gymId||"main")===gym),groups={};
+ const load=muscleLoad(recent.filter(h=>h.date>=shiftDate(date,-6)));
+ for(const m of muscles){
+  const records=local.filter(h=>library.find(x=>x.id===h.id)?.muscle===m&&workSets(h).length),normal=records.filter(h=>!h.pain&&!h.support&&!h.adapted),days=new Set(normal.map(h=>h.date)).size,sets=normal.flatMap(workSets),known=sets.filter(knownRir);
+  const hard=known.filter(s=>Number(s.rir)<=1).length,feedback=records.filter(h=>h.feedback).slice(-4);
+  groups[m]={days,sets:sets.length,known:known.length,hard,load:load[m],hardFeedback:feedback.filter(h=>h.feedback==="too-hard").length,confidence:days>=3&&known.length>=6?"established":days?"learning":"unobserved"};
+ }
+ const completed=sessions.filter(s=>s.date>=cutoff&&s.date<=date&&s.sets>0),reviews=completed.filter(s=>s.review).slice(-4),poor=checks.filter(c=>c.date>=shiftDate(date,-6)&&c.date<=date&&c.level!=="normal").length;
+ return {groups,days:new Set(recent.filter(h=>workSets(h).length).map(h=>h.date)).size,workingSets:recent.flatMap(workSets).length,reviewCount:reviews.length,hardReviews:reviews.filter(s=>s.review.effort==="hard").length,poor,cardioSessions:cardio.filter(c=>c.date>=cutoff&&c.date<=date).length};
+}
+function exerciseEvidence(x,history=[],date,gym="main"){
+ const all=history.filter(h=>h.id===x.id&&h.date<=date);let clear=-1;all.forEach((h,i)=>{if(h.cleared)clear=i});
+ const recent=all.slice(clear+1).filter(h=>(h.gymId||"main")===gym&&h.date>=shiftDate(date,-56)&&workSets(h).length&&!h.pain&&!h.adapted&&!h.support);
+ const byDay=new Map();for(const h of recent)byDay.set(h.date,h);
+ const a=[...byDay.values()].slice(-4),last=a.at(-1),prev=a.at(-2);
+ let score=0,change=null,rest=x.rest||90;
+ if(last&&prev){
+  const l=workSets(last)[0],p=workSets(prev)[0];
+  if(Number(l.weight)===Number(p.weight)&&knownRir(l)&&knownRir(p)&&Math.abs(Number(l.rir)-Number(p.rir))<=1)change=Number(l.reps)-Number(p.reps);
+  if(change>0)score+=3;if(change<0)score-=2;
+  if(a.slice(-2).every(h=>h.feedback==="right"))score+=2;
+  if(a.slice(-2).every(h=>h.feedback==="too-hard"))score-=5;
+ }
+ if(a.length>=2&&a.slice(-2).every(h=>h.restFeedback==="short"))rest=Math.min(300,rest+30);
+ return {days:a.length,score,change,rest,reason:score>0?"Comparable performance or consistent positive workload feedback":score<0?"Recent difficulty; review before changing movements":"More comparable training needed"};
+}
+function learnedPreferences(p,history,date,gym){
+ const scores={};if(!date)return scores;
+ for(const id of new Set(history.map(h=>h.id))){const x=library.find(v=>v.id===id);if(x&&eligible(p,x)){let ev=exerciseEvidence(x,history,date,gym||"main");if(ev.days>=2)scores[id]=ev.score}}
+ return scores;
+}
+function restRecommendation(x,history,date,gym){return exerciseEvidence(x,history,date,gym).rest}
+function sessionReviewAdvice(review){
+ if(review.effort==="hard")return "Next comparable session: prioritise manageable workload and longer rest. The coach will check recovery before increasing sets.";
+ if(review.effort==="easy")return "Useful feedback. The coach will check logged repetitions and reserve before increasing workload.";
+ return "Keep building on this baseline. The coach will use your logged sets to guide progression.";
+}
+function catchUp(p,sessions,date,history=[]){
+ const start=weekStart(date),day=new Date(date+"T12:00:00Z").getUTCDay(),idx=(day+6)%7;
+ if(!start||p.days.includes(day)||idx===0)return null;
+ const completed=new Set(sessions.filter(s=>s.sets>0&&s.date>=start&&s.date<=date).map(s=>s.day));
+ const hasDate=d=>sessions.some(s=>s.date===d&&s.sets>0)||history.some(h=>h.date===d&&workSets(h).length);
+ if(hasDate(date)||hasDate(shiftDate(date,-1)))return null;
+ // No consecutive catch-up and regular strength day, and no stacking missed workouts.
+ if(idx<6&&p.days.includes((day+1)%7))return null;
+ const missed=p.days.filter(d=>(d+6)%7<idx&&!completed.has(d)&&!hasDate(shiftDate(start,(d+6)%7))).sort((a,b)=>(b+6)%7-(a+6)%7);
+ return missed.length?{day:missed[0],note:"A missed strength session can fit today without adding a consecutive strength day. Do not double up."}:null;
+}
+function coachingReport(p,history,sessions,checks,cardio,date){
+ const start=weekStart(date),from=shiftDate(start,-7),h=history.filter(x=>x.date>=from&&x.date<start),c=cardio.filter(x=>x.date>=from&&x.date<start);
+ const done=new Set(h.filter(x=>workSets(x).length).map(x=>x.date)).size;
+ return {from,to:shiftDate(start,-1),days:done,sets:totals(h.flatMap(workSets)).sets,cardioMinutes:c.reduce((n,x)=>n+Number(x.minutes||0),0),review:weeklyReview(p,history,checks,date)};
+}
+function coachAnswer(topic,ctx){
+ const {p,history,sessions,checks,cardio,date,gym,check}=ctx,profile=athleteProfile(history,sessions,checks,cardio,date,gym);
+ if(topic==="recovery"){let r=readiness(check||{},checks.filter(x=>x.date<date).slice(-3));return r.note+" "+profile.poor+" reduced/rest check-ins recorded in the last seven days."}
+ if(topic==="progress"){let report=coachingReport(p,history,sessions,checks,cardio,date);return "Last completed week: "+report.days+" strength days, "+report.sets+" working sets and "+report.cardioMinutes+" cardio minutes. "+report.review.note}
+ if(topic==="plateau"){let local=history.filter(h=>(h.gymId||"main")===gym),stalled=library.filter(x=>eligible(p,x)&&target({...x,sets:2,min:repRange(p,x)[0],max:repRange(p,x)[1]},local).status==="plateau").slice(0,3);return stalled.length?"Comparable records are stable for "+stalled.map(x=>x.name).join(", ")+". Check rest, effort and technique before adding volume.":"No repeated plateau identified from comparable local records. Keep logging actual effort and repetitions."}
+ if(topic==="cardio"){return profile.cardioSessions+" cardio sessions logged in the last six weeks. Choose conversational effort and let duration rise gradually when recovery is good."}
+ if(topic==="schedule"){let c=catchUp(p,sessions,date,history);return c?c.note:"Keep the regular schedule. Do not cram missed training into consecutive days just to meet a target."}
+ if(topic==="nutrition")return lifestyleReview(p,ctx.weights||[],ctx.habits||[],checks,date).actions.join(" ");
+ return "FORGE uses your own recorded performance, effort, equipment and recovery. "+profile.days+" strength days and "+profile.workingSets+" working sets logged in the last six weeks. Choose a topic to review.";
+}
+return {library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,catchUp,coachingReport,coachAnswer};
 })();
