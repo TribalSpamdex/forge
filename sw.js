@@ -1,4 +1,4 @@
-const CACHE="forge-0.21.0", ASSETS=["./","./index.html","./engine.js","./manifest.webmanifest","./icon.svg"];
+const CACHE="forge-0.22.0", ASSETS=["./","./index.html","./engine.js","./manifest.webmanifest","./icon.svg"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>Promise.all(ASSETS.map(async a=>{const req=new Request(new URL(a,self.registration.scope),{cache:"reload"});const r=await fetch(req);if(!r.ok)throw Error("Asset unavailable: "+a);await c.put(req,r)}))).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith("forge-")&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener("fetch",e=>{
