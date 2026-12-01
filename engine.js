@@ -307,11 +307,16 @@ function adaptedPlan(p,day,history=[],check={},recent=[],date=null,checks=[],gym
  if(r.level==="rest")return [];
  const block=date?trainingBlock(history,checks,date):{phase:"build",factor:1};
  const local=gymId===null?history:history.filter(h=>(h.gymId||"main")===gymId||h.cleared||h.pain).map(h=>(h.gymId||"main")===gymId||h.cleared?h:{...h,sets:[]});const muscleFlags=check.forecast?{}:muscleRecovery(history,date,check.soreMuscles||[]);
- return (block.phase==="recovery"?plan(safe,day):reviewedPlan(safe,day,history,checks,date)).map(x=>{const t=target(x,local,r.level==="reduced"?"poor":"good");
+ const base=block.phase==="recovery"?plan(safe,day):reviewedPlan(safe,day,history,checks,date);
+ let timeLeft=Number(p.minutes)-4-base.reduce((n,x)=>n+2+x.sets*(isolation(x)?1.7:2.5),0),added=false;
+ return base.map(x=>{const t=target(x,local,r.level==="reduced"?"poor":"good");
  const muscle=muscleFlags[x.muscle];
  const early=date?earlyFeedback(x,local,date):{delta:0,note:""};
  const down=r.level==="reduced"||t.status==="decline"||block.phase==="recovery"||muscle?.level==="caution"||early.delta<0;
- return {...x,sets:down?Math.max(1,Math.floor(x.sets*.65)):x.sets,rir:down||x.support?4:2,adapted:down,recoveryReason:muscle?.level==="caution"?muscle.note:early.note};
+ const cost=isolation(x)?1.7:2.5;
+ const extra=!down&&!x.support&&!added&&early.delta>0&&r.level==="normal"&&p.muscles[x.muscle]!=="maintain"&&x.sets<4&&!x.volumeAdjustment&&!base.some(y=>y.volumeAdjustment>0)&&timeLeft>=cost&&t.status!=="reduce"&&t.status!=="pain"&&!check.forecast;
+ if(extra){added=true;timeLeft-=cost}
+ return {...x,sets:down?Math.max(1,Math.floor(x.sets*.65)):x.sets+(extra?1:0),rir:down||x.support?4:2,adapted:down,recoveryReason:muscle?.level==="caution"?muscle.note:early.note};
  });
 }
 const cues={
@@ -395,7 +400,8 @@ function liveSetAdvice(x,step){
  return {status:"on-track",note:"Keep the next set controlled at a similar load. Stop before technique breaks down.",rest,suggested:null};
 }
 function earlyFeedback(x,history,date){
- const records=history.filter(h=>h.id===x.id&&h.date<date&&!h.support&&!h.adapted&&h.sets?.some(s=>s.done&&!s.warm));
+ const all=history.filter(h=>h.id===x.id&&h.date<=date);let clear=-1;for(let i=0;i<all.length;i++)if(all[i].cleared)clear=i;
+ const records=all.slice(clear+1).filter(h=>h.date<date&&!h.support&&h.sets?.some(s=>s.done&&!s.warm));
  const last=records.at(-1);
  if(!last||last.pain||last.cleared)return {delta:0,note:""};
  const age=(Date.parse(date)-Date.parse(last.date))/86400000;
@@ -403,6 +409,9 @@ function earlyFeedback(x,history,date){
  if(last.feedback==="too-hard")return {delta:-1,note:"Last exercise workload was too hard. Start with fewer sets."};
  const work=last.sets.filter(s=>s.done&&!s.warm);
  if(work.length&&work.every(s=>s.rir!==""&&s.rir!=null&&Number(s.rir)<=1&&Number(s.reps)<x.min))return {delta:-1,note:"Last workout was below the rep target at high effort. Reduce workload."};
+ const prior=records.slice(0,-1).reverse().find(h=>h.date!==last.date);
+ const easy=h=>h&&!h.pain&&!h.adapted&&h.feedback==="easy"&&h.sets.filter(s=>s.done&&!s.warm).length>=x.sets&&h.sets.filter(s=>s.done&&!s.warm).every(s=>s.rir!==""&&s.rir!=null&&Number(s.rir)>=3&&Number(s.reps)>=x.min);
+ if(prior&&Date.parse(last.date)-Date.parse(prior.date)<=21*86400000&&easy(last)&&easy(prior))return {delta:1,note:"Two recent workouts felt easy with adequate reserve. A small volume increase may be appropriate."};
  return {delta:0,note:last.feedback==="easy"?"Last workload felt easy. Confirm with performance before adding volume.":last.feedback==="right"?"Last workload felt appropriate. Build on that baseline.":""};
 }
 return {library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions};
