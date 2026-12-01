@@ -1,0 +1,62 @@
+[
+  {
+    "name": "Beginner four-day",
+    "days": 365,
+    "training": 209,
+    "cardio": 365,
+    "intervals": 50,
+    "hiit": 0,
+    "rest": 0,
+    "reentry": 0,
+    "loadIncreases": 596,
+    "prompts": 0,
+    "baseline30": 14,
+    "shortCardio": 0,
+    "checks": 5954
+  },
+  {
+    "name": "Experienced five-day",
+    "days": 365,
+    "training": 261,
+    "cardio": 365,
+    "intervals": 50,
+    "hiit": 21,
+    "rest": 0,
+    "reentry": 0,
+    "loadIncreases": 587,
+    "prompts": 0,
+    "baseline30": 14,
+    "shortCardio": 21,
+    "checks": 6902
+  },
+  {
+    "name": "Manual worker upper body",
+    "days": 365,
+    "training": 207,
+    "cardio": 361,
+    "intervals": 0,
+    "hiit": 0,
+    "rest": 4,
+    "reentry": 0,
+    "loadIncreases": 161,
+    "prompts": 18,
+    "baseline30": 13,
+    "shortCardio": 140,
+    "checks": 4605
+  },
+  {
+    "name": "Irregular training and two gyms",
+    "days": 365,
+    "training": 183,
+    "cardio": 318,
+    "intervals": 7,
+    "hiit": 0,
+    "rest": 47,
+    "reentry": 7,
+    "loadIncreases": 25,
+    "prompts": 17,
+    "baseline30": 20,
+    "shortCardio": 121,
+    "checks": 3884
+  }
+]
