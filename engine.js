@@ -189,8 +189,8 @@ function cardio(p,recovery,history=[],day=1,lower=false,ctx={}){
   x=possible[0];
   const rehearsed=new Set(local.filter(h=>h.type===x.type&&h.format==="interval"&&h.date>=shiftDate(date,-42)&&h.reviewCapacity!=="less"&&h.effort!=="hard"&&Number(h.minutes)>=18).map(h=>h.date)).size;
   const hiit=ctx.allowHIIT===true&&p.experience==="experienced"&&phase.elapsed>=21&&rehearsed>=2&&!recent.some(h=>h.format==="hiit"&&h.date>=shiftDate(date,-6));
-  const intervals={warmup:5,rounds:4,work:hiit?30:60,recover:hiit?90:60,cooldown:5};
-  return {type:x.type,format:hiit?"hiit":"interval",minutes:18,effort:hiit?"hard":"moderate",setting:hiit?"Vigorous but controlled work (about 7–8/10); never all-out.":"Brisk work (about 5–6/10); keep technique controlled.",note:hiit?"Fitness goal and logged recovery support a short vigorous session. Stop if unwell, or choose steady cardio.":"Introduce intervals gradually. Return to an easy pace if breathing or effort feels excessive.",intervals};
+  const steady=hiit?0:Math.max(0,target-18);const intervals={warmup:5,rounds:4,work:hiit?30:60,recover:hiit?90:60,cooldown:5,steady};
+  return {type:x.type,format:hiit?"hiit":"interval",minutes:18+steady,effort:hiit?"hard":"moderate",setting:hiit?"Vigorous but controlled work (about 7–8/10); never all-out.":"Brisk work (about 5–6/10); keep technique controlled.",note:hiit?"Fitness goal and logged recovery support a short vigorous session. Stop if unwell, or choose steady cardio.":"Introduce intervals gradually. Return to an easy pace if breathing or effort feels excessive.",intervals};
  }
  const modeHistory=local.filter(h=>h.type===x.type&&Number(h.minutes)>0&&(!h.format||["recovery","steady"].includes(h.format))).slice(-3),prev=modeHistory.at(-1);
  const hard=(prev?.date>=shiftDate(date||"2000-01-01",-7)&&(prev.effort==="hard"||prev.reviewCapacity==="less"))||last?.reviewCapacity==="less"&&last.date>=shiftDate(date||"2000-01-01",-2);
