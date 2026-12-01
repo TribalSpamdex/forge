@@ -1,5 +1,5 @@
 /* FORGE v0.25.0 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="0.25.0";
+const FORGE_ENGINE_VERSION="0.25.1";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -161,6 +161,7 @@ function cardioBaseline(history=[],date){
  return {elapsed,days,learning:elapsed<knowledge.cardio.baselineDays||days<knowledge.cardio.baselineSessions};
 }
 function cardio(p,recovery,history=[],day=1,lower=false,ctx={}){
+ if(missedTrainingDay(ctx.weekSchedule,ctx.planDate||ctx.date))return missedDayCardio();
  const available=Array.isArray(p.cardioEquipment)?p.cardioEquipment:defaultCardioModes;
  const target=Math.max(0,Math.min(120,Math.floor(Number(p.cardio)||0))),date=ctx.date;
  const all=Array.isArray(ctx.allHistory)?ctx.allHistory:history;
@@ -810,6 +811,13 @@ function replanMissedWeek(p,date,flex,record,sessions=[],history=[]){
  const old=effectiveWeek(p,date,record),last=old.missed.at(-1);if(!last)return null;
  return missedWorkoutPlan(p,date,last.date,last.reason,flex,old,sessions,history,true);
 }
+// A reported missed workout cancels all automatic training for that calendar date.
+function missedTrainingDay(record,date){
+ return !!record?.missed?.some(m=>m.date===date);
+}
+function missedDayCardio(){
+ return {type:null,minutes:0,effort:"easy",setting:"",note:"Workout missed. Full rest day: no weights or cardio scheduled.",missed:true};
+}
 function missedRecovery(check={},record,date){
  if(check.missedReviewed===true)return check;
  const reason=record?.missed?.find(x=>x.date===date)?.reason;
@@ -843,7 +851,7 @@ function coachAnswer(topic,ctx){
  if(topic==="progress"){let report=coachingReport(p,history,sessions,checks,cardio,date);return "Last completed week: "+report.days+" strength days, "+report.sets+" working sets and "+report.cardioMinutes+" cardio minutes. "+report.review.note}
  if(topic==="block"){const b=trainingBlock(history,checks,date,sessions);return "Training block "+b.number+", week "+b.week+" ("+b.activeWeeks+" completed active weeks). "+b.note;}
  if(topic==="plateau"){const rows=library.filter(x=>eligible(p,x)).map(x=>({x,v:plateauEvidence(x,history,date,gym,checks)})).filter(r=>["plateau","declining"].includes(r.v.status)).slice(0,3);return rows.length?rows.map(r=>r.x.name+": "+r.v.note).join(" "):"No sustained comparable plateau identified. Keep logging actual effort and repetitions.";}
- if(topic==="cardio"){const rows=[...new Set(cardio.filter(c=>(c.gymId||"main")===gym).map(c=>c.type))].map(t=>({t,v:cardioTrend(cardio,t,date,gym)})).sort((a,b)=>b.v.days-a.v.days).slice(0,3);return rows.length?rows.map(r=>r.t+": "+r.v.note).join(" "):"Keep your usual 30-minute cardio target at comfortable effort while establishing a baseline.";}
+ if(topic==="cardio"){if(missedTrainingDay(ctx.weekSchedule,date))return missedDayCardio().note;const rows=[...new Set(cardio.filter(c=>(c.gymId||"main")===gym).map(c=>c.type))].map(t=>({t,v:cardioTrend(cardio,t,date,gym)})).sort((a,b)=>b.v.days-a.v.days).slice(0,3);return rows.length?rows.map(r=>r.t+": "+r.v.note).join(" "):"Keep your usual 30-minute cardio target at comfortable effort while establishing a baseline.";}
  if(topic==="schedule"){if(ctx.trainingMode!=="own"&&ctx.weekSchedule?.missed?.length)return ctx.weekSchedule.note;if(ctx.trainingMode==="own")return "You choose your workouts. Use your logged sessions and recovery to space demanding sessions; do not cram missed work. No automatic strength programme is active.";let c=catchUp(p,sessions,date,history);return c?c.note:"Keep the regular schedule. Do not cram missed training into consecutive days just to meet a target."}
  if(topic==="nutrition")return lifestyleReview(p,ctx.weights||[],ctx.habits||[],checks,date).actions.join(" ");
  return "FORGE uses your own recorded performance, effort, equipment and recovery. "+profile.days+" strength days and "+profile.workingSets+" working sets logged in the last six weeks. Choose a topic to review.";
@@ -918,5 +926,5 @@ function sessionDuration(entries=[],cardio=null){
  return {strength,cardio:aerobic,total:strength+aerobic};
 }
 
-return {version:FORGE_ENGINE_VERSION,validDate,replanMissedWeek,missedReasons,missedFlex,validWeekSchedule,effectiveWeek,completedTemplateDays,missedWorkoutPlan,missedRecovery,knowledge,decisionGuard,guardedLoad,guardedLive,bodyComposition,muscleDevelopment,coachPrompt,promptCheck,promptAnswers,plateauEvidence,cardioTrend,longTermProfile,profileSummary,cardioBaseline,cardioFormats,sessionDuration,customReviewSignal,muscleInsight,coachingQuestion,library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,recentSessionFeedback,catchUp,coachingReport,coachAnswer};
+return {version:FORGE_ENGINE_VERSION,missedTrainingDay,missedDayCardio,validDate,replanMissedWeek,missedReasons,missedFlex,validWeekSchedule,effectiveWeek,completedTemplateDays,missedWorkoutPlan,missedRecovery,knowledge,decisionGuard,guardedLoad,guardedLive,bodyComposition,muscleDevelopment,coachPrompt,promptCheck,promptAnswers,plateauEvidence,cardioTrend,longTermProfile,profileSummary,cardioBaseline,cardioFormats,sessionDuration,customReviewSignal,muscleInsight,coachingQuestion,library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,recentSessionFeedback,catchUp,coachingReport,coachAnswer};
 })();
