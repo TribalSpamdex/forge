@@ -532,5 +532,30 @@ function coachingQuestion(question,ctx){
  const route=routes.find(([k,re])=>re.test(q));return route?result(route[0],coachAnswer(route[0],ctx)):result("overview","I cannot reliably interpret that question yet. Ask about an exercise by name, a muscle, training progress, recovery, cardio, nutrition or scheduling. No changes have been made.");
 }
 
-return {muscleInsight,coachingQuestion,library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,recentSessionFeedback,catchUp,coachingReport,coachAnswer};
+
+/* Time planning is separate from workload prescription. All figures are estimates. */
+function sessionDuration(entries=[],cardio=null){
+ const finite=(v,lo,hi,fallback)=>v!==null&&v!==undefined&&v!==""&&Number.isFinite(Number(v))?Math.max(lo,Math.min(hi,Number(v))):fallback;
+ let seconds=0,exercises=0;
+ for(const x of entries){
+  if(!x)continue;
+  const low=finite(x.min,1,200,10),high=finite(x.max,low,200,Math.max(low,15));
+  const target=(low+high)/2,rest=finite(x.rest,15,600,90),liveRest=finite(x.estimatedRest,15,600,rest);
+  const sets=Array.isArray(x.sets)?x.sets.filter(s=>!x.pain||s.done):Array.from({length:Math.floor(finite(x.sets,0,30,0))},()=>({}));
+  if(!sets.length)continue;
+  exercises++;seconds+=120;
+  sets.forEach((s,i)=>{
+   const reps=finite(s.reps,1,200,s.warm?Math.min(10,target):target);
+   seconds+=reps*3+10;
+   if(i<sets.length-1)seconds+=(s.warm?Math.min(rest,60):s.done&&sets[i+1].done?rest:liveRest);
+  });
+ }
+ if(exercises)seconds+=240;
+ const strength=Math.ceil(seconds/60);
+ const plan=cardio?.plan||cardio;
+ const aerobic=cardio?.status==="skipped"||!plan?.type?0:Math.ceil(finite(cardio?.status==="completed"?cardio.actual?.minutes:plan.minutes,0,600,0));
+ return {strength,cardio:aerobic,total:strength+aerobic};
+}
+
+return {sessionDuration,muscleInsight,coachingQuestion,library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,recentSessionFeedback,catchUp,coachingReport,coachAnswer};
 })();
