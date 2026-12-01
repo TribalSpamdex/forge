@@ -299,7 +299,7 @@ function programmeCoverage(p){
  for(const m of muscles){out[m].sets=all.filter(x=>x.muscle===m).reduce((n,x)=>n+x.sets,0);out[m].days=schedules.filter(day=>day.some(x=>x.muscle===m)).length}
  return out;
 }
-function adaptedPlan(p,day,history=[],check={},recent=[],date=null,checks=[],gymId=null){
+function adaptedPlan(p,day,history=[],check={},recent=[],date=null,checks=[],gymId=null,sessions=[]){
  const latest=new Map();for(const h of history)latest.set(h.id,h);
  const blocked=[...latest.values()].filter(h=>h.pain).map(h=>h.id);
  const safe={...p,learnedScores:learnedPreferences(p,history,date,gymId),unavailable:[...new Set([...(p.unavailable||[]),...blocked])]};
@@ -307,16 +307,17 @@ function adaptedPlan(p,day,history=[],check={},recent=[],date=null,checks=[],gym
  if(r.level==="rest")return [];
  const block=date?trainingBlock(history,checks,date):{phase:"build",factor:1};
  const local=gymId===null?history:history.filter(h=>(h.gymId||"main")===gymId||h.cleared||h.pain).map(h=>(h.gymId||"main")===gymId||h.cleared?h:{...h,sets:[]});const muscleFlags=check.forecast?{}:muscleRecovery(history,date,check.soreMuscles||[]);
+ const review=recentSessionFeedback(sessions,day,date);
  const base=block.phase==="recovery"?plan(safe,day):reviewedPlan(safe,day,history,checks,date);
  let timeLeft=Number(p.minutes)-4-base.reduce((n,x)=>n+2+x.sets*(isolation(x)?1.7:2.5),0),added=false;
  return base.map(x=>{const t=target(x,local,r.level==="reduced"?"poor":"good");
  const muscle=muscleFlags[x.muscle];
  const early=date?earlyFeedback(x,local,date):{delta:0,note:""};
- const down=r.level==="reduced"||t.status==="decline"||block.phase==="recovery"||muscle?.level==="caution"||early.delta<0;
+ const down=r.level==="reduced"||t.status==="decline"||block.phase==="recovery"||muscle?.level==="caution"||early.delta<0||review.reduce;
  const cost=isolation(x)?1.7:2.5;
  const extra=!down&&!x.support&&!added&&early.delta>0&&r.level==="normal"&&p.muscles[x.muscle]!=="maintain"&&x.sets<4&&!x.volumeAdjustment&&!base.some(y=>y.volumeAdjustment>0)&&timeLeft>=cost&&t.status!=="reduce"&&t.status!=="pain"&&!check.forecast;
  if(extra){added=true;timeLeft-=cost}
- return {...x,rest:date?restRecommendation(x,history,date,gymId||"main"):x.rest,sets:down?Math.max(1,Math.floor(x.sets*.65)):x.sets+(extra?1:0),rir:down||x.support?4:2,adapted:down,recoveryReason:muscle?.level==="caution"?muscle.note:early.note};
+ return {...x,rest:date?restRecommendation(x,history,date,gymId||"main"):x.rest,sets:down?Math.max(1,Math.floor(x.sets*.65)):x.sets+(extra?1:0),rir:down||x.support?4:2,adapted:down,recoveryReason:muscle?.level==="caution"?muscle.note:review.reduce?review.note:early.note};
  });
 }
 const cues={
@@ -451,6 +452,11 @@ function learnedPreferences(p,history,date,gym){
  return scores;
 }
 function restRecommendation(x,history,date,gym){return exerciseEvidence(x,history,date,gym).rest}
+function recentSessionFeedback(sessions,day,date){
+ if(!date)return {reduce:false,note:""};
+ const latest=sessions.filter(s=>s.day===day&&s.sets>0&&s.date<date&&s.date>=shiftDate(date,-14)&&s.kind!=="quick"&&s.review).sort((a,b)=>a.date.localeCompare(b.date)).at(-1);
+ return latest?.review.effort==="hard"?{reduce:true,note:"Your last comparable session felt hard. Reduce working sets and keep 3–4 reps in reserve."}:{reduce:false,note:""};
+}
 function sessionReviewAdvice(review){
  if(review.effort==="hard")return "Next comparable session: prioritise manageable workload and longer rest. The coach will check recovery before increasing sets.";
  if(review.effort==="easy")return "Useful feedback. The coach will check logged repetitions and reserve before increasing workload.";
@@ -459,11 +465,11 @@ function sessionReviewAdvice(review){
 function catchUp(p,sessions,date,history=[]){
  const start=weekStart(date),day=new Date(date+"T12:00:00Z").getUTCDay(),idx=(day+6)%7;
  if(!start||p.days.includes(day)||idx===0)return null;
- const completed=new Set(sessions.filter(s=>s.sets>0&&s.date>=start&&s.date<=date).map(s=>s.day));
+ const completed=new Set(sessions.filter(s=>s.sets>0&&s.kind!=="quick"&&s.date>=start&&s.date<=date).map(s=>s.day));
  const hasDate=d=>sessions.some(s=>s.date===d&&s.sets>0)||history.some(h=>h.date===d&&workSets(h).length);
  if(hasDate(date)||hasDate(shiftDate(date,-1)))return null;
  // No consecutive catch-up and regular strength day, and no stacking missed workouts.
- if(idx<6&&p.days.includes((day+1)%7))return null;
+ if(p.days.includes((day+1)%7))return null;
  const missed=p.days.filter(d=>(d+6)%7<idx&&!completed.has(d)&&!hasDate(shiftDate(start,(d+6)%7))).sort((a,b)=>(b+6)%7-(a+6)%7);
  return missed.length?{day:missed[0],note:"A missed strength session can fit today without adding a consecutive strength day. Do not double up."}:null;
 }
@@ -482,5 +488,5 @@ function coachAnswer(topic,ctx){
  if(topic==="nutrition")return lifestyleReview(p,ctx.weights||[],ctx.habits||[],checks,date).actions.join(" ");
  return "FORGE uses your own recorded performance, effort, equipment and recovery. "+profile.days+" strength days and "+profile.workingSets+" working sets logged in the last six weeks. Choose a topic to review.";
 }
-return {library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,catchUp,coachingReport,coachAnswer};
+return {library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,recentSessionFeedback,catchUp,coachingReport,coachAnswer};
 })();
