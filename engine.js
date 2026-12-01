@@ -1,4 +1,5 @@
-/* FORGE v0.1.0 – original deterministic coaching rules */
+/* FORGE v0.25.0 – independent local coaching rules */
+const FORGE_ENGINE_VERSION="0.25.0";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -526,7 +527,7 @@ function profileSummary(p){
 
 /* Comparable evidence, not a diagnosis. Never prescribe more work merely because progress stalls. */
 function plateauEvidence(x,history=[],date,gym="main",checks=[]){
- const all=history.filter(h=>h.id===x.id&&h.date<=date).sort((a,b)=>a.date.localeCompare(b.date));
+ const all=history.filter(h=>h.id===x.id&&validDate(h.date)&&h.date<=date).sort((a,b)=>a.date.localeCompare(b.date));
  const clear=all.filter(h=>h.cleared).at(-1)?.date;
  if(all.at(-1)?.pain)return {status:"pain",days:0,note:"Stop the painful movement; seek assessment if persistent."};
  const local=all.filter(h=>(h.gymId||"main")===gym&&h.date>=shiftDate(date,-56)&&(!clear||h.date>clear)&&!h.pain&&!h.adapted&&!h.support&&workSets(h).length);
@@ -645,31 +646,32 @@ function decisionGuard(x,ctx={}){
  const base={allowIncrease:false,confidence:"limited",reason:"More comparable performance is needed.",rule:"load"};
  if(!x||x.pain)return {...base,reason:"Pain or unavailable exercise: do not progress.",rule:"recovery"};
  if(x.support||x.adapted||x.rir>=4||readiness(check,recent).level!=="normal"||ctx.recovery==="poor")return {...base,reason:"Recovery or lighter-session guidance takes priority.",rule:"recovery"};
- if(!date)return base;
+ if(!validDate(date))return base;
  const block=trainingBlock(history,checks,date,sessions);
  if(["recovery","reentry"].includes(block.phase))return {...base,reason:block.note,rule:"recovery"};
  const profile=longTermProfile(history,sessions,checks,[],date,gym);
  if(profile.recovery.caution||profile.groups[x.muscle]?.caution)return {...base,reason:"Repeated workload or recovery concerns: hold progression.",rule:"recovery"};
  const plateau=plateauEvidence(x,history,date,gym,checks);
  if(plateau.status==="pain"||plateau.status==="declining"||plateau.status==="plateau"&&["recovery","rest"].includes(plateau.reason))return {...base,reason:plateau.note,rule:"recovery"};
- const all=history.filter(h=>h.id===x.id&&h.date<=date).sort((a,b)=>a.date.localeCompare(b.date));
+ const all=history.filter(h=>h.id===x.id&&validDate(h.date)&&h.date<=date).sort((a,b)=>a.date.localeCompare(b.date));
  const clear=all.filter(h=>h.cleared).at(-1)?.date;
  if(all.at(-1)?.pain)return {...base,reason:"Pain previously reported: do not progress.",rule:"recovery"};
  const valid=all.filter(h=>h.date<date&&h.date>=shiftDate(date,-28)&&(h.gymId||"main")===gym&&(!clear||h.date>clear)&&!h.pain&&!h.support&&!h.adapted&&workSets(h).length);
  const rows=[...new Map(valid.map(h=>[h.date,h])).values()].slice(-knowledge.load.minimumDays);
  const count=Math.max(1,Number(Array.isArray(x.sets)?x.sets.filter(s=>!s.warm).length:x.sets)||2);
  const last=rows.at(-1),weight=last?Number(workSets(last)[0].weight):null;
- const ready=rows.length>=knowledge.load.minimumDays&&weight>0&&rows.every(h=>{const sets=workSets(h);return sets.length>=count&&sets.every(s=>s.weight!==""&&s.weight!=null&&Number(s.weight)===weight&&knownRir(s)&&Number(s.rir)>=knowledge.effort.minReserve&&Number(s.reps)>=x.max)&&h.feedback!=="too-hard"});
+ const ready=rows.length>=knowledge.load.minimumDays&&weight>0&&rows.every(h=>{const sets=workSets(h);return sets.length>=count&&sets.every(s=>s.weight!==""&&s.weight!=null&&Number(s.weight)===weight&&knownRir(s)&&Number(s.rir)>=knowledge.effort.minReserve&&Number(s.rir)<=10&&Number.isInteger(Number(s.reps))&&Number(s.reps)<=100&&Number(s.reps)>=x.max&&Number.isFinite(Number(s.weight))&&Number(s.weight)<=1000)&&h.feedback!=="too-hard"});
  return ready?{allowIncrease:true,confidence:"corroborated",reason:"Two recent comparable sessions reached the rep target with reserve.",rule:"load"}:base;
 }
 function guardedLoad(x,history,step,recovery,ctx={}){
- const t=loadRecommendation(x,history,step,recovery),g=decisionGuard(x,{...ctx,history:ctx.history||history,recovery});
+ const local=history.filter(h=>(!ctx.date||validDate(h.date)&&h.date<ctx.date)&&((h.gymId||"main")===(ctx.gym||"main")||h.pain||h.cleared)).sort((a,b)=>a.date.localeCompare(b.date)).map(h=>(h.gymId||"main")===(ctx.gym||"main")||h.cleared?h:{...h,sets:[]});
+ const t=loadRecommendation(x,local,step,recovery),g=decisionGuard(x,{...ctx,history:ctx.history||history,recovery});
  const positive=t.status==="progress";
  return positive&&!g.allowIncrease?{...t,status:"maintain",suggested:null,note:g.reason,decision:g}:{...t,decision:g};
 }
 function guardedLive(x,step,ctx={}){
  const t=liveSetAdvice(x,step),last=workSets(x).at(-1),g=decisionGuard(x,ctx);
- if(t.suggested!==null&&last&&t.suggested>Number(last.weight)&&!g.allowIncrease)return {...t,suggested:null,note:g.reason,decision:g};
+ if((t.status==="easy"||t.suggested!==null&&last&&t.suggested>Number(last.weight))&&!g.allowIncrease)return {...t,suggested:null,note:g.reason,decision:g};
  return {...t,decision:g};
 }
 
@@ -728,9 +730,9 @@ const missedReasons={time:"Not enough time",tired:"Too tired",sore:"Too sore",il
 const missedFlex={fixed:"Only my usual training days",flexible:"I can use other days this week"};
 const weekSignature=p=>[...new Set(p.days)].sort((a,b)=>a-b).join(",");
 const scheduleDate=(week,day)=>shiftDate(week,(day+6)%7);
+const validDate=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(Date.parse(d)).toISOString().slice(0,10)===d;
 const scheduledDay=date=>new Date(date+"T12:00:00Z").getUTCDay();
 function validWeekSchedule(s){
- const validDate=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(Date.parse(d)).toISOString().slice(0,10)===d;
  if(!s||!validDate(s.week)||weekStart(s.week)!==s.week||typeof s.signature!=="string"||!/^([0-6](,[0-6]){0,4})?$/.test(s.signature)||!Array.isArray(s.entries)||s.entries.length>5||!Array.isArray(s.missed)||s.missed.length>7||!Array.isArray(s.dropped)||s.dropped.length>5||typeof s.note!=="string"||s.note.length>1000)return false;
  const allowed=s.signature?s.signature.split(",").map(Number):[],inWeek=d=>validDate(d)&&d>=s.week&&d<=shiftDate(s.week,6);
  return new Set(allowed).size===allowed.length&&s.entries.every(r=>r&&inWeek(r.date)&&allowed.includes(r.day)&&typeof r.light==="boolean")&&new Set(s.entries.map(r=>r.date)).size===s.entries.length&&new Set(s.entries.map(r=>r.day)).size===s.entries.length&&s.missed.every(r=>r&&inWeek(r.date)&&allowed.includes(r.day)&&Object.hasOwn(missedReasons,r.reason)&&Object.hasOwn(missedFlex,r.flex))&&new Set(s.missed.map(r=>r.date)).size===s.missed.length&&!s.entries.some(r=>s.missed.some(m=>m.date===r.date))&&s.dropped.every(d=>allowed.includes(d))&&new Set(s.dropped).size===s.dropped.length&&!s.dropped.some(d=>s.entries.some(r=>r.day===d));
@@ -740,34 +742,52 @@ function effectiveWeek(p,date,record){
  if(record&&record.week===week&&record.signature===signature&&validWeekSchedule(record))return record;
  return {week,signature,entries:[...new Set(p.days)].sort((a,b)=>(a+6)%7-(b+6)%7).map(day=>({date:scheduleDate(week,day),day,light:false})),missed:[],dropped:[],note:""};
 }
-function completedTemplateDays(schedule,sessions=[],history=[],date=shiftDate(schedule.week,6)){
- const end=shiftDate(schedule.week,6),done=sessions.filter(s=>s.sets>0&&s.date>=schedule.week&&s.date<=end&&s.date<=date);
- const actual=new Set([...done.map(s=>s.date),...history.filter(h=>h.date>=schedule.week&&h.date<=end&&h.date<=date&&workSets(h).length).map(h=>h.date)]);
- const templates=new Set(done.filter(s=>s.kind==="planned"&&Number.isInteger(s.day)).map(s=>s.day));
- for(const x of schedule.entries)if(actual.has(x.date)&&!done.some(s=>s.date===x.date&&s.kind==="planned"&&Number.isInteger(s.day)&&s.day!==x.day))templates.add(x.day);
- return templates;
+// Explicit source identity takes precedence over date inference. Custom and quick
+// sessions occupy their actual date but never fulfil a coach template.
+function templateCompletions(schedule,sessions=[],history=[],date=shiftDate(schedule.week,6)){
+ const end=shiftDate(schedule.week,6),inside=d=>validDate(d)&&d>=schedule.week&&d<=end&&d<=date;
+ const allowed=schedule.signature?schedule.signature.split(",").map(Number):[],done=sessions.filter(s=>s&&s.sets>0&&inside(s.date));
+ const result=new Map();
+ for(const s of done)if((s.kind==="planned"||!s.kind)&&allowed.includes(s.day)&&!result.has(s.day))result.set(s.day,s.date);
+ for(const x of schedule.entries){
+  const rows=done.filter(s=>s.date===x.date);
+  const legacy=rows.length>0&&rows.every(s=>!s.kind&&!Number.isInteger(s.day));
+  const historyOnly=!rows.length&&history.some(h=>h&&inside(h.date)&&h.date===x.date&&workSets(h).length);
+  if((legacy||historyOnly)&&!result.has(x.day))result.set(x.day,x.date);
+ }
+ return result;
 }
-function missedWorkoutPlan(p,date,missDate,reason,flex,record,sessions=[],history=[]){
+function completedTemplateDays(schedule,sessions=[],history=[],date=shiftDate(schedule.week,6)){
+ return new Set(templateCompletions(schedule,sessions,history,date).keys());
+}
+function missedWorkoutPlan(p,date,missDate,reason,flex,record,sessions=[],history=[],replan=false){
+ if(!validDate(date)||!validDate(missDate)||!Array.isArray(p?.days))return null;
  const old=effectiveWeek(p,date,record),end=shiftDate(old.week,6),entry=old.entries.find(x=>x.date===missDate);
  const completed=new Set([...sessions.filter(s=>s.sets>0&&s.date<=date).map(s=>s.date),...history.filter(h=>h.date<=date&&workSets(h).length).map(h=>h.date)]),fulfilled=completedTemplateDays(old,sessions,history,date);
- if(!Object.hasOwn(missedReasons,reason)||!Object.hasOwn(missedFlex,flex)||!entry||missDate>date||completed.has(missDate)||fulfilled.has(entry.day)||old.missed.some(x=>x.date===missDate))return null;
- const missed=[...old.missed,{date:missDate,day:entry.day,reason,flex}].sort((a,b)=>a.date.localeCompare(b.date)),blocked=new Set(missed.map(x=>x.date));
- const locked=old.entries.filter(x=>completed.has(x.date)&&fulfilled.has(x.day)&&!sessions.some(s=>s.date===x.date&&s.sets>0&&s.kind==="planned"&&Number.isInteger(s.day)&&s.day!==x.day)),pending=old.entries.filter(x=>!fulfilled.has(x.day)).sort((a,b)=>a.date.localeCompare(b.date));
- for(const x of old.entries.filter(x=>fulfilled.has(x.day)&&!locked.some(y=>y.day===x.day))){const s=sessions.find(s=>s.kind==="planned"&&s.day===x.day&&s.sets>0&&s.date>=old.week&&s.date<=date&&!blocked.has(s.date)&&!locked.some(y=>y.date===s.date));if(s)locked.push({...x,date:s.date});}
+ if(!Object.hasOwn(missedReasons,reason)||!Object.hasOwn(missedFlex,flex)||(!replan&&(!entry||missDate>date||fulfilled.has(entry.day)||old.missed.some(x=>x.date===missDate)))||replan&&!old.missed.length)return null;
+ const missed=(replan?old.missed.map((m,i)=>i===old.missed.length-1?{...m,flex}:m):[...old.missed,{date:missDate,day:entry.day,reason,flex}]).sort((a,b)=>a.date.localeCompare(b.date)),blocked=new Set(missed.map(x=>x.date));
+ const completions=templateCompletions(old,sessions,history,date),locked=[];
+ for(const [day,actual] of completions)if(!blocked.has(actual)&&!locked.some(x=>x.date===actual))locked.push({date:actual,day,light:old.entries.find(x=>x.day===day)?.light||false});
+ // Include previously dropped templates when new availability makes room.
+ const pending=p.days.filter(day=>!fulfilled.has(day)).map(day=>old.entries.find(x=>x.day===day)||{date:scheduleDate(old.week,day),day,light:false}).sort((a,b)=>a.date.localeCompare(b.date));
  const available=[];
  for(let d=date;d<=end;d=shiftDate(d,1))if(!blocked.has(d)&&!completed.has(d)&&(flex==="flexible"||p.days.includes(scheduledDay(d))))available.push(d);
  const templates=pending.map(x=>({...x,plan:plan(p,x.day)})).filter(x=>x.plan.length);
  const counts=rows=>{const out={};for(const x of rows)out[x.muscle]=(out[x.muscle]||0)+x.sets;return out};
  const logged=counts(history.filter(h=>h.date>=old.week&&h.date<=date).flatMap(h=>{const x=library.find(v=>v.id===h.id);return x?[{muscle:x.muscle,sets:workSets(h).length}]:[]}));
  const baseline=counts(p.days.flatMap(d=>plan(p,d)));
- const prior=shiftDate(old.week,-1),next=shiftDate(end,1),original=new Set(p.days.map(d=>scheduleDate(old.week,d)));
- const anchors=new Set([...completed].filter(d=>d>=prior&&d<=end));if(p.days.includes(scheduledDay(next)))anchors.add(next);
+ const prior=shiftDate(old.week,-7),next=shiftDate(end,7);
+ const original=new Set([-7,0,7].flatMap(offset=>p.days.map(d=>shiftDate(scheduleDate(old.week,d),offset))));
+ const anchors=new Set([...completed].filter(d=>d>=prior&&d<=end));
+ for(const day of p.days)anchors.add(shiftDate(scheduleDate(old.week,day),7));
  const maxRun=set=>{let max=0,run=0;for(let d=prior;d<=next;d=shiftDate(d,1)){run=set.has(d)?run+1:0;max=Math.max(max,run)}return max};
- const runLimit=Math.max(2,maxRun(original),maxRun(anchors));
- const heavy=["tired","sore","ill"].includes(reason);let best={score:-Infinity,entries:[]};
+ const runLimit=Math.max(2,maxRun(original));
+ const fitsRun=(set,date)=>{let run=1;for(let d=shiftDate(date,-1);set.has(d);d=shiftDate(d,-1))run++;for(let d=shiftDate(date,1);set.has(d);d=shiftDate(d,1))run++;return run<=runLimit};
+ const recoveredThrough=[...completions.values()].sort().at(-1)||"";
+ const heavy=missed.some(m=>["tired","sore","ill"].includes(m.reason)&&m.date>=recoveredThrough);let best={score:-Infinity,entries:[]};
  function visit(t,s,chosen){
   if(t===templates.length||s===available.length){
-   const set=new Set([...anchors,...chosen.map(x=>x.date)]);if(maxRun(set)>runLimit)return;
+   const set=new Set([...anchors,...chosen.map(x=>x.date)]);if(chosen.some(x=>!fitsRun(set,x.date)))return;
    let consecutive=0;for(const d of chosen.map(x=>x.date))if(set.has(shiftDate(d,-1)))consecutive++;
    let overlap=0;for(let i=1;i<chosen.length;i++)if(chosen[i].date===shiftDate(chosen[i-1].date,1)){const a=counts(chosen[i-1].plan),b=counts(chosen[i].plan);for(const m of Object.keys(a))overlap+=Math.min(a[m],b[m]||0)}
    const totals=counts(chosen.flatMap(x=>x.plan)),coverage=Object.keys(baseline).reduce((n,m)=>n+Math.min(Math.max(0,baseline[m]-(logged[m]||0)),totals[m]||0)*(p.muscles[m]==="priority"?3:p.muscles[m]==="maintain"?.5:1),0);
@@ -785,7 +805,13 @@ function missedWorkoutPlan(p,date,missDate,reason,flex,record,sessions=[],histor
  const note=(flex==="fixed"?"Kept your usual training days. ":"Used available days for a temporary rearrangement. ")+(scheduled.length?scheduled.length+" remaining strength session"+(scheduled.length===1?"":"s")+". ":"No remaining strength session fits safely this week. ")+(heavy&&scheduled.length?"Next session is lighter; reassess recovery before training. ":"")+(dropped.length?dropped.length+" session"+(dropped.length===1?"":"s")+" left out rather than crammed in. ":"")+"Your normal schedule resumes next week.";
  return {week:old.week,signature:old.signature,entries,missed,dropped,note};
 }
+function replanMissedWeek(p,date,flex,record,sessions=[],history=[]){
+ if(!validDate(date))return null;
+ const old=effectiveWeek(p,date,record),last=old.missed.at(-1);if(!last)return null;
+ return missedWorkoutPlan(p,date,last.date,last.reason,flex,old,sessions,history,true);
+}
 function missedRecovery(check={},record,date){
+ if(check.missedReviewed===true)return check;
  const reason=record?.missed?.find(x=>x.date===date)?.reason;
  if(reason==="ill")return {...check,ill:true};
  if(reason==="tired"||reason==="sore")return {...check,manualPoor:true};
@@ -827,7 +853,7 @@ function coachAnswer(topic,ctx){
 function muscleInsight(p,history,date,gym,muscle){
  const cutoff=shiftDate(date,-84),items=library.filter(x=>x.muscle===muscle),rows=[];
  for(const x of items){
-  const all=history.filter(h=>h.id===x.id&&h.date<=date).sort((a,b)=>a.date.localeCompare(b.date));
+  const all=history.filter(h=>h.id===x.id&&validDate(h.date)&&h.date<=date).sort((a,b)=>a.date.localeCompare(b.date));
   const clear=all.map(h=>!!h.cleared).lastIndexOf(true);
   const records=all.slice(clear+1).filter(h=>h.date>=cutoff&&(h.gymId||"main")===gym&&!h.pain&&!h.adapted&&!h.support&&workSets(h).length);
   const recent=[...new Map(records.sort((a,b)=>a.date.localeCompare(b.date)).map(h=>[h.date,h])).values()].slice(-6);
@@ -892,5 +918,5 @@ function sessionDuration(entries=[],cardio=null){
  return {strength,cardio:aerobic,total:strength+aerobic};
 }
 
-return {missedReasons,missedFlex,validWeekSchedule,effectiveWeek,completedTemplateDays,missedWorkoutPlan,missedRecovery,knowledge,decisionGuard,guardedLoad,guardedLive,bodyComposition,muscleDevelopment,coachPrompt,promptCheck,promptAnswers,plateauEvidence,cardioTrend,longTermProfile,profileSummary,cardioBaseline,cardioFormats,sessionDuration,customReviewSignal,muscleInsight,coachingQuestion,library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,recentSessionFeedback,catchUp,coachingReport,coachAnswer};
+return {version:FORGE_ENGINE_VERSION,validDate,replanMissedWeek,missedReasons,missedFlex,validWeekSchedule,effectiveWeek,completedTemplateDays,missedWorkoutPlan,missedRecovery,knowledge,decisionGuard,guardedLoad,guardedLive,bodyComposition,muscleDevelopment,coachPrompt,promptCheck,promptAnswers,plateauEvidence,cardioTrend,longTermProfile,profileSummary,cardioBaseline,cardioFormats,sessionDuration,customReviewSignal,muscleInsight,coachingQuestion,library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,recentSessionFeedback,catchUp,coachingReport,coachAnswer};
 })();
