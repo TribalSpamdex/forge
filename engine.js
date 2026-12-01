@@ -132,7 +132,7 @@ function target(x,history,recovery="good"){
  if(recovery==="poor")return {weight:w,note:"Poor recovery: keep effort easy; reduce sets or rest.",status:"recovery"};
  if(same&&work.length>=count&&work.every(s=>Number(s.reps)>=x.max&&known(s)&&Number(s.rir)>=2))return {weight:w,note:w>0?"Targets reached with reserve. Try the smallest available increase (around 2–5%) if technique remains good.":"Targets reached with reserve. Consider a harder variation or modest resistance.",status:"progress"};
  if(work.length>=2&&work.every(s=>Number(s.reps)<x.min&&known(s)&&Number(s.rir)<=1))return {weight:w,note:"Below target at high effort. Consider reducing resistance by 5–10% next session.",status:"reduce"};
- let comparable=records.map(h=>h.sets.filter(s=>s.done&&!s.warm&&Number(s.weight)===w)).filter(a=>a.length>=count).map(a=>a.slice(0,count).reduce((t,s)=>t+Number(s.reps),0));
+ let comparable= [...new Map(records.map(h=>[h.date,h])).values()].map(h=>h.sets.filter(s=>s.done&&!s.warm).slice(0,count)).filter(a=>a.length===count&&a.every(s=>Number(s.weight)===w&&known(s))&&work.length>=count&&work.slice(0,count).every((s,i)=>known(s)&&Math.abs(Number(s.rir)-Number(a[i].rir))<=1)).map(a=>a.reduce((t,s)=>t+Number(s.reps),0));
  if(comparable.length>=3&&comparable.at(-1)<comparable.at(-2)&&comparable.at(-2)<comparable.at(-3))return {weight:w,note:"Repeated decline at comparable load. Review sleep and workload; consider a lighter session.",status:"decline"};
  if(comparable.length>=3&&comparable.slice(-3).every(v=>v===comparable.at(-1)))return {weight:w,note:"Stable performance over three comparable sessions. Check effort and rest before changing the programme.",status:"plateau"};
  return {weight:w,note:"Match or improve repetitions with controlled effort; no forced increase.",status:"maintain"};
@@ -488,5 +488,49 @@ function coachAnswer(topic,ctx){
  if(topic==="nutrition")return lifestyleReview(p,ctx.weights||[],ctx.habits||[],checks,date).actions.join(" ");
  return "FORGE uses your own recorded performance, effort, equipment and recovery. "+profile.days+" strength days and "+profile.workingSets+" working sets logged in the last six weeks. Choose a topic to review.";
 }
-return {library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,recentSessionFeedback,catchUp,coachingReport,coachAnswer};
+
+/* Evidence-based, deterministic coaching. No external inference or claims of medical diagnosis. */
+function muscleInsight(p,history,date,gym,muscle){
+ const cutoff=shiftDate(date,-84),items=library.filter(x=>x.muscle===muscle),rows=[];
+ for(const x of items){
+  const all=history.filter(h=>h.id===x.id&&h.date<=date);
+  const clear=all.map(h=>!!h.cleared).lastIndexOf(true);
+  const records=all.slice(clear+1).filter(h=>h.date>=cutoff&&(h.gymId||"main")===gym&&!h.pain&&!h.adapted&&!h.support&&workSets(h).length);
+  const recent=[...new Map(records.sort((a,b)=>a.date.localeCompare(b.date)).map(h=>[h.date,h])).values()].slice(-6);
+  if(!recent.length)continue;
+  let pairs=0,up=0,down=0,flat=0;
+  for(let i=1;i<recent.length;i++){
+   const a=workSets(recent[i-1])[0],b=workSets(recent[i])[0];
+   if(!knownRir(a)||!knownRir(b)||Math.abs(Number(a.rir)-Number(b.rir))>1||Number(a.weight)!==Number(b.weight))continue;
+   pairs++;let delta=Number(b.reps)-Number(a.reps);if(delta>0)up++;else if(delta<0)down++;else flat++;
+  }
+  rows.push({id:x.id,name:x.name,days:recent.length,pairs,up,down,flat,hard:recent.filter(h=>h.feedback==="too-hard").length,short:recent.filter(h=>h.restFeedback==="short").length,last:recent.at(-1).date});
+ }
+ let pairs=rows.reduce((n,x)=>n+x.pairs,0),up=rows.reduce((n,x)=>n+x.up,0),down=rows.reduce((n,x)=>n+x.down,0),flat=rows.reduce((n,x)=>n+x.flat,0);
+ const status=p.muscles[muscle]==="exclude"?"excluded":pairs<3?"baseline":down>=2&&down>up?"declining":up>=2&&up>down?"progressing":flat>=3&&up===0&&down===0?"stable":"mixed";
+ let note={excluded:"Direct training is excluded by your settings.",baseline:"Not enough comparable sessions to judge progression. Record reps and reserve consistently.",declining:"Repeated decline at matched loads and effort. Review recovery and rest before increasing workload.",progressing:"Repetitions are improving at comparable effort and load. Maintain the current approach while progress continues.",stable:"Comparable repetitions have remained stable. Review rest, effort and technique before changing volume.",mixed:"Performance is mixed. Keep gathering comparable evidence rather than forcing changes."}[status];
+ return {muscle,status,pairs,up,down,flat,rows,note};
+}
+function coachingQuestion(question,ctx){
+ const q=String(question||"").toLowerCase().replace(/[^a-z0-9\s'-]/g," ").replace(/\s+/g," ").trim(),{p,history,date,gym}=ctx;
+ const result=(topic,answer)=>({topic,answer});
+ if(!q)return result("overview","Ask about your training, a particular exercise, muscle group, recovery, cardio or schedule.");
+ if(/\b(chest pain|faint|fainting|severe pain|shortness of breath|dizzy|dizziness)\b/.test(q))return result("recovery","Stop exercising if you have these symptoms. Severe or sudden symptoms need urgent medical assessment; do not rely on FORGE to diagnose them.");
+ if(/\b(pain|injury|injured|hurt|hurts|swelling|sharp ache)\b/.test(q))return result("recovery","Stop the painful movement and use the pain flag in your workout. FORGE cannot diagnose the cause. Seek professional assessment for persistent, severe or worsening symptoms.");
+ if(/\b(steroid|steroids|testosterone|sarms|dnp|starve|purge)\b/.test(q))return result("overview","FORGE does not recommend drugs or extreme dieting. Seek qualified professional advice about medication or health concerns.");
+ const aliases={Chest:["chest","pecs","pectoral"],Back:["back","lats"],Shoulders:["shoulder","shoulders","delts"],Biceps:["biceps","bicep"],Triceps:["triceps","tricep"],Quadriceps:["quads","quadriceps"],Hamstrings:["hamstrings","hamstring"],Glutes:["glutes","glute"],Calves:["calves","calf"],Core:["core","abs","abdominals"],Forearms:["forearm","forearms"]};
+ const found=library.filter(x=>q.includes(x.name.toLowerCase())).sort((a,b)=>b.name.length-a.name.length)[0];
+ if(found){const x=found,t=target({...x,sets:2,min:repRange(p,x)[0],max:repRange(p,x)[1]},history.filter(h=>(h.gymId||"main")===gym||h.pain||h.cleared),readiness(ctx.check||{},[]).level==="normal"?"good":"poor");
+ if(/\b(technique|form|perform|setup|do|how)\b/.test(q)&&!/\b(progress|weight|load|reps|rest|stronger|plateau)\b/.test(q)){let g=techniqueDetail(x);return result("overview",x.name+": "+g.setup+" "+g.execution+" "+g.specific+" "+g.stop)}
+ if(!eligible(p,x))return result("overview",x.name+" is not eligible under your current equipment or muscle preferences. Review Settings before adding it.");
+ if(t.status==="pain")return result("recovery",t.note);
+ let ev=exerciseEvidence(x,history,date,gym);return result("progress",x.name+": "+t.note+" "+ev.days+" recent comparable training dates. Suggested starting rest: "+ev.rest+" seconds, longer if needed.");
+ }
+ const m=Object.keys(aliases).find(m=>aliases[m].some(a=>q.split(" ").includes(a)));
+ if(m){let v=muscleInsight(p,history,date,gym,m);return result("progress",m+": "+v.note+" "+v.pairs+" matched performance comparisons at your current gym.")}
+ const routes=[["recovery",/\b(recovery|sleep|tired|fatigue|sore|rest|deload)\b/],["schedule",/\b(missed|schedule|reschedule|catch up|training days|workout days)\b/],["nutrition",/\b(protein|nutrition|food|diet|calories|hydration)\b/],["cardio",/\b(cardio|treadmill|cycling|running|rowing|fitness|heart rate)\b/],["plateau",/\b(plateau|stalled|stall|stuck|decline)\b/],["progress",/\b(progress|improvement|improve|stronger|report|week|results|weight)\b/],["overview",/\b(training|train|workout|sets|reps|programme|program)\b/]];
+ const route=routes.find(([k,re])=>re.test(q));return route?result(route[0],coachAnswer(route[0],ctx)):result("overview","I cannot reliably interpret that question yet. Ask about an exercise by name, a muscle, training progress, recovery, cardio, nutrition or scheduling. No changes have been made.");
+}
+
+return {muscleInsight,coachingQuestion,library,muscles,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,recentSessionFeedback,catchUp,coachingReport,coachAnswer};
 })();
