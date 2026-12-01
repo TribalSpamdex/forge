@@ -81,7 +81,7 @@ function movement(x){
 function isolation(x){return /fly|isolation|raise|curl|extension|pushdown|rotation|flexion|stability|forearm|abduction/.test(movement(x))&&!["hip-extension","knee-dominant"].includes(movement(x))}
 library.forEach(x=>{x.movement=movement(x);if(x.muscle==="Shoulders"&&x.movement==="rear-delt")x.pattern="pull";x.rest=isolation(x)?90:150;});
 const muscles=[...new Set(library.map(x=>x.muscle))],equipment=[...new Set(library.map(x=>x.equipment))];
-const defaults=()=>({goal:"balanced",repStyle:"auto",name:"",age:"",weight:"",height:"",experience:"new",work:"active",minutes:45,cardio:20,days:[1,2,4,5],muscles:Object.fromEntries(muscles.map(m=>[m,"develop"])),equipment:[...equipment],excluded:[],preferred:[],unavailable:[]});
+const defaults=()=>({goal:"balanced",repStyle:"auto",name:"",age:"",weight:"",height:"",experience:"new",work:"active",minutes:45,cardio:30,days:[1,2,4,5],muscles:Object.fromEntries(muscles.map(m=>[m,"develop"])),equipment:[...equipment],excluded:[],preferred:[],unavailable:[]});
 const eligible=(p,x)=>x.name!=="Farmer hold"&&p.muscles[x.muscle]&&p.muscles[x.muscle]!=="exclude"&&p.equipment.includes(x.equipment)&&!p.excluded.includes(x.id)&&!(p.unavailable||[]).includes(x.id);
 const rank=(p,x)=> (p.preferred.includes(x.id)?100:0)+Math.max(-5,Math.min(5,p.learnedScores?.[x.id]||0))+({Machine:8,Cable:7,Dumbbells:6,Smith:5,Barbell:4,Bands:3,Bodyweight:2}[x.equipment]||0);
 const goals=["balanced","strength","muscle","fitness"];
@@ -161,7 +161,7 @@ function cardioBaseline(history=[],date){
 }
 function cardio(p,recovery,history=[],day=1,lower=false,ctx={}){
  const available=Array.isArray(p.cardioEquipment)?p.cardioEquipment:defaultCardioModes;
- const cap=Math.max(0,Math.min(120,Math.floor(Number(p.cardio)||0))),date=ctx.date;
+ const target=Math.max(0,Math.min(120,Math.floor(Number(p.cardio)||0))),date=ctx.date;
  const all=Array.isArray(ctx.allHistory)?ctx.allHistory:history;
  const phase=cardioBaseline(all,date);
  const check=ctx.check||{},recent=all.filter(h=>!date||h.date<date).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
@@ -172,7 +172,7 @@ function cardio(p,recovery,history=[],day=1,lower=false,ctx={}){
  const manual=p.work==="manual"&&check.workload!=="light";
  const easy=poor||lower||manual||recentExhausted||recentHard||ctx.forecast&&p.work==="manual";
  let pool=cardioModes.filter(x=>available.includes(x.type)&&(!easy||x.low)&&(p.experience!=="new"||x.type!=="Treadmill running"));
- if(!pool.length||cap===0)return {type:null,minutes:0,effort:"easy",setting:"",note:cap===0?"Cardio disabled.":"No suitable cardio available for current recovery. Rest or adjust settings."};
+ if(check.ill||!pool.length||target===0)return {type:null,minutes:0,effort:"easy",setting:"",note:check.ill?"Rest while unwell.":target===0?"Cardio disabled.":"No suitable cardio available for current recovery. Rest or adjust settings."};
  const local=history.filter(h=>!date||h.date<date).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
  const start=(day+6)%7,last4=local.slice(-4),score=x=>(x.type===local.at(-1)?.type?14:0)+last4.filter(h=>h.type===x.type).length*3+(cardioModes.indexOf(x)-start+cardioModes.length)%cardioModes.length;
  pool.sort((a,b)=>score(a)-score(b));let x=pool[0];
@@ -184,7 +184,7 @@ function cardio(p,recovery,history=[],day=1,lower=false,ctx={}){
  const possible=pool.filter(m=>intervalTypes.includes(m.type)&&trainedOn(m.type)>=3);
  const intervalRecent=recent.some(h=>h.date>=shiftDate(date||"2000-01-01",-6)&&["interval","hiit"].includes(h.format));
  const hardRecent=recent.some(h=>h.date>=shiftDate(date||"2000-01-01",-6)&&(h.effort==="hard"||h.reviewCapacity==="less"));
- const eligibleIntervals=!phase.learning&&!easy&&!strength&&!recentStrength&&!recentPoor&&normalCheck&&!intervalRecent&&!hardRecent&&possible.length>0&&cap>=18&&["fitness","balanced"].includes(p.goal);
+ const eligibleIntervals=!phase.learning&&!easy&&!strength&&!recentStrength&&!recentPoor&&normalCheck&&!intervalRecent&&!hardRecent&&possible.length>0&&target>=18&&["fitness","balanced"].includes(p.goal);
  if(eligibleIntervals){
   x=possible[0];
   const rehearsed=new Set(local.filter(h=>h.type===x.type&&h.format==="interval"&&h.date>=shiftDate(date,-42)&&h.reviewCapacity!=="less"&&h.effort!=="hard"&&Number(h.minutes)>=18).map(h=>h.date)).size;
@@ -193,14 +193,21 @@ function cardio(p,recovery,history=[],day=1,lower=false,ctx={}){
   return {type:x.type,format:hiit?"hiit":"interval",minutes:18,effort:hiit?"hard":"moderate",setting:hiit?"Vigorous but controlled work (about 7–8/10); never all-out.":"Brisk work (about 5–6/10); keep technique controlled.",note:hiit?"Fitness goal and logged recovery support a short vigorous session. Stop if unwell, or choose steady cardio.":"Introduce intervals gradually. Return to an easy pace if breathing or effort feels excessive.",intervals};
  }
  const modeHistory=local.filter(h=>h.type===x.type&&Number(h.minutes)>0&&(!h.format||["recovery","steady"].includes(h.format))).slice(-3),prev=modeHistory.at(-1);
- const hard=prev?.effort==="hard"||prev?.reviewCapacity==="less"||last?.reviewCapacity==="less";
- const baselineCap=phase.learning?Math.min(cap,phase.elapsed<7?15:20):cap;
- let duration=prev?Math.min(baselineCap,Number(prev.minutes)):Math.min(baselineCap,p.experience==="new"?15:20);
- if(modeHistory.length===3&&modeHistory.every(h=>["easy","moderate"].includes(h.effort)&&h.reviewCapacity!=="less")&&!easy&&!hard)duration=Math.min(baselineCap,duration+Math.min(5,Math.max(1,Math.floor(duration*.1))));
- if(hard)duration=Math.max(1,Math.floor(duration*.8));
- if(poor)duration=Math.min(duration,10);else if(easy)duration=Math.min(duration,20);
+ const hard=(prev?.date>=shiftDate(date||"2000-01-01",-7)&&(prev.effort==="hard"||prev.reviewCapacity==="less"))||last?.reviewCapacity==="less"&&last.date>=shiftDate(date||"2000-01-01",-2);
+ // A normal session aims for the configured target, not the previous short prescription.
+ // Lower the intensity before reducing duration; shorten when recovery/tolerance warrants it.
+ let duration=target;
+ const recentSteady=modeHistory.filter(h=>h.date>=shiftDate(date||"2000-01-01",-28));
+ const comfortable=recentSteady.length===3&&new Set(recentSteady.map(h=>h.date)).size===3&&recentSteady.every(h=>["easy","moderate"].includes(h.effort)&&h.reviewCapacity==="more"&&Number(h.minutes)>=target);
+ if(!phase.learning&&!easy&&!hard&&normalCheck&&comfortable&&target>=30){
+  const lowest=Math.min(...recentSteady.map(h=>Number(h.minutes)));
+  duration=Math.min(120,target+15,Math.max(target,lowest)+5);
+ }
+ if(hard||recentExhausted)duration=Math.max(1,Math.floor(target*.8));
+ if(poor)duration=Math.min(duration,10);
+ if(check.ill)duration=0;
  const format=easy?"recovery":"steady";
- return {type:x.type,format,minutes:Math.max(1,Math.round(duration)),effort:easy?"easy":"moderate",setting:easy?"Very easy pace; full sentences should be comfortable. "+x.setting:"Conversational pace; controlled breathing. "+x.setting,note:poor?"Gentle movement only, or rest.":phase.learning?"Baseline phase: build tolerance over at least 14 days and six logged easy or moderate sessions.":easy?"Keep effort easy to support recovery.":"Steady aerobic work; increase duration gradually when feedback supports it."};
+ return {type:x.type,format,minutes:Math.max(1,Math.round(duration)),effort:easy?"easy":"moderate",setting:easy?"Very easy pace; full sentences should be comfortable. "+x.setting:"Conversational pace; controlled breathing. "+x.setting,note:poor?"Gentle movement only, or rest.":hard||recentExhausted?"Recent feedback suggests shortening the session. Keep effort easy or stop if needed.":phase.learning?"Baseline phase: aim for your normal cardio time at a comfortable effort, with breaks or an earlier finish if needed. No intervals yet.":easy?"Keep the usual duration at an easy effort to support recovery. Stop sooner if needed.":duration>target?"Recent comfortable sessions support a small duration increase. Keep conversational effort.":"Steady aerobic work at your usual target; stop sooner if needed."};
 }
 
 // Conservative coaching estimates: secondary sets count as half a direct set,
