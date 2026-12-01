@@ -744,7 +744,7 @@ function completedTemplateDays(schedule,sessions=[],history=[],date=shiftDate(sc
  const end=shiftDate(schedule.week,6),done=sessions.filter(s=>s.sets>0&&s.date>=schedule.week&&s.date<=end&&s.date<=date);
  const actual=new Set([...done.map(s=>s.date),...history.filter(h=>h.date>=schedule.week&&h.date<=end&&h.date<=date&&workSets(h).length).map(h=>h.date)]);
  const templates=new Set(done.filter(s=>s.kind==="planned"&&Number.isInteger(s.day)).map(s=>s.day));
- for(const x of schedule.entries)if(actual.has(x.date))templates.add(x.day);
+ for(const x of schedule.entries)if(actual.has(x.date)&&!done.some(s=>s.date===x.date&&s.kind==="planned"&&Number.isInteger(s.day)&&s.day!==x.day))templates.add(x.day);
  return templates;
 }
 function missedWorkoutPlan(p,date,missDate,reason,flex,record,sessions=[],history=[]){
@@ -752,7 +752,7 @@ function missedWorkoutPlan(p,date,missDate,reason,flex,record,sessions=[],histor
  const completed=new Set([...sessions.filter(s=>s.sets>0&&s.date<=date).map(s=>s.date),...history.filter(h=>h.date<=date&&workSets(h).length).map(h=>h.date)]),fulfilled=completedTemplateDays(old,sessions,history,date);
  if(!Object.hasOwn(missedReasons,reason)||!Object.hasOwn(missedFlex,flex)||!entry||missDate>date||completed.has(missDate)||fulfilled.has(entry.day)||old.missed.some(x=>x.date===missDate))return null;
  const missed=[...old.missed,{date:missDate,day:entry.day,reason,flex}].sort((a,b)=>a.date.localeCompare(b.date)),blocked=new Set(missed.map(x=>x.date));
- const locked=old.entries.filter(x=>completed.has(x.date)),pending=old.entries.filter(x=>!fulfilled.has(x.day)).sort((a,b)=>a.date.localeCompare(b.date));
+ const locked=old.entries.filter(x=>completed.has(x.date)&&fulfilled.has(x.day)&&!sessions.some(s=>s.date===x.date&&s.sets>0&&s.kind==="planned"&&Number.isInteger(s.day)&&s.day!==x.day)),pending=old.entries.filter(x=>!fulfilled.has(x.day)).sort((a,b)=>a.date.localeCompare(b.date));
  for(const x of old.entries.filter(x=>fulfilled.has(x.day)&&!locked.some(y=>y.day===x.day))){const s=sessions.find(s=>s.kind==="planned"&&s.day===x.day&&s.sets>0&&s.date>=old.week&&s.date<=date&&!blocked.has(s.date)&&!locked.some(y=>y.date===s.date));if(s)locked.push({...x,date:s.date});}
  const available=[];
  for(let d=date;d<=end;d=shiftDate(d,1))if(!blocked.has(d)&&!completed.has(d)&&(flex==="flexible"||p.days.includes(scheduledDay(d))))available.push(d);
@@ -763,7 +763,7 @@ function missedWorkoutPlan(p,date,missDate,reason,flex,record,sessions=[],histor
  const prior=shiftDate(old.week,-1),next=shiftDate(end,1),original=new Set(p.days.map(d=>scheduleDate(old.week,d)));
  const anchors=new Set([...completed].filter(d=>d>=prior&&d<=end));if(p.days.includes(scheduledDay(next)))anchors.add(next);
  const maxRun=set=>{let max=0,run=0;for(let d=prior;d<=next;d=shiftDate(d,1)){run=set.has(d)?run+1:0;max=Math.max(max,run)}return max};
- const runLimit=Math.max(2,maxRun(new Set([...original,...anchors])));
+ const runLimit=Math.max(2,maxRun(original),maxRun(anchors));
  const heavy=["tired","sore","ill"].includes(reason);let best={score:-Infinity,entries:[]};
  function visit(t,s,chosen){
   if(t===templates.length||s===available.length){

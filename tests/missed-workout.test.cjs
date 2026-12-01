@@ -42,4 +42,21 @@ function edgeTests(E){
  ok("custom workout counts only actual day",!E.completedTemplateDays(base,[{date:"2026-12-02",day:2,kind:"custom",sets:8}],[],date).has(2));
  return out;
 }
-console.log((tests(E).length+edgeTests(E).length)+" missed-workout checks passed");
+
+function schedulerMatrix(E){
+ const p=E.defaults(),date="2026-12-03",normal=E.effectiveWeek(p,date),done=[{date:"2026-11-30",day:2,kind:"planned",sets:6}];
+ if(E.completedTemplateDays(normal,done,[],date).has(1))throw Error("wrong template credited");
+ const v=E.missedWorkoutPlan(p,date,date,"time","flexible",normal,done,[]);
+ if(!E.validWeekSchedule(v)||v.entries.some(x=>x.day===1&&x.date==="2026-11-30"))throw Error("wrong locked template");
+ let assertions=2,scenarios=0;
+ for(const days of [[1,2,4,5],[1,2,3,4,5],[0,2,4,6],[1,3,5],[4,5,6,0]])for(const flex of ["fixed","flexible"])for(const reason of Object.keys(E.missedReasons))for(const miss of days){
+ const q={...p,days},w=E.effectiveWeek(q,date),d=w.entries.find(x=>x.day===miss).date;
+ const complete=w.entries.filter(x=>x.date<d).map(x=>({date:x.date,day:x.day,kind:"planned",sets:3}));
+ const result=E.missedWorkoutPlan(q,d,d,reason,flex,w,complete,[]);
+ const check=(v,n)=>{assertions++;if(!v)throw Error("scenario "+days+" "+flex+" "+miss+" "+n)};
+ scenarios++;check(E.validWeekSchedule(result),"valid");check(result.entries.length<=days.length,"no more sessions");check(!result.entries.some(x=>x.date===d),"blocked");check(result.entries.filter(x=>x.date>=d).every(x=>flex==="flexible"||days.includes(new Date(x.date+"T12:00Z").getUTCDay())),"fixed");check(complete.every(c=>result.entries.some(x=>x.date===c.date&&x.day===c.day)),"preserved");check(result.entries.every(x=>x.date!==d),"past/current");check(result.entries.filter(x=>x.date>d).length===0||!["tired","sore","ill"].includes(reason)||result.entries.find(x=>x.date>d).light,"light");check(result.entries.length+result.dropped.length<=days.length,"no stacking");
+ }
+ return {assertions,scenarios};
+}
+
+console.log({checks:tests(E).length+edgeTests(E).length,...schedulerMatrix(E)});
