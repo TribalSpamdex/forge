@@ -31,4 +31,15 @@ function tests(E){
  ok("settings unchanged",p.days.join(",")==="1,2,4,5");
  return a;
 }
-console.log(tests(E).length+" missed-workout checks passed");
+function edgeTests(E){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},p=E.defaults(),date="2026-12-03",base=E.effectiveWeek(p,date),completed=[{date:"2026-11-30",day:1,kind:"planned",sets:6},{date:"2026-12-02",day:2,kind:"planned",sets:6}];
+ ok("off-day completion recognized",E.completedTemplateDays(base,completed,[],date).has(2));
+ ok("completed source cannot be reported",E.missedWorkoutPlan(p,date,"2026-12-01","time","fixed",base,completed,[])===null);
+ const v=E.missedWorkoutPlan(p,date,date,"time","flexible",base,completed,[]);
+ ok("off-day completion preserved",E.validWeekSchedule(v)&&v.entries.some(x=>x.day===2&&x.date==="2026-12-02"));
+ ok("off-day completion not rescheduled",v.entries.filter(x=>x.day===2).length===1);
+ ok("no future workout counts as completion",!E.completedTemplateDays(base,[{date:"2026-12-04",day:5,kind:"planned",sets:8}],[],date).has(5));
+ ok("custom workout counts only actual day",!E.completedTemplateDays(base,[{date:"2026-12-02",day:2,kind:"custom",sets:8}],[],date).has(2));
+ return out;
+}
+console.log((tests(E).length+edgeTests(E).length)+" missed-workout checks passed");
