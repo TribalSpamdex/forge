@@ -1,4 +1,4 @@
-const VERSION="0.25.2",CACHE="forge-"+VERSION,ASSETS=["./","./index.html","./engine.js","./manifest.webmanifest","./icon.svg"];
+const VERSION="0.26.0",CACHE="forge-"+VERSION,ASSETS=["./","./index.html","./engine.js","./manifest.webmanifest","./icon.svg"];
 // Publish a complete, matching shell before activating. Runtime requests never
 // overwrite its individual files with a different release.
 self.addEventListener("install",e=>e.waitUntil((async()=>{
