@@ -1,5 +1,5 @@
 /* FORGE v0.25.0 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="0.26.2";
+const FORGE_ENGINE_VERSION="0.26.3";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -208,11 +208,12 @@ function cardio(p,recovery,history=[],day=1,lower=false,ctx={}){
   const lowest=Math.min(...recentSteady.map(h=>Number(h.minutes)));
   duration=Math.min(120,target+15,Math.max(target,lowest)+5);
  }
- if((hard||recentExhausted)&&!phase.learning)duration=Math.max(1,Math.floor(target*.8));
- if(poor)duration=Math.min(duration,10);
+ // Ordinary fatigue changes effort, not the target duration. Only actual poor tolerance can shorten an established session.
+ const poorTolerance=recent.some(h=>h.date>=shiftDate(date||"2000-01-01",-7)&&h.reviewCapacity==="less");
+ if(!phase.learning&&poorTolerance&&(hard||recentExhausted))duration=Math.max(1,Math.floor(target*.8));
  if(check.ill)duration=0;
  const format=easy?"recovery":"steady";
- return {type:x.type,format,minutes:Math.max(1,Math.round(duration)),effort:easy?"easy":"moderate",setting:easy?"Very easy pace; full sentences should be comfortable. "+x.setting:"Conversational pace; controlled breathing. "+x.setting,note:poor?"Gentle movement only, or rest.":hard||recentExhausted?"Recent feedback suggests shortening the session. Keep effort easy or stop if needed.":phase.learning?"Baseline phase: aim for your normal cardio time at a comfortable effort, with breaks or an earlier finish if needed. No intervals yet.":easy?"Keep the usual duration at an easy effort to support recovery. Stop sooner if needed.":duration>target?"Recent comfortable sessions support a small duration increase. Keep conversational effort.":trend?.status==="improving"?"Your comparable cardio is improving. Keep the normal duration; progress intensity gradually only when comfortable.":"Steady aerobic work at your usual target; stop sooner if needed."};
+ return {type:x.type,format,minutes:Math.max(1,Math.round(duration)),effort:easy?"easy":"moderate",setting:easy?"Very easy pace; full sentences should be comfortable. "+x.setting:"Conversational pace; controlled breathing. "+x.setting,note:duration<target?"Recent recorded difficulty supports a shorter session. Stop if needed.":poor?"Aim for your usual duration at a very easy pace, with breaks or an earlier finish if needed.":phase.learning?"Baseline phase: aim for your normal cardio time at a comfortable effort, with breaks or an earlier finish if needed. No intervals yet.":easy?"Keep the usual duration at an easy effort to support recovery. Stop sooner if needed.":duration>target?"Recent comfortable sessions support a small duration increase. Keep conversational effort.":trend?.status==="improving"?"Your comparable cardio is improving. Keep the normal duration; progress intensity gradually only when comfortable.":"Steady aerobic work at your usual target; stop sooner if needed."};
 }
 
 // Conservative coaching estimates: secondary sets count as half a direct set,
