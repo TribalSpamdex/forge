@@ -530,7 +530,7 @@ function notAtGym(day,i){
 function candidateList(day,i){
  const list=day===-1?state.draft?.entries:currentPlan(day),x=list?.[i];if(!x)return [];
  const reserved=day===-1?[...list,...(state.draft.replaced||[])]:[...list,...E.plan(p(),day).filter(v=>v.id!==(x.baseId||x.id))];
- return E.alternatives({...p(),learnedScores:E.learnedPreferences(p(),state.history,today(),gymId())},x).filter(y=>!lastPain(y.id)&&E.exerciseSoreness(y,todayCheck())<7&&!reserved.some(e=>e.id===y.id));
+ return E.alternatives(p(),x).filter(y=>!lastPain(y.id)&&E.exerciseSoreness(y,todayCheck())<7&&!reserved.some(e=>e.id===y.id));
 }
 function showAlternatives(day,i){
  const host=document.getElementById("alternatives-"+day+"-"+i);if(!host)return;
