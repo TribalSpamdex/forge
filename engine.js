@@ -1,5 +1,5 @@
-/* FORGE v0.25.0 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="0.27.0";
+/* FORGE v0.27.1 – independent local coaching rules */
+const FORGE_ENGINE_VERSION="0.27.1";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -258,7 +258,7 @@ function weeklyReview(p,history=[],checks=[],date){
  const recentDays=new Set(completed(recent).map(h=>h.date)).size,priorDays=new Set(completed(prior).map(h=>h.date)).size;
  const required=Math.max(2,Math.ceil(p.days.length*.75));
  const fatigue=checks.filter(c=>c.date>=a&&c.date<start&&["reduced","rest"].includes(c.level)).length;
- const load=muscleLoad(recent),old=muscleLoad(prior),adjustments={},reasons={};
+ const load=muscleLoad(recent),old=muscleLoad(prior),adjustments={},reasons={},recurring=sorenessTrends(checks,shiftDate(start,-1)).groups.filter(g=>g.recurring).map(g=>g.muscle);
  if(fatigue>=3){for(const m of muscles)if(p.muscles[m]!=="exclude"&&load[m].direct>=3){adjustments[m]=-1;reasons[m]="Repeated poor recovery"}}
  if(recentDays<required||priorDays<required)return {status:fatigue>=3?"recover":"baseline",adjustments,reasons,recentDays,priorDays,note:fatigue>=3?"Repeated poor recovery: reduce next week's workload conservatively.":"Two sufficiently logged weeks are needed before adding volume."};
  for(const m of muscles){
@@ -266,7 +266,7 @@ function weeklyReview(p,history=[],checks=[],date){
   const items=library.filter(x=>x.muscle===m&&eligible(p,x));
   const statuses=items.map(x=>{const h=[...prior,...recent].filter(r=>r.id===x.id&&!r.support&&!r.adapted);if(h.length<3||!recent.some(r=>r.id===x.id))return null;const latest=h.at(-1),local=h.filter(r=>(r.gymId||"main")===(latest.gymId||"main"));if(local.length<3)return null;const sets=latest.sets.filter(s=>s.done&&!s.warm),count=Math.min(3,sets.length);if(count<1)return null;return target({...x,sets:count,min:repRange(p,x)[0],max:repRange(p,x)[1]},local).status}).filter(Boolean);
   if(statuses.includes("decline")&&load[m].direct>=3){adjustments[m]=-1;reasons[m]="Repeated comparable performance decline";continue}
-  if(fatigue===0&&new Set(checks.filter(c=>c.date>=a&&c.date<start&&c.level==="normal").map(c=>c.date)).size>=required&&statuses.includes("progress")&&!statuses.some(v=>["decline","reduce","pain"].includes(v))&&load[m].direct>=2&&load[m].equivalent<12&&load[m].direct<=old[m].direct+1){adjustments[m]=1;reasons[m]="Consistent attendance, reserve and manageable workload"}
+  if(fatigue===0&&!recurring.includes(m)&&new Set(checks.filter(c=>c.date>=a&&c.date<start&&c.level==="normal").map(c=>c.date)).size>=required&&statuses.includes("progress")&&!statuses.some(v=>["decline","reduce","pain"].includes(v))&&load[m].direct>=2&&load[m].equivalent<12&&load[m].direct<=old[m].direct+1){adjustments[m]=1;reasons[m]="Consistent attendance, reserve and manageable workload"}
  }
  return {status:Object.values(adjustments).includes(-1)?"recover":Object.values(adjustments).includes(1)?"progress":"maintain",adjustments,reasons,recentDays,priorDays,note:"Completed-week review: adjust at most one direct set per muscle; respect time and recovery."};
 }
@@ -658,6 +658,8 @@ function decisionGuard(x,ctx={}){
  if(!validDate(date))return base;
  const block=trainingBlock(history,checks,date,sessions);
  if(["recovery","reentry"].includes(block.phase))return {...base,reason:block.note,rule:"recovery"};
+ const recurring=sorenessTrends(checks,date).groups.filter(g=>g.recurring).map(g=>g.muscle);
+ if([x.muscle,...secondary(x)].some(m=>recurring.includes(m)))return {...base,reason:"Repeated soreness in a working muscle: hold progression and review recovery.",rule:"recovery"};
  const profile=longTermProfile(history,sessions,checks,[],date,gym);
  if(profile.recovery.caution||profile.groups[x.muscle]?.caution)return {...base,reason:"Repeated workload or recovery concerns: hold progression.",rule:"recovery"};
  const plateau=plateauEvidence(x,history,date,gym,checks);
@@ -849,11 +851,18 @@ function ratedCheckins(checks,from,to){const rows=new Map();for(const c of check
 function sorenessTrends(checks,date){const from=shiftDate(date,-27),rows=ratedCheckins(checks,from,date),recent=rows.filter(c=>c.date>=shiftDate(date,-6)),prior=rows.filter(c=>c.date>=shiftDate(date,-13)&&c.date<shiftDate(date,-6));const mean=(r,m)=>r.length?r.reduce((n,c)=>n+c.muscleSoreness[m],0)/r.length:null;return {from,to:date,days:rows.length,recentDays:recent.length,priorDays:prior.length,groups:muscles.map(m=>{const points=rows.map(c=>({date:c.date,score:c.muscleSoreness[m]})),high=recent.filter(c=>c.muscleSoreness[m]>=4).length,severe=recent.filter(c=>c.muscleSoreness[m]>=7).length,a=mean(recent,m),b=mean(prior,m),today=points.find(c=>c.date===date)?.score??null,delta=recent.length>=3&&prior.length>=3?a-b:null;return {muscle:m,points,today,average:a,priorAverage:b,delta,high,severe,recurring:high>=3,status:recent.length<3?"learning":high>=3?"recurring":delta===null?"baseline":delta>=1?"rising":delta<=-1?"falling":"stable"}})}}
 function coachingReport(p,history=[],sessions=[],checks=[],cardio=[],date){
  const start=weekStart(date),from=shiftDate(start,-7),to=shiftDate(start,-1),priorFrom=shiftDate(start,-14),priorTo=shiftDate(start,-8);
- const week=(a,b)=>{const within=x=>x&&validDate(x.date)&&x.date>=a&&x.date<=b,h=history.filter(within),c=cardio.filter(x=>within(x)&&Number(x.minutes)>0),q=[...new Map(checks.filter(within).map(x=>[x.date,x])).values()],s=sessions.filter(within),t=totals(h.flatMap(workSets)),rated=ratedCheckins(checks,a,b);return {from:a,to:b,days:new Set(h.filter(x=>workSets(x).length).map(x=>x.date)).size,sets:t.sets,reps:t.reps,volume:t.volume,cardioDays:new Set(c.map(x=>x.date)).size,cardioMinutes:c.reduce((n,x)=>n+Number(x.minutes),0),checkDays:q.length,ratedDays:rated.length,reducedDays:q.filter(x=>["reduced","rest"].includes(x.level)).length,reviewDays:new Set(s.filter(x=>x.review&&Object.keys(x.review).length).map(x=>x.date)).size,hardReviews:s.filter(x=>x.review?.effort==="hard"||x.review?.feeling==="exhausted").length,hasData:!!(h.some(x=>workSets(x).length)||c.length||q.length||s.length)}};
+ // Public report inputs may contain incomplete imported records. Unknown data is never a zero baseline.
+ history=(Array.isArray(history)?history:[]).filter(h=>h&&validDate(h.date)&&Array.isArray(h.sets)).map(h=>({...h,sets:h.sets.filter(s=>s&&typeof s==="object"&&s.reps!==""&&s.reps!=null&&Number.isInteger(Number(s.reps))&&Number(s.reps)>=1&&Number(s.reps)<=200&&s.weight!==""&&s.weight!=null&&Number.isFinite(Number(s.weight))&&Number(s.weight)>=0&&Number(s.weight)<=1000)}));
+ sessions=(Array.isArray(sessions)?sessions:[]).filter(s=>s&&validDate(s.date));
+ checks=(Array.isArray(checks)?checks:[]).filter(c=>c&&validDate(c.date));
+ cardio=(Array.isArray(cardio)?cardio:[]).filter(c=>c&&validDate(c.date)&&c.minutes!==""&&Number.isFinite(Number(c.minutes))&&Number(c.minutes)>0&&Number(c.minutes)<=600);
+ const week=(a,b)=>{const within=x=>x.date>=a&&x.date<=b,h=history.filter(within),c=cardio.filter(within),q=[...new Map(checks.filter(within).filter(x=>["normal","reduced","rest"].includes(x.level)).map(x=>[x.date,x])).values()],s=sessions.filter(within),t=totals(h.flatMap(workSets)),rated=ratedCheckins(checks,a,b),strength=t.sets>0;return {from:a,to:b,days:new Set(h.filter(x=>workSets(x).length).map(x=>x.date)).size,sets:t.sets,reps:t.reps,volume:t.volume,cardioDays:new Set(c.map(x=>x.date)).size,cardioMinutes:c.reduce((n,x)=>n+Number(x.minutes),0),checkDays:q.length,ratedDays:rated.length,reducedDays:q.filter(x=>["reduced","rest"].includes(x.level)).length,reviewDays:new Set(s.filter(x=>x.review&&Object.keys(x.review).length).map(x=>x.date)).size,hardReviews:s.filter(x=>x.review?.effort==="hard"||x.review?.feeling==="exhausted").length,evidence:{strength,cardio:c.length>0,recovery:q.length>0},hasData:!!(strength||c.length||q.length||s.length)}};
  const current=week(from,to),prior=week(priorFrom,priorTo),review=weeklyReview(p,history.slice().sort((a,b)=>a.date.localeCompare(b.date)),checks,date),trends=sorenessTrends(checks,to),recurring=trends.groups.filter(g=>g.recurring).map(g=>g.muscle),notes=[];
+ const comparisons=Object.fromEntries(Object.entries({days:"strength",sets:"strength",reps:"strength",volume:"strength",cardioMinutes:"cardio",cardioDays:"cardio",checkDays:"recovery",reducedDays:"recovery"}).map(([key,domain])=>[key,current.evidence[domain]&&prior.evidence[domain]]));
  if(!current.hasData)notes.push("No records in the last completed week; no progress conclusion can be drawn.");
  else {if(!prior.hasData)notes.push("First recorded week available; establish a comparison before judging progress.");if(current.reducedDays>=3)notes.push("Repeated reduced or rest check-ins: prioritise recovery before increasing workload.");if(recurring.length)notes.push("Repeated moderate or higher soreness: "+recurring.join(", ")+". Review spacing and effort before progressing these muscles.");if(current.cardioMinutes>0)notes.push("Maintain your usual tolerable cardio duration; adjust effort first on ordinary fatigue days.");if(current.days>0&&current.reviewDays<current.days)notes.push("Complete exercise and session feedback to improve coaching confidence.");}
- return {...current,prior,comparisonAvailable:current.hasData&&prior.hasData,review,recurring,notes};
+ notes.push("Totals describe logged activity. Different exercises or gyms are not comparable strength measurements.");
+ return {...current,prior,comparisons,comparisonAvailable:Object.values(comparisons).some(Boolean),review,recurring,notes};
 }
 function coachAnswer(topic,ctx){
  const {p,history,sessions,checks,cardio,date,gym,check}=ctx,profile=athleteProfile(history,sessions,checks,cardio,date,gym);
