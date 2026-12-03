@@ -1,4 +1,4 @@
-# FORGE 1.0.0
+# FORGE 1.0.1
 
 Independent, local fitness coaching app. Open `index.html` through a web server; GitHub Pages serves the installable app at https://tribalspamdex.github.io/forge/.
 
@@ -11,3 +11,5 @@ For the browser suite, install Playwright and Chromium (`npm install --no-save p
 Set `FORGE_BASELINE_REF=ed38e529629496dc4708696359f6eb7df7cf94c7` to repeat browser upgrade checks from V0.27.0. The default is V0.24.0. Each browser run covers 33 workflow groups, including metric-level reporting and failed permanent cardio availability writes. See `docs/AUDIT_0.27.1.md` for findings and limits.
 
 For the immediate stable-release upgrade path, set `FORGE_BASELINE_REF=d4e496be95a2458ab323fe7b31516da966500594`. The synthetic future release in the browser fixture is 1.99.0, not a published version.
+
+V1.0.1 adds optional target-muscle pump and burn ratings to automatic exercise feedback. Ratings are observation-only for the first 14 calendar days from the first logged strength day, and until three distinct rated exercise days. Sensation is a weak exercise-selection signal only, never a direct load/volume trigger. Existing safety and progression rules retain priority.

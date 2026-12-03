@@ -1,5 +1,5 @@
-/* FORGE v1.0.0 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="1.0.0";
+/* FORGE v1.0.1 – independent local coaching rules */
+const FORGE_ENGINE_VERSION="1.0.1";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -451,7 +451,7 @@ function techniqueDetail(x){
  return {setup,execution:base,specific,stop:"Stop if painful or if control is lost. Ask gym staff to demonstrate unfamiliar equipment."};
 }
 
-const feedbackOptions=["easy","right","too-hard"];
+const feedbackOptions=["easy","right","too-hard"],sensationOptions=["none","mild","strong"];
 function liveSetAdvice(x,step){
  const work=(x.sets||[]).filter(s=>s.done&&!s.warm),last=work.at(-1),remaining=(x.sets||[]).filter(s=>!s.done&&!s.warm).length,rest=x.rest||90;
  if(x.pain)return {status:"stop",note:"Stop this movement. Choose a pain-free alternative or finish the exercise.",rest,suggested:null};
@@ -686,6 +686,21 @@ function guardedLive(x,step,ctx={}){
  return {...t,decision:g};
 }
 
+function exerciseSensation(x,history=[],date,gym="main"){
+ const rows=history.filter(h=>h&&validDate(h.date)&&h.date<date&&Array.isArray(h.sets)&&workSets(h).length).sort((a,b)=>a.date.localeCompare(b.date)),first=rows[0]?.date;
+ const elapsed=first?Math.floor((Date.parse(date)-Date.parse(first))/86400000):0;
+ const all=history.filter(h=>h&&h.id===x.id&&validDate(h.date)&&h.date<date).sort((a,b)=>a.date.localeCompare(b.date)),clear=all.filter(h=>h.cleared).at(-1)?.date;
+ const eligible=all.filter(h=>(h.gymId||"main")===gym&&h.date>=shiftDate(date,-56)&&(!clear||h.date>clear)&&!h.pain&&!h.adapted&&!h.support&&Array.isArray(h.sets)&&workSets(h).length&&sensationOptions.includes(h.pump)&&sensationOptions.includes(h.burn));
+ const rated=[...new Map(eligible.map(h=>[h.date,h])).values()].slice(-6),n=rated.length,tail=rated.slice(-3),value=v=>sensationOptions.indexOf(v),avg=(a,k)=>a.length?a.reduce((s,h)=>s+value(h[k]),0)/a.length:null;
+ const result={days:n,elapsed,pumpAverage:avg(rated,"pump"),burnAverage:avg(rated,"burn"),score:0,status:"learning",note:"Collect pump and burn feedback; it does not prove muscle growth."};
+ if(elapsed<14||n<3)return {...result,note:elapsed<14?"First 14 days: pump and burn are observation only.":"At least three rated exercise days are needed before considering this feedback."};
+ const perf=plateauEvidence(x,history.filter(h=>h&&h.date<date),date,gym),low=tail.every(h=>h.pump==="none"&&h.burn!=="strong"),falling=n>=6&&avg(rated.slice(0,3),"pump")-avg(tail,"pump")>=1&&avg(rated.slice(0,3),"burn")-avg(tail,"burn")>=1;
+ const progressing=perf.status==="progressing"||rated.slice(1).some((h,i)=>{const a=workSets(rated[i])[0],b=workSets(h)[0];return knownRir(a)&&knownRir(b)&&Math.abs(Number(a.rir)-Number(b.rir))<=1&&a.weight!==""&&b.weight!==""&&a.weight!=null&&b.weight!=null&&((Number(a.weight)===Number(b.weight)&&Number(b.reps)>Number(a.reps))||(Number(a.reps)===Number(b.reps)&&Number(b.weight)>Number(a.weight)))});
+ if(progressing)return {...result,status:"retain",score:tail.every(h=>h.pump==="strong"&&h.burn!=="none")?1:0,note:"Comparable progress supports keeping this exercise, regardless of pump or burn."};
+ if((low||falling)&&perf.status==="plateau"&&perf.reason==="unclear"&&tail.every(h=>h.feedback==="right"&&h.restFeedback!=="short"))return {...result,status:"consider-alternative",score:-2,note:"Repeated low or falling muscle sensation alongside a sustained plateau: review technique and consider a comparable alternative."};
+ if(low||falling)return {...result,status:"review",note:"Repeated low or falling sensation: review setup, range and technique; keep collecting performance evidence."};
+ return {...result,status:"retain",note:"No sensation-based reason to change this exercise. Continue tracking measurable progress."};
+}
 function exerciseEvidence(x,history=[],date,gym="main"){
  const all=history.filter(h=>h.id===x.id&&h.date<=date);let clear=-1;all.forEach((h,i)=>{if(h.cleared)clear=i});
  const recent=all.slice(clear+1).filter(h=>(h.gymId||"main")===gym&&h.date>=shiftDate(date,-56)&&workSets(h).length&&!h.pain&&!h.adapted&&!h.support);
@@ -700,7 +715,7 @@ function exerciseEvidence(x,history=[],date,gym="main"){
   if(a.slice(-2).every(h=>h.feedback==="too-hard"))score-=5;
  }
  if(a.length>=2&&a.slice(-2).every(h=>h.restFeedback==="short"))rest=Math.min(300,rest+30);
- return {days:a.length,score,change,rest,reason:score>0?"Comparable performance or consistent positive workload feedback":score<0?"Recent difficulty; review before changing movements":"More comparable training needed"};
+ const sensation=exerciseSensation(x,history,date,gym);return {days:a.length,score:score+sensation.score,change,rest,sensation,reason:score>0?"Comparable performance or consistent positive workload feedback":score<0?"Recent difficulty; review before changing movements":"More comparable training needed"};
 }
 function learnedPreferences(p,history,date,gym){
  const scores={};if(!date)return scores;
@@ -915,7 +930,7 @@ function coachingQuestion(question,ctx){
  if(/\b(technique|form|perform|setup|do|how)\b/.test(q)&&!/\b(progress|weight|load|reps|rest|stronger|plateau)\b/.test(q)){let g=techniqueDetail(x);return result("overview",x.name+": "+g.setup+" "+g.execution+" "+g.specific+" "+g.stop)}
  if(!eligible(p,x))return result("overview",x.name+" is not eligible under your current equipment or muscle preferences. Review Settings before adding it.");
  if(t.status==="pain")return result("recovery",t.note);
- let ev=exerciseEvidence(x,history,date,gym);return result("progress",x.name+": "+t.note+" "+ev.days+" recent comparable training dates. Suggested starting rest: "+ev.rest+" seconds, longer if needed.");
+ let ev=exerciseEvidence(x,history,date,gym);return result("progress",x.name+": "+t.note+" "+ev.days+" recent comparable training dates. Suggested starting rest: "+ev.rest+" seconds, longer if needed. "+ev.sensation.note);
  }
  const m=Object.keys(aliases).find(m=>aliases[m].some(a=>q.split(" ").includes(a)));
  if(m){let v=muscleInsight(p,history,date,gym,m);return result("progress",m+": "+v.note+" "+v.pairs+" matched performance comparisons at your current gym.")}
@@ -948,5 +963,5 @@ function sessionDuration(entries=[],cardio=null){
  return {strength,cardio:aerobic,total:strength+aerobic};
 }
 
-return {version:FORGE_ENGINE_VERSION,missedTrainingDay,missedDayCardio,validDate,replanMissedWeek,missedReasons,missedFlex,validWeekSchedule,effectiveWeek,completedTemplateDays,missedWorkoutPlan,missedRecovery,knowledge,decisionGuard,guardedLoad,guardedLive,bodyComposition,muscleDevelopment,coachPrompt,promptCheck,promptAnswers,plateauEvidence,cardioTrend,longTermProfile,profileSummary,cardioBaseline,cardioFormats,sorenessTrends,sessionDuration,customReviewSignal,muscleInsight,coachingQuestion,library,muscles,validSorenessRatings,sorenessRating,sorenessPeak,exerciseSoreness,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,recentSessionFeedback,catchUp,coachingReport,coachAnswer};
+return {version:FORGE_ENGINE_VERSION,missedTrainingDay,missedDayCardio,validDate,replanMissedWeek,missedReasons,missedFlex,validWeekSchedule,effectiveWeek,completedTemplateDays,missedWorkoutPlan,missedRecovery,knowledge,decisionGuard,guardedLoad,guardedLive,bodyComposition,muscleDevelopment,coachPrompt,promptCheck,promptAnswers,plateauEvidence,cardioTrend,longTermProfile,profileSummary,cardioBaseline,cardioFormats,sorenessTrends,sessionDuration,customReviewSignal,muscleInsight,coachingQuestion,library,muscles,validSorenessRatings,sorenessRating,sorenessPeak,exerciseSoreness,equipment,defaults,eligible,plan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,sensationOptions,exerciseSensation,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,recentSessionFeedback,catchUp,coachingReport,coachAnswer};
 })();
