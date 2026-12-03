@@ -2,6 +2,30 @@
 
 This branch continues c902eaaf281bcdf09979245ed67805e0c4833c36 (V1.0.1). It is a candidate until the complete evidence package has been reviewed. The source version markers are 1.1.0. Do not interpret a branch version as proof of production deployment or physiological effectiveness.
 
+## Complete coaching update — 3 December 2026
+
+The owner clarified that the first 14 days are familiarisation: practise feedback and technique, settle back into resistance training, and collect starting strength/cardio observations. Day 15 starts the first periodised block. This transition is separate from the stronger evidence needed before a set increase. Updates never restart these 14 days for an established athlete.
+
+The expanded implementation adds a full build/lighter-week/next-block lifecycle, adjustable 4–8-week outlines (default six for new, five for experienced, including a lighter week), earlier lighter phases and bounded extensions. Actual completed training advances build counters; an idle calendar cannot manufacture completed weeks. Early illness/pain/rest and insufficient recovery still take precedence. These durations are FORGE planning choices informed by the public RP framework, not physiological deadlines.
+
+Familiarisation automatic prescriptions use no more than two working sets per exercise with 3–4 reserve, subject to further safety reductions. Saved custom routines remain intact; live-session coaching can ease the prescription. Manual actions remain the user's choice. Strength/fitness observations describe logged work, not a maximal test or laboratory fitness score. First-block starting doses may use observed familiarisation workload conservatively.
+
+Feedback-driven volume trials now require two sufficiently covered post-familiarisation weeks and corroboration: either repeated spare capacity with stable/improving performance, or a stable-performance case with suitable feedback. Low pump alone never adds work; strong sensation, uncertain effort, short rest, soreness and declining performance cannot establish spare capacity. Trial at most one additional set per muscle and two globally (one for manual work), within the existing dose, equipment, set and time caps. Redistribute a recoverable dose within feasible selected days first. Temporary set-trial flags expire after that week, so carrying a higher dose does not permanently lock load progression.
+
+Frequency redistribution uses repeated matched exposure/recovery observations. It preserves total direct dose, user-selected days, the five-day support structure, equipment eligibility and time. It changes automatic plans only; My Workouts routines/days are untouched. If redistribution cannot fit, keep the feasible prescription and explain the spacing trade-off. A changed distribution holds simultaneous load escalation until it has been observed.
+
+Effort begins at 3–4 RIR, then may move to 2–3 with known effort and recovery. Suitable experienced late-block isolation work can use 1–2 RIR; fitness-focused, compound, uncertain, newly increased-volume, redistributed, recovery and support work remain more conservative. Failure is never compulsory. Actual live advice uses the displayed reserve target. An impractical equipment increment offers rep progression up to the app's 30-rep fallback cap instead of an oversized automatic load jump. Lighter weeks use an observed starting load or a known manageable decrement; unknown equipment increments require the lifter to select a suitable load.
+
+The new version-2 cycle fields inside optional phaseState retain cycle start, completed build weeks, recovery type and lighter-week observations. Legacy backups without them remain valid. Current-week volume trial metadata is additive and validated. Block outcomes retain per-muscle matched performance and observed sustainable-dose evidence. Next-block starting targets use those observations within the current programme constraints; productive movements and user priorities carry forward through existing preferences/history. No automatic priority change or diet phase is introduced.
+
+The former candidate limitations about absent automatic redistribution and generic-only next-block advice are superseded by this implementation. Explicitly unknown MV/MEV/MAV/MRV remains intentional: software logs cannot directly establish muscle growth or precise physiological thresholds. Comprehensive public-framework coverage is not a claim to reproduce unpublished RP calculations.
+
+Additional public RP references inspected: [Progressions](https://help.rpstrength.com/hc/en-us/articles/43864744488599-Hypertrophy-App-Progressions), [Deload](https://help.rpstrength.com/hc/en-us/articles/45081499825175-Deload-Week), [Volume rationale](https://rpstrength.com/blogs/articles/in-defense-of-set-increases-within-the-hypertrophy-mesocycle), [Block completion](https://help.rpstrength.com/hc/en-us/articles/44019834219543-Finished-Mesocycle). RP's public claims describe its approach; primary research and FORGE policy choices remain distinct.
+
+## Earlier candidate record
+
+The following records the earlier audited foundation. Where details differ, the complete coaching update above and its exact release return take precedence.
+
 ## Coaching model
 
 `periodisation` is the authoritative completed-week policy. `trainingBlock` uses its phase-only path; `weeklyReview`, `reviewedPlan`, `adaptedPlan`, `decisionGuard`, Coach and reports use the same replay. Safety and user constraints remain above dose progression. Early feedback can reduce work, but can no longer stack an independent set addition. A volume trial blocks a simultaneous load increase. Daily recovery scales the original exercise dose once, rather than repeatedly multiplying a previously reduced prescription.

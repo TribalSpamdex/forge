@@ -4,6 +4,10 @@ Product direction recorded 3 December 2026 from Ben's request: retain FORGE's cu
 
 This document expands the development scope. It does not mark the features below as implemented, tested or live. The existing V1.1.0 candidate remains a foundation, not an RP-equivalent finished product. All runtime tests previously recorded apply to the audited source commit d9e655615915d523c6d895fa28013a5cd838cdb3; this change is documentation only.
 
+## Implementation update — familiarisation and complete blocks
+
+The runtime now includes a two-week familiarisation phase, day-15 build entry, planned lighter weeks, early recovery and extension controls, multi-signal volume trials, bounded rep fallback, learned same-volume frequency redistribution, matched block outcomes and next-block starting-dose previews. All remain subject to explicit safety, user constraints and uncertainty. The original scope rows below document the starting gaps; final verification and deployment claims belong to the exact release return, not this planning file. No claim of identical proprietary RP calculations is made.
+
 ## Product requirements
 
 Keep the independent local/offline engine, zero running costs, iPhone-first controls, saved player data, custom workouts, exercise availability, missed-day handling and cardio. Preserve the first 14-day observation gate requested by Ben. Build original FORGE rules informed by public training explanations and primary research. Exact equivalence to unpublished internal RP algorithms cannot be verified.
