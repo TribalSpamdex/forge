@@ -1,11 +1,13 @@
-# FORGE 0.27.1
+# FORGE 1.0.0
 
 Independent, local fitness coaching app. Open `index.html` through a web server; GitHub Pages serves the installable app at https://tribalspamdex.github.io/forge/.
 
-This audit release fixes weekly metric comparisons, malformed report records, cardio equipment rollback after failed saves and shorter-duration safeguards when switching cardio. Recurring muscle soreness now holds load increases for the primary and secondary muscles and weekly set additions for the affected muscle. It retains the recovery check-in, final-set feedback, custom planner and cardio alternatives. Existing `forge.local.v1` records remain on the device. The coach uses transparent heuristics; automated checks do not establish physiological effectiveness or replace physical iPhone acceptance.
+The audited V0.27.1 baseline fixes weekly metric comparisons, malformed report records, cardio equipment rollback after failed saves and shorter-duration safeguards when switching cardio. Recurring muscle soreness now holds load increases for the primary and secondary muscles and weekly set additions for the affected muscle. It retains the recovery check-in, final-set feedback, custom planner and cardio alternatives. Existing `forge.local.v1` records remain on the device. The coach uses transparent heuristics; automated checks do not establish physiological effectiveness or establish real-world training outcomes. The owner reported all nine installed-iPhone acceptance checks passed on V0.27.1. V1.0.0 changes version identifiers only, not coaching behavior.
 
 Run the complete engine suite with `node tests/run-all.cjs`. It writes new timestamped results when `FORGE_EVIDENCE` is set. The original yearly simulation still assumes repeated successful performance; the missed-session simulation adds four seeded trajectories, bounded performance, plateaus, fixed/flexible misses, recovery, exclusions, equipment changes and custom work, with 14/90/180/365-day checkpoints.
 
 For the browser suite, install Playwright and Chromium (`npm install --no-save playwright` and `npx playwright install chromium`), then run `node tests/browser-audit.cjs`. Set `FORGE_CHROME` for an existing Chromium binary, `FORGE_PLAYWRIGHT` for an external Playwright package, and `FORGE_EVIDENCE` for the output folder. It creates synthetic profiles only, builds the V0.24.0 fixture from Git history, and tests actual worker upgrades on localhost. The V0.99.0 shell in this test is a synthetic fixture, not a published release. Headless Chromium tests do not verify Safari, iOS home-screen installation or OS background behaviour.
 
 Set `FORGE_BASELINE_REF=ed38e529629496dc4708696359f6eb7df7cf94c7` to repeat browser upgrade checks from V0.27.0. The default is V0.24.0. Each browser run covers 33 workflow groups, including metric-level reporting and failed permanent cardio availability writes. See `docs/AUDIT_0.27.1.md` for findings and limits.
+
+For the immediate stable-release upgrade path, set `FORGE_BASELINE_REF=d4e496be95a2458ab323fe7b31516da966500594`. The synthetic future release in the browser fixture is 1.99.0, not a published version.
