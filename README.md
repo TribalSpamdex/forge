@@ -1,4 +1,4 @@
-# FORGE 1.5.0
+# FORGE 1.5.1
 
 Independent, local fitness coaching app. Open `index.html` through a web server; GitHub Pages serves the installable app at https://tribalspamdex.github.io/forge/.
 
@@ -25,3 +25,5 @@ V1.3.0 adds Stretching beside Settings: 28 illustrated stretches/mobility option
 V1.4.0 expands Stretching to ten choices in every group, including the extras: 138 illustrated stretches, supported variations and mobility options, with 140 group listings. [Release details](docs/RELEASE_1.4.0.md).
 
 V1.5.0 adds a post-introduction programme setup and persistent Coach or Custom cardio. Review goals and muscle priorities; save custom machine durations independently of coach adjustments. [Release notes](docs/RELEASE_1.5.0.md).
+
+V1.5.1 makes session-only cardio switching visible and places Live Coach directly below the rest timer.
