@@ -1,5 +1,5 @@
-/* FORGE v1.4.0 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="1.4.0";
+/* FORGE v1.5.0 – independent local coaching rules */
+const FORGE_ENGINE_VERSION="1.5.0";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -161,6 +161,10 @@ function cardioBaseline(history=[],date){
  return {elapsed,days,learning:elapsed<knowledge.cardio.baselineDays||days<knowledge.cardio.baselineSessions};
 }
 function cardio(p,recovery,history=[],day=1,lower=false,ctx={}){
+ if(p.cardioMode==="custom"){
+  const choices=Array.isArray(p.customCardio)?p.customCardio:[],x=choices.find(x=>cardioModes.some(m=>m.type===x.type)&&Number.isInteger(x.minutes)&&x.minutes>=1&&x.minutes<=120);
+  return x?{type:x.type,minutes:x.minutes,format:"steady",effort:"moderate",setting:"Choose your own pace, speed and resistance.",note:"Your saved custom cardio. The coach does not adjust this activity or duration.",custom:true}:{type:null,minutes:0,effort:"easy",setting:"",note:"Choose your custom cardio in Programme setup."};
+ }
  if(missedTrainingDay(ctx.weekSchedule,ctx.planDate||ctx.date))return missedDayCardio();
  const available=Array.isArray(p.cardioEquipment)?p.cardioEquipment:defaultCardioModes;
  const target=Math.max(0,Math.min(120,Math.floor(Number(p.cardio)||0))),date=ctx.date;
