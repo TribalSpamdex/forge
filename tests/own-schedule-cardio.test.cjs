@@ -1,6 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..'),html=fs.readFileSync(path.join(root,'index.html'),'utf8'),E=new Function(fs.readFileSync(path.join(root,'engine.js'),'utf8')+';return Forge')();
-const script=html.split('<script src="engine.js"></script><script>')[1].split('</script>')[0];new Function(script);
+const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];new Function(script);
 const lines=script.split('\n').filter(l=>/^(const ownDay|const ownWeek|const ownLabel|const ownRoutine|let ownWeekView|function own|function validOwn|function manualCardioRecord|function logCardio)/.test(l)).join('\n');
 const run=new Function('E','assert',`
 let now="2026-12-02",today=()=>now,dateKey=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"),toast=()=>{},render=()=>{},fail=false,save=()=>!fail,storageOK=true,days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],gymId=()=>"main",trainingMode=()=>"own",requireRecovery=()=>true,readiness=()=>({level:"normal"}),missedDay=()=>false,num=(v,a,b)=>v!==""&&Number.isFinite(+v)&&+v>=a&&+v<=b,cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"],confirm=()=>true,tab="Today",opened="",customOpen=id=>{opened=id};
