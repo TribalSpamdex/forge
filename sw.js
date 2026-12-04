@@ -1,4 +1,4 @@
-const VERSION="1.2.2",CACHE="forge-"+VERSION,ASSETS=["./","./index.html","./engine.js","./manifest.webmanifest","./icon.svg"];
+const VERSION="1.3.0",CACHE="forge-"+VERSION,ASSETS=["./","./index.html","./engine.js","./stretches.js","./manifest.webmanifest","./icon.svg"];
 // Publish a complete, matching shell before activating. Runtime requests never
 // overwrite its individual files with a different release.
 self.addEventListener("install",e=>e.waitUntil((async()=>{
@@ -7,6 +7,7 @@ self.addEventListener("install",e=>e.waitUntil((async()=>{
   if(!response.ok)throw Error("Asset unavailable: "+a);
   if(a==="./"||a==="./index.html"){if(!(await response.clone().text()).includes('const VERSION="'+VERSION+'"'))throw Error("Document version mismatch")}
   if(a==="./engine.js"){if(!(await response.clone().text()).includes('const FORGE_ENGINE_VERSION="'+VERSION+'"'))throw Error("Engine version mismatch")}
+  if(a==="./stretches.js"){if(!(await response.clone().text()).includes('const FORGE_STRETCH_VERSION="'+VERSION+'"'))throw Error("Stretch library version mismatch")}
   return [request,response];
  }));
  const cache=await caches.open(CACHE);await Promise.all(responses.map(([q,r])=>cache.put(q,r)));await self.skipWaiting();

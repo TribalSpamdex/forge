@@ -1,4 +1,4 @@
-# FORGE 1.2.2
+# FORGE 1.3.0
 
 Independent, local fitness coaching app. Open `index.html` through a web server; GitHub Pages serves the installable app at https://tribalspamdex.github.io/forge/.
 
@@ -19,3 +19,5 @@ V1.2.0 adds optional partner workouts, two isolated athlete profiles, per-person
 V1.2.1 keeps shared exercise identities while reducing the affected athlete's own loads and sets for soreness across all muscle groups. See [Soreness and partner sessions](docs/RELEASE_1.2.1.md).
 
 V1.2.2 requires both two calendar weeks and six completed strength sessions for introduction, with separate progress per partner. The compact ten-page walkthrough covers introduction and all partner workflows. See [Introduction and walkthrough](docs/RELEASE_1.2.2.md).
+
+V1.3.0 adds Stretching beside Settings: 28 illustrated stretches/mobility options across all 11 training muscle groups plus neck, hip flexors and inner thighs. Browse groups, choose a movement and view offline instructions and position diagrams. See [Stretching library](docs/RELEASE_1.3.0.md).
