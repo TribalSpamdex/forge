@@ -1,0 +1,13 @@
+# FORGE V1.2.1 — same movements, individual soreness adjustments
+
+Soreness now reduces the affected person's workload rather than relying only on fewer sets at the previous weight. The rule applies across all 11 muscle groups, estimated secondary muscles, Coach plans, custom routines, quick workouts, added exercises, alternatives, session resets and shared partner sessions.
+
+For a reported score of 4–6 in any working muscle, keep the exercise identity, aim for half the normal working sets (at least one), about 60% of that athlete's own recorded load, and at least five good repetitions in reserve. Equipment increments round down; unknown or unsuitable lighter resistance remains blank rather than copying the other person's load or inventing a baseline. These are conservative FORGE programming choices, not measured recovery percentages or proof that a particular load is safe. Adjust down or skip if uncomfortable. Existing familiarisation limits still apply.
+
+Severe soreness (7–8) retains the existing avoid-loading rule; extreme soreness (9–10), illness and pain retain their stop/rest priority. No automatic replacement exercise is added for a skipped shared movement. Affected secondary muscles receive the same protection. A healthy partner keeps their own prescription.
+
+When a partner has today's draft or a completed session, `Use partner's exercises` starts a custom session with the same exercise order and individually calculated sets, reps and loads. Excluded, unavailable, previously painful or severely sore movements are listed as skipped. The action is explicit; it does not rewrite custom routines or falsely fulfil a different scheduled Coach template. Completed-session exercise IDs can also arrive in the existing manual partner update; drafts are still local.
+
+For an older draft, `Make remaining work lighter` preserves every completed set and changes only unfinished work. Resetting or switching profiles does not compound soreness reductions. Live advice cannot recommend an increase through the soreness rule. Backups validate the new optional prescription fields; the storage key remains unchanged.
+
+Validation: 20 regression suite files; the new policy suite covers all 11 primary groups and 315 primary/secondary cases. The existing 38 browser checks cover updates from 1.2.0, offline paired profiles and prior workflows. The 17 partner browser checks include same exercise IDs with separate loads, custom-manual-load suppression, first-fortnight limits, old-draft completed-set preservation, reset consistency and explicit severe-soreness skips. Linux Chromium/synthetic data only; physical Safari and actual training response remain separate checks.
