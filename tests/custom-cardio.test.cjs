@@ -22,4 +22,6 @@ assert.equal(E.cardio({...onDay,cardio:0},'good',[],2,false,{date}).minutes,0);
 assert.equal(E.cardio(onDay,'poor',[],2,false,{date,check:{ill:true}}).minutes,0);
 const missed=E.missedWorkoutPlan(onDay,date,date,'time','flexible',null,[],[]);
 assert.equal(E.cardio(onDay,'good',[],2,false,{date,weekSchedule:missed}).missed,true);
+assert.deepEqual(E.cardio(p,'good',[],2,false,{date,weekSchedule:missed}),E.missedDayCardio());
+assert.equal(E.cardio(p,'good',[],3,false,{date,planDate:'2026-12-02',weekSchedule:missed,forecast:true}).minutes,23);
 console.log('PASS on-day cardio reserves minutes without choosing activity or effort and respects disabled or missed days');
