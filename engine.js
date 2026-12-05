@@ -1,5 +1,5 @@
-/* FORGE v1.14.0 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="1.14.0";
+/* FORGE v1.14.1 – independent local coaching rules */
+const FORGE_ENGINE_VERSION="1.14.1";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -488,15 +488,12 @@ function allocateDose(p,targets,groups={}){
 function reviewedPlan(p,day,history,checks,date,sessions=[],gym=null,policy=null){
  if(!date)return plan(p,day);
  const block=policy||periodisation(history,checks,date,sessions,p,gym);
- // Keep main lift selection across blocks. Other movements use evidence from before the current block.
- const start=block.cycleStart;
+ // Keep the selection evidence fixed so an isolation lift cannot displace a main lift at rollover.
+ const start=block.mainLiftStart||block.cycleStart;
  const hasBlock=!block.learning&&validDate(start)&&start<=date;
- const scoresBefore=from=>learnedPreferences(p,history.filter(h=>h?.date<from).sort((a,b)=>a.date.localeCompare(b.date)),from,gym,sessions.filter(s=>s?.date<from));
- const learnedScores=hasBlock?scoresBefore(start):{};
- if(hasBlock&&validDate(block.mainLiftStart)&&block.mainLiftStart<start){
-  const mainScores=scoresBefore(block.mainLiftStart);
-  for(const x of library)if(isMainLift(x))learnedScores[x.id]=mainScores[x.id]||0;
- }
+ const learnedScores=hasBlock
+  ?learnedPreferences(p,history.filter(h=>h?.date<start).sort((a,b)=>a.date.localeCompare(b.date)),start,gym,sessions.filter(s=>s?.date<start))
+  :{};
  const choices=allocateDose({...p,learnedScores},block.targets,block.groups).find(row=>row.day===day)?.items||[];
  return choices.map(x=>({...x,volumeTrial:(block.trialMuscles||[]).includes(x.muscle)}));
 }
