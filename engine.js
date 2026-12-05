@@ -1,5 +1,5 @@
-/* FORGE v1.10.0 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="1.10.0";
+/* FORGE v1.11.0 – independent local coaching rules */
+const FORGE_ENGINE_VERSION="1.11.0";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -318,6 +318,11 @@ function cardio(p,recovery,history=[],day=1,lower=false,ctx={}){
  if(missedTrainingDay(ctx.weekSchedule,ctx.planDate||ctx.date))return missedDayCardio();
  const available=Array.isArray(p.cardioEquipment)?p.cardioEquipment:defaultCardioModes;
  const target=Math.max(0,Math.min(120,Math.floor(Number(p.cardio)||0))),date=ctx.date;
+ if(p.cardioMode==="on-day"){
+  if(!target)return {type:null,minutes:0,note:"Cardio disabled."};
+  if(!ctx.forecast&&readiness(ctx.check||{}).level==="rest")return {type:null,minutes:0,note:"Rest recommended today."};
+  return {type:null,minutes:target,onDay:true,note:"Choose your activity when you’re ready."};
+ }
  const all=Array.isArray(ctx.allHistory)?ctx.allHistory:history;
  const phase=cardioBaseline(all,date);
  const check=ctx.check||{},recent=all.filter(h=>!date||h.date<date).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
@@ -709,7 +714,7 @@ function goalGuidance(p){return {balanced:"Build strength and aerobic fitness wi
 function sessionSummary(entries=[],cardio=null,replaced=[]){
  const sets=entries.flatMap(x=>x.sets||[]),planned=sets.filter(s=>!s.warm).length,done=sets.filter(s=>!s.warm&&s.done).length;
  const prior=replaced.flatMap(x=>x.sets||[]).filter(s=>!s.warm&&s.done).length;
- return {planned:planned+prior,done:done+prior,exercises:entries.length,finished:entries.filter(x=>x.sets.some(s=>!s.warm)&&x.sets.filter(s=>!s.warm).every(s=>s.done)).length,cardioDone:cardio?.status==="completed",cardioPlanned:!!cardio?.plan?.type};
+ return {planned:planned+prior,done:done+prior,exercises:entries.length,finished:entries.filter(x=>x.sets.some(s=>!s.warm)&&x.sets.filter(s=>!s.warm).every(s=>s.done)).length,cardioDone:cardio?.status==="completed",cardioPlanned:!!(cardio?.plan?.type||cardio?.plan?.onDay)};
 }
 
 // Local muscle flags combine reported soreness with recent hard sets.
@@ -1357,7 +1362,7 @@ function sessionDuration(entries=[],cardio=null){
  if(exercises)seconds+=240;
  const strength=Math.ceil(seconds/60);
  const plan=cardio?.plan||cardio;
- const aerobic=cardio?.status==="skipped"||!plan?.type?0:Math.ceil(finite(cardio?.status==="completed"?cardio.actual?.minutes:plan.minutes,0,600,0));
+ const aerobic=cardio?.status==="skipped"||!(plan?.type||plan?.onDay)?0:Math.ceil(finite(cardio?.status==="completed"?cardio.actual?.minutes:plan.minutes,0,600,0));
  return {strength,cardio:aerobic,total:strength+aerobic};
 }
 

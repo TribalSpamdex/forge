@@ -8,3 +8,18 @@ assert.equal(E.cardio({...p,customCardio:[p.customCardio[1]]},'poor').minutes,17
 assert.equal(E.cardio({...p,customCardio:[]},'good').type,null);
 const legacy=E.defaults();assert.deepEqual(E.cardio(legacy,'good',[],1,false,{date:'2026-12-04'}),E.cardio({...legacy,cardioMode:'coach'},'good',[],1,false,{date:'2026-12-04'}));
 console.log('PASS custom choices bypass coach adjustments; coach and legacy planning unchanged');
+
+const date='2026-12-01',onDay={...E.defaults(),cardioMode:'on-day',cardio:28};
+const expected={type:null,minutes:28,onDay:true};
+for(const recovery of ['good','poor'])for(const forecast of [false,true]){
+ const x=E.cardio(onDay,recovery,[{type:'Rowing',minutes:30,date:'2026-11-28',effort:'hard'}],2,true,{date,forecast,allowHIIT:true});
+ assert.deepEqual({type:x.type,minutes:x.minutes,onDay:x.onDay},expected);
+ assert.equal(x.effort,undefined);assert.equal(x.intervals,undefined);
+ assert.equal(E.sessionDuration([],{plan:x,status:'pending'}).cardio,28);
+ assert.equal(E.sessionDuration([],{plan:x,status:'skipped'}).cardio,0);
+}
+assert.equal(E.cardio({...onDay,cardio:0},'good',[],2,false,{date}).minutes,0);
+assert.equal(E.cardio(onDay,'poor',[],2,false,{date,check:{ill:true}}).minutes,0);
+const missed=E.missedWorkoutPlan(onDay,date,date,'time','flexible',null,[],[]);
+assert.equal(E.cardio(onDay,'good',[],2,false,{date,weekSchedule:missed}).missed,true);
+console.log('PASS on-day cardio reserves minutes without choosing activity or effort and respects disabled or missed days');
