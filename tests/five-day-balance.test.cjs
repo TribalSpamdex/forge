@@ -10,6 +10,7 @@ const accessory=x=>['Biceps','Triceps','Forearms','Core','Calves'].includes(x.mu
 const sets=(items,m)=>items.filter(x=>x.muscle===m).reduce((n,x)=>n+x.sets,0);
 for(const minutes of [40,45,70])for(const legs of [true,false]){
  const p=profile(minutes,legs),plans=p.days.map(d=>E.plan(p,d)),all=plans.flat();
+ assert.equal(new Set(all.map(x=>x.id)).size,all.length,'The full week uses each exercise once');
  assert(plans.every(xs=>xs.length>=(minutes>=70?4:3)),'Five days have substantive sessions');
  assert(all.every(x=>x.sets===3&&!x.support));
  assert(sets(all,'Chest')>=12&&sets(all,'Back')>=12);
@@ -60,8 +61,27 @@ assert.equal(fullTargets({...oldLayoutTwo,targets:{...oldLayoutTwo.targets,Back:
 const spacing={spacing:{min:3,tolerated:[3,4],reviewSpacing:true},exposureDays:[1,4]};
 const adapted=E.allocateDose(full,fullTargets(oldLayoutTwo),{Chest:spacing,Back:spacing,Hamstrings:spacing});
 for(const {items} of adapted)assert(!(sets(items,'Chest')&&sets(items,'Back')),'Frequency review cannot combine chest and back');
+const adaptedIds=adapted.flatMap(row=>row.items.map(x=>x.id));
+assert.equal(new Set(adaptedIds).size,adaptedIds.length,'Frequency adjustments preserve weekly variety');
 const reduced={...old,targets:{...old.targets,Chest:6}};
 assert.equal(targets(reduced).Chest,6,'A previous reduction survives the layout update');
 const severe={muscleSoreness:{Chest:8}};
 assert(E.adaptedPlan(p,1,history,severe,[],'2026-12-07').every(x=>E.exerciseSoreness(x,severe)<7));
 console.log('PASS separate push and pull, leg spacing, main lift coverage, accessory order, priorities, time, recovery and saved weekly doses');
+
+const example=E.plan(full,4).filter(x=>x.muscle==='Chest');
+assert(example.some(x=>x.equipment==='Dumbbells'));
+assert(example.some(x=>x.movement==='chest-fly'));
+for(const days of [[1,5],[1,3,5],[1,2,4,5],[1,2,3,4,5]]){
+ const p=profile(70,true,days);
+ p.preferred=['seated-chest-press','seated-row-machine','leg-press','triceps-extension-machine'];
+ const variants=days.flatMap(day=>E.plan(p,day));
+ assert.equal(new Set(variants.map(x=>x.id)).size,variants.length);
+ assert(variants.some(x=>x.id==='seated-chest-press'),'Preferred exercise retains its first slot');
+}
+const tight=profile(45,true),press='seated-chest-press';
+for(const m of E.muscles)if(m!=='Chest')tight.muscles[m]='exclude';
+tight.equipment=['Machine'];
+tight.excluded=E.library.filter(x=>x.muscle==='Chest'&&x.id!==press).map(x=>x.id);
+assert(tight.days.every(day=>E.plan(tight,day).some(x=>x.id===press)),'An equipped exercise stays available when there is only one option');
+console.log('PASS weekly variants include dumbbells and flys, preserve preferred lifts, and fall back when the gym has only one suitable exercise');
