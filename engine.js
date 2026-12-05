@@ -1,5 +1,5 @@
-/* FORGE v1.9.0 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="1.9.0";
+/* FORGE v1.10.0 – independent local coaching rules */
+const FORGE_ENGINE_VERSION="1.10.0";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -138,10 +138,32 @@ function programmeTier(p,x){
  return p.muscles[x.muscle]==="priority"?0:mainMuscles.includes(x.muscle)?1:2;
 }
 function orderProgramme(p,entries){
- return entries.sort((a,b)=>programmeTier(p,a)-programmeTier(p,b)||Number(isolation(a))-Number(isolation(b)));
+ const chest=entries.some(x=>x.muscle==="Chest"),back=entries.some(x=>x.muscle==="Back");
+ const focus=p.days.length===5&&chest!==back?(chest?"Chest":"Back"):null;
+ const accessoryMovement=x=>isolation(x)||x.movement==="rear-delt";
+ return entries.sort((a,b)=>programmeTier(p,a)-programmeTier(p,b)
+  ||Number(b.muscle===focus)-Number(a.muscle===focus)
+  ||Number(accessoryMovement(a))-Number(accessoryMovement(b)));
 }
 
-function plan(p,day){
+function fiveDayPools(p,available,days){
+ if(days.length!==5||!available.some(x=>x.muscle==="Chest")||!available.some(x=>x.muscle==="Back"))return null;
+ const push=available.filter(x=>x.pattern==="push"||x.muscle==="Core");
+ const pull=available.filter(x=>x.pattern==="pull"||x.muscle==="Core");
+ const lower=available.filter(x=>x.pattern==="lower");
+ const core=available.filter(x=>x.muscle==="Core");
+ const delts=available.filter(x=>x.muscle==="Shoulders"&&["lateral-raise","rear-delt"].includes(x.movement));
+ const knee=lower.filter(x=>["Quadriceps","Calves"].includes(x.muscle));
+ const posterior=lower.filter(x=>["Hamstrings","Glutes"].includes(x.muscle));
+ const middle=lower.length?[...lower,...core]:[...delts,...core];
+ const fallback=p.muscles.Back==="priority"&&p.muscles.Chest!=="priority"?pull:push;
+ // When the middle day trains delts, allow time before the next direct shoulder session.
+ const afterDelts=pool=>lower.length||!delts.length||p.muscles.Shoulders==="priority"
+  ?pool:pool.filter(x=>x.muscle!=="Shoulders");
+ return [[...push,...knee],afterDelts(pull),middle.length?middle:fallback,afterDelts(push),[...pull,...posterior]];
+}
+
+function plan(p,day,layout=3){
  if(p.legacySetBaseline)return previousPlan(p,day);
  const days=[...new Set(p.days)].sort((a,b)=>(a+6)%7-(b+6)%7),index=days.indexOf(day);
  if(index<0)return [];
@@ -161,9 +183,11 @@ function plan(p,day){
  }else{
   split=days.map(()=>lower);
  }
- const pool=available.filter(x=>split[index].includes(x.pattern));
+ const focused=layout===3?fiveDayPools(p,available,days):null;
+ const dayPools=focused||split.map(patterns=>available.filter(x=>patterns.includes(x.pattern)));
+ const pool=dayPools[index];
  const budget=Math.max(15,Math.min(120,Number(p.minutes)||45)),items=[];
- const exposures=m=>split.flatMap((patterns,i)=>available.some(x=>x.muscle===m&&patterns.includes(x.pattern))?[i]:[]);
+ const exposures=m=>dayPools.flatMap((xs,i)=>xs.some(x=>x.muscle===m)?[i]:[]);
  function add(x){
   if(!x||items.length>=8)return;
   const [min,max]=repRange(p,x),sets=p.muscles[x.muscle]==="maintain"?2:3;
@@ -176,6 +200,8 @@ function plan(p,day){
  function first(m){
   const choices=candidates(m),exposure=exposures(m).indexOf(index),preferred=choices.find(x=>p.preferred.includes(x.id));
   if(preferred)return preferred;
+  if(focused&&index===2&&!hasLower&&m==="Shoulders")return choices.find(x=>x.movement==="lateral-raise")||choices[0];
+  if(focused&&index===4&&m==="Hamstrings")return choices.find(x=>x.movement==="knee-flexion")||choices[0];
   const patterns={
    Chest:["horizontal-press","incline-press","incline-press"],
    Back:["horizontal-pull","vertical-pull"],
@@ -184,15 +210,17 @@ function plan(p,day){
   return (patterns&&choices.find(x=>x.movement===patterns[exposure%patterns.length]))||choices[0];
  }
  const prescribed=mainMuscles.filter(m=>pool.some(x=>x.muscle===m));
+ const lowerAssistance=focused&&hasLower&&index!==2?prescribed.filter(m=>["Quadriceps","Hamstrings","Glutes"].includes(m)):[];
+ const secondary=m=>lowerAssistance.includes(m)&&p.muscles[m]!=="priority";
  const priority=[...mainMuscles,...accessoryMuscles].filter(m=>p.muscles[m]==="priority");
  for(const m of priority)add(first(m));
  // On a short mixed upper/lower day, share the first slots across the two regions.
- const mainOrder=hasUpper&&hasLower&&split[index].includes("lower")&&split[index].includes("push")
+ const mainOrder=!focused&&hasUpper&&hasLower&&split[index].includes("lower")&&split[index].includes("push")
   ?["Quadriceps","Chest","Hamstrings","Back","Glutes","Shoulders"].filter(m=>prescribed.includes(m)):prescribed;
- for(const m of mainOrder)if(!priority.includes(m))add(first(m));
+ for(const m of mainOrder)if(!priority.includes(m)&&!secondary(m))add(first(m));
 
  // Extra primary work earns space before a non-priority accessory.
- const mixedUpperDay=!hasLower&&days.length===5&&index===2&&hasUpper;
+ const mixedUpperDay=!focused&&!hasLower&&days.length===5&&index===2&&hasUpper;
  const extrasOrder=budget<55&&index>0&&mainOrder.includes("Chest")&&mainOrder.includes("Back")&&exposures("Back").indexOf(index)%2===1
   ?["Back",...mainOrder.filter(m=>m!=="Back")]:mainOrder;
  for(const m of extrasOrder){
@@ -204,9 +232,27 @@ function plan(p,day){
   const current=items.find(x=>x.muscle===m);
   if(!current)continue;
   const choices=candidates(m),other=choices.filter(x=>x.movement!==current.movement);
-  const pattern=m==="Chest"?(exposure===0?"incline-press":"chest-fly"):m==="Back"?(current.movement==="horizontal-pull"?"vertical-pull":"horizontal-pull"):null;
+  const pattern=m==="Chest"?(focused?(current.movement==="horizontal-press"?"incline-press":"horizontal-press"):(exposure===0?"incline-press":"chest-fly")):m==="Back"?(current.movement==="horizontal-pull"?"vertical-pull":"horizontal-pull"):null;
   const next=other.find(x=>x.movement===pattern)||other[0];
   add(next);
+ }
+
+ if(focused){
+  // Reserve the second chest/back movement first, then place the smaller leg doses.
+  for(const m of lowerAssistance){
+   if(!priority.includes(m))add(first(m));
+   if(index===0&&p.muscles[m]!=="maintain"&&budget>=55){
+    const main=items.find(x=>x.muscle===m);
+    if(main)add(candidates(m).find(x=>x.movement!==main.movement));
+   }
+  }
+  if(p.experience!=="new"&&p.goal!=="fitness"&&budget>=55){
+   const muscle=index===3?"Chest":index===1?"Back":null;
+   if(muscle&&p.muscles[muscle]!=="maintain"&&items.filter(x=>x.muscle===muscle).length===2){
+    const movement=muscle==="Chest"?"chest-fly":"lat-isolation";
+    add(candidates(muscle).find(x=>x.movement===movement));
+   }
+  }
  }
 
  for(const m of accessoryMuscles){
@@ -217,6 +263,14 @@ function plan(p,day){
   if(m==="Core"&&positions.length>3&&![positions[0],positions[2],positions.at(-1)].includes(index))continue;
   if((m==="Biceps"||m==="Triceps")&&positions.length>2&&index!==positions[0]&&index!==positions.at(-1))continue;
   add(first(m));
+  if(focused&&index===2&&!hasLower&&m==="Core"&&p.muscles[m]!=="maintain"){
+   const firstCore=items.find(x=>x.muscle===m);
+   if(firstCore)add(candidates(m).find(x=>x.movement!==firstCore.movement));
+  }
+ }
+ if(focused&&index===2&&!hasLower&&p.muscles.Shoulders!=="maintain"){
+  const firstDelt=items.find(x=>x.muscle==="Shoulders");
+  if(firstDelt)add(candidates("Shoulders").find(x=>x.movement!==firstDelt.movement));
  }
  return orderProgramme(p,items);
 }
@@ -369,6 +423,8 @@ function redistributeFrequency(p,schedules,groups={}){
  const counts=(rows,m)=>rows.map(r=>r.items.filter(x=>x.muscle===m).reduce((n,x)=>n+x.sets,0));
  const ordered=schedules.filter(r=>!r.items.some(x=>x.support)).sort((a,b)=>(a.day+6)%7-(b.day+6)%7);
  if(ordered.length<2)return schedules;
+ const daysInOrder=[...new Set(p.days)].sort((a,b)=>(a+6)%7-(b+6)%7);
+ const focused=fiveDayPools(p,library.filter(x=>eligible(p,x)),daysInOrder);
  const gaps=days=>days.map((d,i)=>(days[(i+1)%days.length]-d+7)%7||7);
  for(const m of muscles){
   const g=groups[m],spacing=g?.spacing;if(!spacing||!spacing.tolerated&&!spacing.reviewSpacing||p.muscles[m]==="exclude")continue;
@@ -385,7 +441,8 @@ function redistributeFrequency(p,schedules,groups={}){
    const candidate=ordered.map(r=>({day:r.day,items:r.items.filter(x=>x.muscle!==m)}));let feasible=true;
    selected.forEach((r,i)=>{
     const target=candidate.find(c=>c.day===r.day),existing=r.items.filter(x=>x.muscle===m),choices=[...new Map([...existing,...pool].map(x=>[x.id,x])).values()];let remaining=loads[i];
-    for(const x of choices){if(!remaining)break;if(!eligible(p,x)||target.items.some(y=>y.id===x.id))continue;const sets=Math.min(4,remaining);target.items.push({...x,sets,frequencyAdjustment:true});remaining-=sets}
+    const allowed=focused?new Set(focused[daysInOrder.indexOf(r.day)]?.map(x=>x.id)):null;
+    for(const x of choices){if(!remaining)break;if(!eligible(p,x)||(allowed&&!allowed.has(x.id))||target.items.some(y=>y.id===x.id))continue;const sets=Math.min(4,remaining);target.items.push({...x,sets,frequencyAdjustment:true});remaining-=sets}
     if(remaining||target.items.length>8||minutes(target.items)>Number(p.minutes))feasible=false;
    });
    if(!feasible)continue;
@@ -462,8 +519,8 @@ function familiarisation(history=[],date,sessions=[]){
 }
 function mesocycleLength(p){return Number.isInteger(p?.blockLength)&&p.blockLength>=4&&p.blockLength<=8?p.blockLength:p?.experience==="new"?6:5}
 function validPhaseState(v){return v===undefined||!!v&&["baseline","build","hold","recovery","reentry"].includes(v.phase)&&Number.isInteger(v.number)&&v.number>=1&&v.number<=10000&&Number.isInteger(v.week)&&v.week>=1&&v.week<=10000&&validDate(v.phaseStart)&&Number.isInteger(v.activeWeeks)&&v.activeWeeks>=0&&v.activeWeeks<=10000&&(v.lastWeek===null||validDate(v.lastWeek))&&Number.isInteger(v.lastPoor)&&v.lastPoor>=0&&v.lastPoor<=7&&validPhaseEvents(v)&&validCycleFields(v)}
-function validDoseAnchor(a){return !!a&&a.version===1&&(a.layout===undefined||a.layout===2)&&(a.setBaseline===undefined||a.setBaseline===3)&&validDate(a.from)&&typeof a.signature==="string"&&a.signature.length<=10000&&a.targets&&muscles.every(m=>Number.isInteger(a.targets[m])&&a.targets[m]>=0&&a.targets[m]<=80)&&validPhaseState(a.phaseState)&&(a.volumeTrials===undefined||a.volumeTrials&&validDate(a.volumeTrials.week)&&Array.isArray(a.volumeTrials.muscles)&&a.volumeTrials.muscles.every(m=>muscles.includes(m)))}
-function doseAnchor(p,date,targets=null,policy=null){const c=programmeCoverage(p),anchor={version:1,from:weekStart(date),signature:doseSignature(p),setBaseline:3,layout:2,targets:Object.fromEntries(muscles.map(m=>[m,targets?.[m]??c[m].sets]))};if(policy)anchor.volumeTrials={week:weekStart(date),muscles:policy.trialMuscles||[]};if(policy)anchor.phaseState={cycleVersion:2,cycleStart:policy.cycleStart,buildWeeks:policy.buildWeeks,recoveryKind:policy.recoveryKind,recoveryWeeks:policy.recoveryWeeks,phase:policy.phase,number:policy.number,week:policy.week,phaseStart:policy.phaseStart,activeWeeks:policy.activeWeeks,lastWeek:policy.lastWeek,lastPoor:policy.lastPoor,outcomes:policy.outcomes.slice(-12),transitions:policy.transitions.slice(-12)};return anchor}
+function validDoseAnchor(a){return !!a&&a.version===1&&(a.layout===undefined||[2,3].includes(a.layout))&&(a.setBaseline===undefined||a.setBaseline===3)&&validDate(a.from)&&typeof a.signature==="string"&&a.signature.length<=10000&&a.targets&&muscles.every(m=>Number.isInteger(a.targets[m])&&a.targets[m]>=0&&a.targets[m]<=80)&&validPhaseState(a.phaseState)&&(a.volumeTrials===undefined||a.volumeTrials&&validDate(a.volumeTrials.week)&&Array.isArray(a.volumeTrials.muscles)&&a.volumeTrials.muscles.every(m=>muscles.includes(m)))}
+function doseAnchor(p,date,targets=null,policy=null){const c=programmeCoverage(p),anchor={version:1,from:weekStart(date),signature:doseSignature(p),setBaseline:3,layout:3,targets:Object.fromEntries(muscles.map(m=>[m,targets?.[m]??c[m].sets]))};if(policy)anchor.volumeTrials={week:weekStart(date),muscles:policy.trialMuscles||[]};if(policy)anchor.phaseState={cycleVersion:2,cycleStart:policy.cycleStart,buildWeeks:policy.buildWeeks,recoveryKind:policy.recoveryKind,recoveryWeeks:policy.recoveryWeeks,phase:policy.phase,number:policy.number,week:policy.week,phaseStart:policy.phaseStart,activeWeeks:policy.activeWeeks,lastWeek:policy.lastWeek,lastPoor:policy.lastPoor,outcomes:policy.outcomes.slice(-12),transitions:policy.transitions.slice(-12)};return anchor}
 function doseRecords(history,date,gym=null){
  const byId=new Map(library.map(x=>[x.id,x])),unique=new Map(),clears=new Map();
  for(const h of history)if(h&&validDate(h.date)&&h.date<=date&&h.cleared)clears.set(h.id,[clears.get(h.id)||"",h.date].sort().at(-1));
@@ -499,10 +556,13 @@ function periodisation(history=[],checks=[],date,sessions=[],p=null,gym="main",d
  for(const c of checkDays.values())if(weeks.has(weekStart(c.date)))ensure(weekStart(c.date)).checks.push(c);
  const sessionDays=new Map();for(const s of sessions)if(s&&validDate(s.date)&&s.date<start&&(gym===null||(s.gymId||"main")===gym)&&Number(s.sets)>0)sessionDays.set(s.date,s);
  for(const s of sessionDays.values())if(weeks.has(weekStart(s.date)))ensure(weekStart(s.date)).sessions.push(s);
- const baseline=p?(details?doseAnchor(p,date):{signature:doseSignature(p),setBaseline:3,layout:2,targets:{}}):null;
+ const baseline=p?(details?doseAnchor(p,date):{signature:doseSignature(p),setBaseline:3,layout:3,targets:{}}):null;
  const anchors=sessions.filter(s=>s&&s.date<date&&(gym===null||(s.gymId||"main")===gym)&&validDoseAnchor(s.doseAnchor)&&s.doseAnchor.signature===baseline?.signature&&s.doseAnchor.from<=weekStart(s.date)).sort((a,b)=>a.date.localeCompare(b.date)||JSON.stringify(a.doseAnchor).localeCompare(JSON.stringify(b.doseAnchor)));
  const savedAnchor=anchors.at(-1)?.doseAnchor;
- const legacyCoverage=details&&savedAnchor&&savedAnchor.layout!==2?programmeCoverage({...p,legacySetBaseline:savedAnchor.setBaseline!==3},previousPlan):null;
+ const legacyCoverage=details&&savedAnchor&&savedAnchor.layout!==3
+  ?programmeCoverage({...p,legacySetBaseline:savedAnchor.setBaseline!==3},
+    savedAnchor.layout===2?(profile,day)=>plan(profile,day,2):previousPlan)
+  :null;
  const anchor=savedAnchor?{...savedAnchor,targets:Object.fromEntries(muscles.map(m=>{
   const saved=savedAnchor.targets[m],standard=baseline.targets[m];
   if(m==="Forearms"&&p.muscles[m]!=="priority"&&details)return [m,Math.min(saved,standard)];
