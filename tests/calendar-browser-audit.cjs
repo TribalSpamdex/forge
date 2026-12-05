@@ -8,7 +8,23 @@ const root=path.resolve(__dirname,'..'),server=http.createServer((req,res)=>{try
  for(const date of dates){await page.locator('.calendar-grid button').nth(dates.indexOf(date)).click();assert.equal(await page.evaluate(()=>calendarDate),date);assert.equal(await page.locator('.calendar-grid button[aria-pressed="true"]').count(),1);assert(await page.locator('.calendar-preview h3').isVisible());assert.equal(await page.evaluate(()=>JSON.stringify(state)),before)}
  for(const width of [320,393]){await page.setViewportSize({width,height:852});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert((await page.locator('.calendar-grid').boundingBox()).height<270)}
  const outcome=await page.evaluate(()=>{const date=calendarDates().find(d=>d>today()&&calendarScheduled(d));const a=calendarPreview(date);state.checkins[0].muscleSoreness=Object.fromEntries(E.muscles.map(m=>[m,9]));const b=calendarPreview(date);return {before:a.entries.length,after:b.entries.length}});assert(outcome.before>0);assert.equal(outcome.after,0);
- assert(await page.evaluate(()=>{const date=calendarDates().at(-1);state.trainingMode='own';state.customRoutines=[{id:'routine-123',name:'Calendar routine',items:[{id:E.library[0].id,sets:2,min:10,max:15}],cardio:'auto'}];state.ownWeeks=[{week:ownWeek(date),entries:[{id:'slot-123',date,routineId:'routine-123'}]}];return calendarPreview(date).entries[0]?.name===E.library[0].name}));
+ assert(await page.evaluate(()=>{const date=calendarDates().at(-1);state.trainingMode='own';state.customRoutines=[{id:'routine-123',name:'Calendar routine',items:[{id:E.library[0].id,sets:2,min:10,max:15,weight:null,rest:null}],cardio:'auto'}];state.ownWeeks=[{week:ownWeek(date),entries:[{id:date+':routine-123',date,routineId:'routine-123'}]}];return calendarPreview(date).entries[0]?.name===E.library[0].name}));
+ const custom=await page.evaluate(()=>{
+  state.checkins[0].muscleSoreness=Object.fromEntries(E.muscles.map(m=>[m,0]));
+  const date=calendarDates().at(-1),original=state.customRoutines[0].items[0].id;
+  calendarSelect(date);
+  const choice=candidateList(date,0)[0];
+  return {date,original,choice:choice.id,name:choice.name};
+ });
+ const preview=page.locator('.calendar-preview');
+ await preview.getByRole('button',{name:'⇄ Alternative',exact:true}).click();
+ await preview.locator('.altchoice').getByText(custom.name,{exact:true}).click();
+ assert(await preview.getByText(custom.name,{exact:true}).isVisible());
+ assert(await page.evaluate(({date,original,choice})=>{
+  const routine=state.customRoutines[0];
+  customOpen(routine.id,date);
+  return state.customBuilder.items[0].id===choice&&routine.items[0].id===original&&validBackup(state);
+ },custom));
  await page.clock.setFixedTime(new Date('2026-12-28T12:00:00Z'));assert(await page.evaluate(()=>calendarDates().includes('2027-01-01')&&new Set(calendarDates()).size===28));
- assert.deepEqual(errors,[]);console.log('PASS 28 clickable dated previews; read-only navigation; 320/393px compact layout; live recovery refresh');
+ assert.deepEqual(errors,[]);console.log('PASS 28 clickable dated previews; read-only navigation; 320/393px compact layout; live recovery refresh; dated custom swap opens in builder while saved routine stays intact');
  }finally{await browser.close();server.close()}})().catch(e=>{console.error(e);process.exitCode=1;server.close()});
