@@ -1,4 +1,4 @@
-# FORGE 1.14.1
+# FORGE 1.15.0
 
 Independent, local fitness coaching app. Open `index.html` through a web server; GitHub Pages serves the installable app at https://tribalspamdex.github.io/forge/.
 
@@ -57,3 +57,7 @@ V1.13.0 keeps exercise selection evidence fixed at the start of the training blo
 V1.14.0 starts a new block after completed deload work. Isolated arm exercises can get an optional swap after four stalled sessions with consistently absent pump or burn. Main lifts need six comparable stalled sessions spanning at least three weeks, consistently low sensation, and suitable effort and rest. After a deload, two sessions in the new block must confirm any stall carried over. The coach prioritises increases in weight or repetitions at comparable effort, including on later sets. A suggested main-lift replacement uses the same movement pattern. Suggested swaps apply to the current workout.
 
 V1.14.1 also preserves exercise selection when a higher-scoring isolation movement would otherwise displace a main lift at the next block.
+
+V1.15.0 shows the reasons for today’s coaching adjustments in Train. Complete two optional swap trials to keep a replacement for that gym and training slot. The 365-day cohort stress test runs with `node tests/thousand-athletes-stress.cjs`.
+
+Saved workouts retain their results. FORGE stores the two most recent coaching checkpoint dates per gym and programme configuration to keep local storage and two-profile backups manageable. The annual storage browser audit checks recovery from a full year of legacy checkpoints.
