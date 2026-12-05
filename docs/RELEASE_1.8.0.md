@@ -1,0 +1,13 @@
+# FORGE V1.8.0 — RP method alignment and balanced five-day training
+
+Fixes a regression introduced when the five-day planner began moving complete exercise blocks. A fixed donor order could strip several exercises from one session, leaving a two-exercise day while others remained much fuller.
+
+The planner now transfers from the fullest remaining days, retains a proportional exercise-count floor on each donor day and builds an evenly sized fifth day. Existing weekly working sets and per-muscle totals remain unchanged; no filler volume is added to occupy a time budget. The redistributed exercises use normal training rules instead of being automatically labelled lighter support work. Actual recovery, symptoms, effort and performance still govern reductions and progression.
+
+Regression fixtures with 70 minutes for weights and typical full-body or upper-body selections now distribute as 5, 5, 6, 6 and 6 exercises, normally three working sets each. Shorter budgets remain respected. Realistic exclusions, learned dose reductions and recovery can legitimately change those counts. Cardio minutes are additional to the weights budget. Existing drafts and saved records are preserved; freshly generated plans use the corrected distribution.
+
+Validation includes 40/45/70-minute full-body and upper-body profiles, unchanged weekly/per-muscle sets, no duplicate or ineligible exercise selections, normal effort eligibility on all five days, weights-time bounds and additive cardio estimates. A browser audit verifies a real 70-minute, five-day upper-body plan/draft has five or more exercises and fifteen or more working sets, survives reload, validates as a backup and fits 320/393px screens. Main browser/update and partner checks are also exercised. Physical Safari acceptance remains unverified.
+
+This release also corrects effort progression and Grow/Emphasize handling after the [primary-source RP method audit](RP_METHOD_AUDIT.md). The audit documents retained differences and the source for each direction. Source links and explicit FORGE policy distinctions are visible in Coach → Training method & sources.
+
+Validation completed: 26/26 regression suites, 42/42 main browser/update checks and 18/18 partner checks passed, plus the dedicated five-day browser, programme review and Train calendar audits. The annual periodisation test was updated to allow evidence-supported late-block compound work at 1 RIR and rerun across eight year-long scenarios; it still rejects 1 RIR during recovery, missing effort evidence and volume/frequency trials. These simulations verify software behaviour, not training efficacy.
