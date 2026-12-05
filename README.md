@@ -1,4 +1,4 @@
-# FORGE 1.11.0
+# FORGE 1.12.0
 
 Independent, local fitness coaching app. Open `index.html` through a web server; GitHub Pages serves the installable app at https://tribalspamdex.github.io/forge/.
 
@@ -49,3 +49,5 @@ V1.9.0 rebuilds the Coach split around the main lifts and treats direct arm and 
 V1.10.0 gives the five-day Coach plan separate push and pull sessions. The middle session covers legs or shoulders and core, with additional leg work placed around the week when selected. Training dose and recovery still adapt within those sessions.
 
 V1.11.0 adds Choose on the day for cardio. Workout previews reserve the saved minutes and you select the activity and record actual effort when you train.
+
+V1.12.0 keeps a partial introduction from lowering the weekly starting dose. On comparable, well-recovered lifts with spare reps, the coach can show a same-load rep goal for each set. Rear-delt and calf isolation exercises use accessory rep and rest defaults.
