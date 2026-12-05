@@ -1,6 +1,48 @@
-const fs=require('fs'),assert=require('node:assert/strict');const E=new Function(fs.readFileSync(__dirname+'/../engine.js','utf8')+';return Forge')();
-for(const minutes of [40,45,70])for(const legs of [true,false]){const p={...E.defaults(),minutes,days:[1,2,3,4,5]};if(!legs)for(const m of ['Quadriceps','Hamstrings','Glutes','Calves'])p.muscles[m]='exclude';const base={...p,days:[1,2,4,5]},four=base.days.flatMap(d=>E.plan(base,d)),plans=p.days.map(d=>E.plan(p,d)),five=plans.flat(),floor=Math.floor(four.length/5);
- assert.equal(five.reduce((n,x)=>n+x.sets,0),four.reduce((n,x)=>n+x.sets,0),'Weekly sets preserved');assert(plans.every(xs=>xs.length>=floor),'No hollowed-out day');assert(plans.every(xs=>xs.length>=3),'Normal 40+ minute profiles have substantive sessions');assert(five.every(x=>x.sets===3&&!x.support),'All five days are normal sessions before recovery adjustments');for(const xs of plans){const weights=E.sessionDuration(xs),combined=E.sessionDuration(xs,{type:'Exercise bike',minutes:30});assert(weights.strength<=minutes);assert.equal(combined.strength,weights.strength);assert.equal(combined.total,weights.strength+30);assert.equal(new Set(xs.map(x=>x.id)).size,xs.length);assert(xs.every(x=>E.eligible(p,x)))}
- for(const m of E.muscles)assert.equal(five.filter(x=>x.muscle===m).reduce((n,x)=>n+x.sets,0),four.filter(x=>x.muscle===m).reduce((n,x)=>n+x.sets,0));console.log(minutes,legs?'full body':'upper body',plans.map(x=>x.length));
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const E=new Function(fs.readFileSync(__dirname+'/../engine.js','utf8')+';return Forge')();
+const legMuscles=['Quadriceps','Hamstrings','Glutes','Calves'];
+const profile=(minutes,legs,days=[1,2,3,4,5])=>{
+ const p={...E.defaults(),experience:'experienced',goal:'muscle',minutes,days};
+ if(!legs)for(const m of legMuscles)p.muscles[m]='exclude';
+ return p;
+};
+const accessory=x=>['Biceps','Triceps','Forearms','Core','Calves'].includes(x.muscle);
+const sets=(items,m)=>items.filter(x=>x.muscle===m).reduce((n,x)=>n+x.sets,0);
+for(const minutes of [40,45,70])for(const legs of [true,false]){
+ const p=profile(minutes,legs),plans=p.days.map(d=>E.plan(p,d)),all=plans.flat();
+ assert(plans.every(xs=>xs.length>=4),'Five days have substantive sessions');
+ assert(all.every(x=>x.sets===3&&!x.support));
+ assert(sets(all,'Chest')>=12&&sets(all,'Back')>=12);
+ assert(sets(all,'Forearms')<=3,'Standard wrist volume is one accessory block');
+ assert(plans.filter(xs=>xs.some(x=>x.muscle==='Back')).length>=2);
+ for(const movement of ['horizontal-pull','vertical-pull'])assert(all.some(x=>x.muscle==='Back'&&x.movement===movement));
+ for(const xs of plans){
+  const weights=E.sessionDuration(xs),combined=E.sessionDuration(xs,{type:'Exercise bike',minutes:30});
+  assert(weights.strength<=minutes);
+  assert.equal(combined.total,weights.strength+30);
+  assert.equal(new Set(xs.map(x=>x.id)).size,xs.length);
+  assert(xs.every(x=>E.eligible(p,x)));
+  const firstAccessory=xs.findIndex(accessory);
+  if(firstAccessory!==-1)assert(xs.slice(firstAccessory).every(accessory),'Accessories follow the main lifts');
+ }
+ if(!legs)assert(all.every(x=>!legMuscles.includes(x.muscle)));
 }
-console.log('PASS balanced five-day distribution, unchanged weekly muscle doses, three-set blocks, unique eligible exercises');
+const p=profile(70,false),ids=p.days.flatMap(d=>E.plan(p,d)),coverage=E.programmeCoverage(p);
+assert.equal(coverage.Chest.sets,15);
+assert.equal(coverage.Back.sets,15);
+assert.equal(coverage.Forearms.sets,3);
+for(const movement of ['horizontal-press','incline-press','chest-fly'])assert(ids.some(x=>x.muscle==='Chest'&&x.movement===movement));
+const prioritised={...p,muscles:{...p.muscles,Forearms:'priority'}};
+assert(prioritised.days.some(d=>E.plan(prioritised,d)[0]?.muscle==='Forearms'),'Explicit specialisation can lead');
+const old=E.doseAnchor(p,'2026-11-30',{Chest:12,Back:12,Shoulders:18,Biceps:12,Triceps:12,Forearms:6,Core:12});
+delete old.layout;
+const history=[{id:E.library[0].id,date:'2026-11-20',complete:true,sets:[{done:true,warm:false,weight:20,reps:12,rir:3}]}];
+const targets=anchor=>E.periodisation(history,[],'2026-12-07',[{date:'2026-11-30',sets:3,doseAnchor:anchor}],p).targets;
+assert.equal(targets(old).Chest,15);
+assert.equal(targets(old).Back,15);
+assert.equal(targets(old).Forearms,3);
+const reduced={...old,targets:{...old.targets,Chest:6}};
+assert.equal(targets(reduced).Chest,6,'A previous reduction survives the layout update');
+const severe={muscleSoreness:{Chest:8}};
+assert(E.adaptedPlan(p,1,history,severe,[],'2026-12-07').every(x=>E.exerciseSoreness(x,severe)<7));
+console.log('PASS main lifts and movement coverage, accessory order, explicit priorities, time, recovery and saved weekly doses');
