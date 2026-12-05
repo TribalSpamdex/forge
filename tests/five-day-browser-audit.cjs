@@ -20,5 +20,19 @@ const root=path.resolve(__dirname,'..'),server=http.createServer((req,res)=>{try
  assert.equal(await press.getByLabel('reps set 1',{exact:true}).inputValue(),'');
  assert.equal(await press.getByLabel('weight set 1',{exact:true}).inputValue(),'40');
  assert(await page.evaluate(()=>validBackup(state)));
- assert.deepEqual(errors,[]);console.log('PASS actual 70-minute five-day upper-body plans keep push and pull separate and deliver 15 sets each for chest and back and one wrist slot; cardio additive; phone widths; reload and backup');
+ await page.evaluate(()=>{
+  const row=(id,date,reps,feedback='right')=>({id,date,complete:true,feedback,sets:[{done:true,warm:false,weight:40,reps,rir:3}]});
+  state.draft=null;state.sessions=[];
+  state.history=[row('seated-chest-press','2026-11-30',10),row('chest-supported-row-machine','2026-12-08',10),row('chest-supported-row-machine','2026-12-11',12),row('seated-row-machine','2026-12-08',12,'too-hard'),row('seated-row-machine','2026-12-11',10,'too-hard')];
+  p().programmeReviewCycle=block().cycleStart;
+  save();go('Train');calendarSelect('2026-12-15');
+ });
+ const rowPreview=page.locator('.calendar-preview');
+ assert(await rowPreview.getByText('Seated row machine',{exact:true}).isVisible());
+ assert.equal(await rowPreview.getByText('Chest supported row machine',{exact:true}).count(),0);
+ await page.reload();
+ await page.evaluate(()=>{go('Train');calendarSelect('2026-12-15')});
+ assert(await rowPreview.getByText('Seated row machine',{exact:true}).isVisible());
+ assert(await page.evaluate(()=>currentPlan(2).some(x=>x.id==='seated-row-machine')));
+ assert.deepEqual(errors,[]);console.log('PASS actual 70-minute five-day upper-body plans keep push and pull separate and deliver 15 sets each for chest and back and one wrist slot; cardio additive; phone widths; reload, stable exercise choice and backup');
  }finally{await browser.close();server.close()}})().catch(e=>{console.error(e);process.exitCode=1;server.close()});
