@@ -61,6 +61,14 @@ assert(E.validDoseAnchor(saved));
 const loadedBlock=E.periodisation(blockHistory,[],checkDate,[{date:nextWeek,doseAnchor:saved}],programme,'main');
 assert.equal(loadedBlock.mainLiftStart,blockStart,'Main lift selection survives checkpoint and reload');
 assert.equal(horizontalRow(planFor(programme,blockHistory,checkDate,loadedBlock)).id,initialRow.id);
+const fullBody={...E.defaults(),goal:'muscle',days:[1,2,3,4,5],minutes:70};
+const isolationProgress=['leg-extension','seated-leg-curl','seated-hip-abduction'].flatMap(id=>[
+ entry(id,'2026-12-08',10),entry(id,'2026-12-11',13)
+]);
+const legHistory=[...intro,...isolationProgress],legStart=E.periodisation(intro,[],blockStart,[],fullBody);
+const mainIds=(date,policy)=>fullBody.days.map(day=>E.reviewedPlan(fullBody,day,legHistory,[],date,[],'main',policy).filter(E.isMainLift).map(x=>x.id));
+assert(E.learnedPreferences(fullBody,legHistory,nextWeek,'main')['leg-extension']>0);
+assert.deepEqual(mainIds(nextWeek,{...legStart,cycleStart:nextWeek}),mainIds(blockStart,legStart),'Improving an isolation exercise cannot replace a main lift after deload');
 const tired=horizontalRow(E.adaptedPlan(programme,2,blockHistory,{fatigue:'high'},[],nextWeek,[],'main',[],firstBlock));
 assert.equal(tired.id,initialRow.id);assert(tired.adapted&&tired.rir>=4&&tired.sets<initialRow.sets);
 assert.notEqual(horizontalRow(planFor({...programme,unavailable:[initialRow.id]},blockHistory,nextWeek,firstBlock)).id,initialRow.id);

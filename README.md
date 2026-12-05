@@ -1,4 +1,4 @@
-# FORGE 1.14.0
+# FORGE 1.14.1
 
 Independent, local fitness coaching app. Open `index.html` through a web server; GitHub Pages serves the installable app at https://tribalspamdex.github.io/forge/.
 
@@ -55,3 +55,5 @@ V1.12.0 keeps a partial introduction from lowering the weekly starting dose. On 
 V1.13.0 keeps exercise selection evidence fixed at the start of the training block. Daily feedback still changes the prescription, and weekly spacing adjustments preserve the main lifts in their sessions.
 
 V1.14.0 starts a new block after completed deload work. Isolated arm exercises can get an optional swap after four stalled sessions with consistently absent pump or burn. Main lifts need six comparable stalled sessions spanning at least three weeks, consistently low sensation, and suitable effort and rest. After a deload, two sessions in the new block must confirm any stall carried over. The coach prioritises increases in weight or repetitions at comparable effort, including on later sets. A suggested main-lift replacement uses the same movement pattern. Suggested swaps apply to the current workout.
+
+V1.14.1 also preserves exercise selection when a higher-scoring isolation movement would otherwise displace a main lift at the next block.
