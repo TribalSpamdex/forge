@@ -7,5 +7,18 @@ const root=path.resolve(__dirname,'..'),server=http.createServer((req,res)=>{try
  await page.evaluate(()=>{state=initial();p().name='70 minute five-day audit';p().minutes=70;p().days=[1,2,3,4,5];p().goal='muscle';p().experience='experienced';for(const m of ['Quadriceps','Hamstrings','Glutes','Calves'])p().muscles[m]='exclude';state.walkthroughOnLaunch=false;state.checkins=[{date:today(),sleep:8,fatigue:'normal',workload:'normal',soreness:'low',ill:false,level:'normal',detailed:true,muscleSoreness:Object.fromEntries(E.muscles.map(m=>[m,0]))}];save();go('Train')});
  assert(await page.evaluate(()=>{const plans=p().days.map(d=>currentPlan(d));return plans.every(xs=>xs.length>=4&&xs.every(x=>x.sets===3&&!x.support)&&!(xs.some(x=>x.muscle==="Chest")&&xs.some(x=>x.muscle==="Back")))&&plans.flat().filter(x=>x.muscle==="Chest"||x.muscle==="Back").reduce((n,x)=>n+x.sets,0)===30&&plans.flat().filter(x=>x.muscle==="Forearms").reduce((n,x)=>n+x.sets,0)===3}));await page.evaluate(()=>startToday());assert(await page.evaluate(()=>state.draft.entries.length>=5&&state.draft.entries.reduce((n,x)=>n+x.sets.filter(s=>!s.warm).length,0)>=15));assert(await page.evaluate(()=>p().minutes===70&&draftDuration().cardio===30&&draftDuration().total===draftDuration().strength+30));assert(await page.evaluate(()=>validBackup(state)));
  for(const width of [320,393]){await page.setViewportSize({width,height:852});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))}await page.reload();assert(await page.evaluate(()=>p().days.length===5&&state.draft.entries.length>=5));
+ await page.clock.setFixedTime(new Date('2026-12-14T12:00:00Z'));
+ await page.evaluate(()=>{
+  state.draft=null;
+  state.history=['2026-12-07','2026-12-10'].map(date=>({date,id:'seated-chest-press',complete:true,sets:[12,11,10].map(reps=>({weight:40,reps,rir:4,done:true,warm:false}))}));
+  state.checkins=[{...state.checkins[0],date:today()}];
+  p().programmeSetupComplete=true;p().programmeReviewPolicy=2;p().programmeReviewCycle=block().cycleStart;
+  save();go('Train');startToday();
+ });
+ const press=page.locator('#workoutExercise0');
+ assert.match(await press.innerText(),/Same load, rep goal by set: 12 \/ 12 \/ 10/);
+ assert.equal(await press.getByLabel('reps set 1',{exact:true}).inputValue(),'');
+ assert.equal(await press.getByLabel('weight set 1',{exact:true}).inputValue(),'40');
+ assert(await page.evaluate(()=>validBackup(state)));
  assert.deepEqual(errors,[]);console.log('PASS actual 70-minute five-day upper-body plans keep push and pull separate and deliver 15 sets each for chest and back and one wrist slot; cardio additive; phone widths; reload and backup');
  }finally{await browser.close();server.close()}})().catch(e=>{console.error(e);process.exitCode=1;server.close()});

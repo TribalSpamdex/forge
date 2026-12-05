@@ -5,3 +5,34 @@ assert(E.decisionGuard(x,ctx).allowIncrease);assert.equal(E.guardedLoad(x,histor
 assert.equal(E.effortPolicy(p,{...b,buildWeeks:3},{volumeTrial:true}).min,2);
 assert(E.knowledge.effort.sources.some(x=>x.includes('rpstrength.com')));assert(E.knowledge.volume.sources.some(x=>x.includes('help.rpstrength.com')));
 console.log('PASS progressive accumulation reserve, beginner/non-failure limits, recovery and missing-evidence overrides, matched late-block load reserve, primary-source metadata');
+
+const programme={...E.defaults(),experience:'experienced',goal:'muscle',minutes:70,days:[1,2,3,4,5]};
+for(const m of ['Quadriceps','Hamstrings','Glutes','Calves'])programme.muscles[m]='exclude';
+const press={...E.library.find(e=>e.id==='seated-chest-press'),sets:3,min:8,max:12,rir:3};
+const recorded=['2026-12-07','2026-12-10'].map(date=>({
+ id:press.id,date,complete:true,sets:[12,11,10].map(reps=>({weight:40,reps,rir:4,done:true,warm:false}))
+}));
+const date='2026-12-14',build=E.periodisation(recorded,[],date,[],programme);
+assert.equal(build.phase,'build');
+assert.equal(build.targets.Chest,E.programmeCoverage(programme).Chest.sets,'A partial intro week must not cap the starting dose');
+const repContext={date,p:programme,history:recorded,policy:build};
+const next=E.guardedLoad(press,recorded,undefined,'good',repContext);
+assert.deepEqual(next.repTargets,[12,12,10]);
+assert.equal(next.weight,40);assert.equal(next.suggested,null);assert.equal(next.decision.allowIncrease,false);
+for(const context of [{...repContext,policy:{phase:'recovery'}},{...repContext,check:{ill:true}}]){
+ assert.equal(E.guardedLoad(press,recorded,undefined,'good',context).repTargets,undefined);
+}
+const plateau=['2026-12-04',...recorded.map(h=>h.date)].map(date=>({...recorded[0],date}));
+assert.equal(E.target(press,plateau).status,'plateau');
+assert.deepEqual(E.guardedLoad(press,plateau,undefined,'good',{...repContext,history:plateau}).repTargets,[12,12,10]);
+const noSpare=recorded.map(h=>({...h,sets:h.sets.map(s=>({...s,rir:3}))}));
+assert.equal(E.guardedLoad(press,noSpare,undefined,'good',{...repContext,history:noSpare}).repTargets,undefined);
+const incomplete=recorded.map(h=>({...h,complete:false}));
+assert.equal(E.guardedLoad(press,incomplete,undefined,'good',{...repContext,history:incomplete}).repTargets,undefined);
+const otherGym=recorded.map((h,i)=>({...h,gymId:i?'other':'main'}));
+assert.equal(E.guardedLoad(press,otherGym,undefined,'good',{...repContext,history:otherGym}).repTargets,undefined);
+for(const id of ['reverse-pec-deck','standing-calf-raise','seated-calf-raise']){
+ const accessory=E.library.find(e=>e.id===id);
+ assert.equal(accessory.rest,90);assert.deepEqual(E.repRange(programme,accessory),[12,18]);
+}
+console.log('PASS starting dose after partial familiarisation, rep progression without a weight jump, and isolation exercise defaults');

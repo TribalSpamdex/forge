@@ -1,5 +1,5 @@
-/* FORGE v1.11.0 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="1.11.0";
+/* FORGE v1.12.0 – independent local coaching rules */
+const FORGE_ENGINE_VERSION="1.12.0";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -79,7 +79,11 @@ function movement(x){
  case "Core":return /pallof|bird dog|dead bug/.test(n)?"stability":/woodchop|rotation|bicycle|side|cross body/.test(n)?"rotation":"trunk-flexion";
  default:return "forearm";
  }}
-function isolation(x){return /fly|isolation|raise|curl|extension|pushdown|rotation|flexion|stability|forearm|abduction/.test(movement(x))&&!["hip-extension","knee-dominant"].includes(movement(x))}
+function isolation(x){
+ const pattern=movement(x);
+ if(["rear-delt","standing-calf","seated-calf"].includes(pattern))return true;
+ return /fly|isolation|raise|curl|extension|pushdown|rotation|flexion|stability|forearm|abduction/.test(pattern)&&!["hip-extension","knee-dominant"].includes(pattern);
+}
 library.forEach(x=>{x.movement=movement(x);if(x.muscle==="Shoulders"&&x.movement==="rear-delt")x.pattern="pull";x.rest=isolation(x)?90:150;});
 const muscles=[...new Set(library.map(x=>x.muscle))],equipment=[...new Set(library.map(x=>x.equipment))];
 const defaults=()=>({goal:"balanced",repStyle:"auto",name:"",age:"",weight:"",height:"",experience:"new",work:"active",minutes:45,cardio:30,days:[1,2,4,5],muscles:Object.fromEntries(muscles.map(m=>[m,"develop"])),equipment:[...equipment],excluded:[],preferred:[],unavailable:[]});
@@ -655,7 +659,7 @@ function periodisation(history=[],checks=[],date,sessions=[],p=null,gym="main",d
  if(last&&last<shiftDate(start,-14)&&phase!=="recovery"){phase="reentry";phaseStart=start}
  if(learning&&!["recovery","reentry"].includes(phase))phase="baseline";
  if(!learning&&phase==="baseline"){
-  for(const m of muscles)if(details&&anchor){const warm=observations[m].filter(o=>o.week<induction.end&&o.direct>0).at(-1);if(warm&&warm.exposures>=2)targets[m]=Math.min(targets[m],warm.direct)}
+  // A short or incomplete introduction does not establish a weekly volume ceiling.
   phase="build";phaseStart=induction.end;cycleStart=induction.end;buildWeeks=0;blockWeeks=0;transitions.push({from:"baseline",to:"build",effective:induction.end,reason:"One introduction week complete: first periodised block starts."})}
  const groups=Object.fromEntries((details?muscles:[]).map(m=>{
   const os=observations[m],recent=os.filter(o=>o.week>=shiftDate(start,-56)),good=recent.filter(o=>o.productive),bad=recent.filter(o=>o.concern),latest=recent.at(-1),productiveRange=good.length>=2?[Math.min(...good.map(o=>o.direct)),Math.max(...good.map(o=>o.direct))]:null;
@@ -1048,7 +1052,20 @@ function decisionGuard(x,ctx={}){
  const count=Math.max(1,Number(Array.isArray(x.sets)?x.sets.filter(s=>!s.warm).length:x.sets)||2);
  const last=rows.at(-1),weight=last?Number(workSets(last)[0].weight):null;
  const ready=rows.length>=knowledge.load.minimumDays&&weight>0&&rows.every(h=>{const sets=workSets(h);return sets.length>=count&&sets.every(s=>s.weight!==""&&s.weight!=null&&Number(s.weight)===weight&&knownRir(s)&&Number(s.rir)>=Math.max(1,Number(x.rir)||knowledge.effort.minReserve)&&Number(s.rir)<=10&&Number.isInteger(Number(s.reps))&&Number(s.reps)<=100&&Number(s.reps)>=x.max&&Number.isFinite(Number(s.weight))&&Number(s.weight)<=1000)&&h.feedback!=="too-hard"});
- return ready?{allowIncrease:true,confidence:"corroborated",reason:"Two recent comparable sessions reached the rep target with reserve.",rule:"load"}:base;
+ if(ready)return {allowIncrease:true,confidence:"corroborated",reason:"Two recent comparable sessions reached the rep target with reserve.",rule:"load"};
+ if(block.phase!=="build"||block.learning||rows.length<2)return base;
+ const reserve=Math.max(1,Number(x.rir)||knowledge.effort.minReserve);
+ const comparable=rows.every(h=>h.complete!==false&&h.feedback!=="too-hard"&&workSets(h).length===count&&workSets(h).every(s=>
+  s.weight!==""&&s.weight!=null&&Number(s.weight)===weight&&weight>=0&&weight<=1000
+  &&knownRir(s)&&Number(s.rir)>=reserve&&Number(s.rir)<=10&&Number.isInteger(Number(s.reps))&&s.reps>=x.min&&s.reps<=x.max
+ ));
+ if(!comparable)return base;
+ const [prior,current]=rows.map(workSets);
+ if(current.some((s,i)=>Number(s.reps)<Number(prior[i].reps)||Math.abs(Number(s.rir)-Number(prior[i].rir))>1))return base;
+ const next=current.findIndex(s=>Number(s.reps)<x.max&&Number(s.rir)>reserve);
+ if(next<0)return base;
+ const repTargets=current.map((s,i)=>Number(s.reps)+Number(i===next));
+ return {...base,confidence:"corroborated",reason:"Two comparable sessions support one additional rep at the same load.",repTargets};
 }
 function phaseLoad(x,t,history,step,b){
  if(t.status==="pain"||t.weight===null||!b)return t;
@@ -1069,6 +1086,10 @@ function guardedLoad(x,history,step,recovery,ctx={}){
   const inc=Number(step)>0&&Number(step)<=50?Number(step):.25;
   const weight=t.weight===null?null:Math.max(0,Math.round(Math.floor((Number(t.weight)*.6+1e-8)/inc)*inc*100)/100);
   return {...t,status:"recovery",weight:weight>0?weight:null,suggested:null,nextReps:null,note:weight>0?"Same exercise, lighter work: start around "+weight+" kg (about 60% of your recorded load), with fewer sets and at least five reps in reserve. Adjust down or skip if uncomfortable.":"Same exercise, lighter work: choose an easy resistance with at least five reps in reserve. No suitable lighter load is known; reduce resistance safely or skip.",decision:g};
+ }
+ if(g.repTargets&&["maintain","plateau"].includes(t.status)&&t.weight!==null){
+  const reserve=Math.max(1,Number(x.rir)||knowledge.effort.minReserve);
+  return {...t,repTargets:g.repTargets,note:"Same load, rep goal by set: "+g.repTargets.join(" / ")+". Leave "+reserve+" good "+(reserve===1?"rep":"reps")+" in reserve.",decision:g};
  }
  const positive=t.status==="progress";
  return positive&&!g.allowIncrease?{...t,status:"maintain",suggested:null,nextReps:null,note:g.reason,decision:g}:{...t,decision:g};
