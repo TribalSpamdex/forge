@@ -36,3 +36,33 @@ for(const id of ['reverse-pec-deck','standing-calf-raise','seated-calf-raise']){
  assert.equal(accessory.rest,90);assert.deepEqual(E.repRange(programme,accessory),[12,18]);
 }
 console.log('PASS starting dose after partial familiarisation, rep progression without a weight jump, and isolation exercise defaults');
+
+const entry=(id,date,reps,feedback='right')=>({id,date,complete:true,feedback,sets:[{done:true,warm:false,weight:40,reps,rir:3}]});
+const intro=[entry('seated-chest-press','2026-11-30',10)];
+const withinBlock=[
+ entry('chest-supported-row-machine','2026-12-08',10),entry('seated-row-machine','2026-12-08',12,'too-hard'),
+ entry('chest-supported-row-machine','2026-12-11',12),entry('seated-row-machine','2026-12-11',10,'too-hard')
+];
+const blockHistory=[...intro,...withinBlock],blockStart='2026-12-07',nextWeek='2026-12-14';
+const firstBlock=E.periodisation(intro,[],blockStart,[],programme);
+assert.equal(firstBlock.cycleStart,blockStart);
+const horizontalRow=x=>x.find(e=>e.muscle==='Back'&&e.movement==='horizontal-pull');
+const planFor=(p,h,d,b)=>E.reviewedPlan(p,2,h,[],d,[],'main',b);
+const initialRow=horizontalRow(planFor(programme,intro,blockStart,firstBlock));
+assert.equal(initialRow.id,'seated-row-machine');
+const scores=E.learnedPreferences(programme,blockHistory,nextWeek,'main');
+assert(scores['chest-supported-row-machine']>scores[initialRow.id]);
+assert.equal(horizontalRow(planFor(programme,blockHistory,nextWeek)).id,initialRow.id,'Feedback cannot re-rank the row mid-block');
+assert.equal(horizontalRow(planFor(programme,blockHistory,nextWeek,{...firstBlock,cycleStart:nextWeek})).id,'chest-supported-row-machine');
+const tired=horizontalRow(E.adaptedPlan(programme,2,blockHistory,{fatigue:'high'},[],nextWeek,[],'main',[],firstBlock));
+assert.equal(tired.id,initialRow.id);assert(tired.adapted&&tired.rir>=4&&tired.sets<initialRow.sets);
+assert.notEqual(horizontalRow(planFor({...programme,unavailable:[initialRow.id]},blockHistory,nextWeek,firstBlock)).id,initialRow.id);
+assert.equal(horizontalRow(planFor({...programme,preferred:['chest-supported-row-machine']},blockHistory,nextWeek,firstBlock)).id,'chest-supported-row-machine');
+const inPain=[...blockHistory,{...entry(initialRow.id,'2026-12-13',10),pain:true}];
+assert(!E.adaptedPlan(programme,2,inPain,{},[],nextWeek,[],'main',[],firstBlock).some(x=>x.id===initialRow.id));
+const slots=[{day:1,items:[{...press,sets:4}]},{day:3,items:[]},{day:5,items:[]}];
+const splitProfile={...programme,days:[1,3,5]};
+const spacing={Chest:{spacing:{tolerated:[2,4]},exposureDays:[1]}};
+assert(E.redistributeFrequency(splitProfile,structuredClone(slots),spacing).some(r=>r.day!==1&&r.items.length));
+assert.deepEqual(E.redistributeFrequency(splitProfile,structuredClone(slots),spacing,true),slots);
+console.log('PASS main lift continuity during a block, rollover, recovery adjustments, and deliberate replacement');

@@ -1,5 +1,5 @@
-/* FORGE v1.12.0 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="1.12.0";
+/* FORGE v1.13.0 – independent local coaching rules */
+const FORGE_ENGINE_VERSION="1.13.0";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -138,6 +138,9 @@ function previousPlan(p,day){
 }
 const mainMuscles=["Chest","Back","Quadriceps","Hamstrings","Glutes","Shoulders"];
 const accessoryMuscles=["Calves","Biceps","Triceps","Core","Forearms"];
+function isMainLift(x){
+ return mainMuscles.includes(x.muscle)&&!isolation(x);
+}
 function programmeTier(p,x){
  return p.muscles[x.muscle]==="priority"?0:mainMuscles.includes(x.muscle)?1:2;
 }
@@ -427,7 +430,7 @@ function weeklyReview(p,history=[],checks=[],date,sessions=[],gym="main",policy=
 }
 // Redistribute the same weekly direct dose inside the user's chosen days.
 // Recovery gaps are observations, not a universal spacing requirement.
-function redistributeFrequency(p,schedules,groups={}){
+function redistributeFrequency(p,schedules,groups={},preserveMainLifts=false){
  const minutes=items=>sessionDuration(items).strength;
  const counts=(rows,m)=>rows.map(r=>r.items.filter(x=>x.muscle===m).reduce((n,x)=>n+x.sets,0));
  const ordered=schedules.filter(r=>!r.items.some(x=>x.support)).sort((a,b)=>(a.day+6)%7-(b.day+6)%7);
@@ -444,6 +447,9 @@ function redistributeFrequency(p,schedules,groups={}){
   const score=(days,loads)=>1000*gaps(days).reduce((n,g)=>n+Math.max(0,minGap-g),0)+100*Math.abs(days.length-wanted)+Math.max(...loads);
   const oldLoads=counts(ordered,m).filter(Boolean);let bestScore=score(present,oldLoads),best=null;
   const pool=[...new Map(originals.map(x=>[x.id,x])).values()];
+  const mainIds=items=>items.filter(x=>x.muscle===m&&isMainLift(x)).map(x=>x.id).sort().join("|");
+  const protectedSlots=preserveMainLifts&&originals.some(isMainLift)
+   ?new Map(ordered.map(r=>[r.day,mainIds(r.items)])):null;
   for(let mask=1;mask<(1<<ordered.length);mask++){
    const selected=ordered.filter((_,i)=>mask&(1<<i)),n=selected.length;if(n>total||n>wanted||Math.ceil(total/n)>8)continue;
    const loads=selected.map((_,i)=>Math.floor(total/n)+(i<total%n?1:0)),days=selected.map(r=>(r.day+6)%7),rank=score(days,loads);if(rank>=bestScore)continue;
@@ -454,7 +460,7 @@ function redistributeFrequency(p,schedules,groups={}){
     for(const x of choices){if(!remaining)break;if(!eligible(p,x)||(allowed&&!allowed.has(x.id))||target.items.some(y=>y.id===x.id))continue;const sets=Math.min(4,remaining);target.items.push({...x,sets,frequencyAdjustment:true});remaining-=sets}
     if(remaining||target.items.length>8||minutes(target.items)>Number(p.minutes))feasible=false;
    });
-   if(!feasible)continue;
+   if(!feasible||(protectedSlots&&candidate.some(row=>mainIds(row.items)!==protectedSlots.get(row.day))))continue;
    bestScore=rank;best=candidate;
   }
   if(best){
@@ -471,16 +477,25 @@ function allocateDose(p,targets,groups={}){
   const choices=schedules.flatMap(r=>r.items.filter(x=>x.muscle===m).map(x=>({r,x})));
   const base=choices.reduce((n,c)=>n+c.x.sets,0),target=targets[m]??base;
   let delta=p.muscles[m]==="exclude"?0:target-base;
-  while(delta<0){const best=choices.filter(c=>!c.x.support&&c.x.sets>1).sort((a,b)=>b.x.sets-a.x.sets)[0];if(!best){const removable=choices.filter(c=>!c.x.support&&c.x.sets===1).at(-1);if(!removable)break;removable.r.items=removable.r.items.filter(x=>x!==removable.x);choices.splice(choices.indexOf(removable),1);delta++;continue}best.x.sets--;best.x.volumeAdjustment=(best.x.volumeAdjustment||0)-1;delta++}
+  while(delta<0){const best=choices.filter(c=>!c.x.support&&c.x.sets>1).sort((a,b)=>b.x.sets-a.x.sets)[0];if(!best){const removableChoices=choices.filter(c=>!c.x.support&&c.x.sets===1),removable=removableChoices.findLast(c=>!isMainLift(c.x))||removableChoices.at(-1);if(!removable)break;removable.r.items=removable.r.items.filter(x=>x!==removable.x);choices.splice(choices.indexOf(removable),1);delta++;continue}best.x.sets--;best.x.volumeAdjustment=(best.x.volumeAdjustment||0)-1;delta++}
   while(delta>0){const best=choices.filter(c=>!c.x.support&&c.x.sets<knowledge.volume.maxAutoSets&&sessionDuration(c.r.items.map(x=>x===c.x?{...x,sets:x.sets+1}:x)).strength<=Number(p.minutes)).sort((a,b)=>a.x.sets-b.x.sets)[0];if(!best)break;best.x.sets++;best.x.volumeAdjustment=(best.x.volumeAdjustment||0)+1;delta--}
  }
- return redistributeFrequency(p,schedules,groups).map(row=>({...row,items:orderProgramme(p,row.items)}));
+ return redistributeFrequency(p,schedules,groups,true).map(row=>({...row,items:orderProgramme(p,row.items)}));
 }
 function reviewedPlan(p,day,history,checks,date,sessions=[],gym=null,policy=null){
  if(!date)return plan(p,day);
- const b=policy||periodisation(history,checks,date,sessions,p,gym);
- return allocateDose(p,b.targets,b.groups).find(r=>r.day===day)?.items.map(x=>({...x,volumeTrial:(b.trialMuscles||[]).includes(x.muscle)}))||[];
+ const block=policy||periodisation(history,checks,date,sessions,p,gym);
+ // Keep selection evidence fixed for the block. Current logs still drive the dose and effort.
+ const start=block.cycleStart;
+ const hasBlock=!block.learning&&validDate(start)&&start<=date;
+ const learnedScores=hasBlock
+  ?learnedPreferences(p,history.filter(h=>h?.date<start).sort((a,b)=>a.date.localeCompare(b.date)),start,gym,
+    sessions.filter(s=>s?.date<start))
+  :{};
+ const choices=allocateDose({...p,learnedScores},block.targets,block.groups).find(row=>row.day===day)?.items||[];
+ return choices.map(x=>({...x,volumeTrial:(block.trialMuscles||[]).includes(x.muscle)}));
 }
+
 function loadRecommendation(x,history,step,recovery="good"){
  const t=target(x,history,recovery),w=t.weight,inc=Number(step);
  if(w===null||!Number.isFinite(w)||w<=0||!Number.isFinite(inc)||inc<=0||inc>50||x.support||x.adapted||recovery!=="good")return {...t,suggested:null};
@@ -743,7 +758,7 @@ function adaptedPlan(p,day,history=[],check={},recent=[],date=null,checks=[],gym
  if(date)history=history.filter(h=>h.date<=date).slice().sort((a,b)=>a.date.localeCompare(b.date));
  const latest=new Map();for(const h of history)latest.set(h.id,h);
  const blocked=[...latest.values()].filter(h=>h.pain).map(h=>h.id);
- const safe={...p,learnedScores:learnedPreferences(p,history,date,gymId,sessions),unavailable:[...new Set([...(p.unavailable||[]),...blocked])]};
+ const safe={...p,unavailable:[...new Set([...(p.unavailable||[]),...blocked])]};
  const r=readiness(check,recent);
  if(r.level==="rest")return [];
  const block=policy||(date?periodisation(history,checks,date,sessions,p,gymId):{phase:"build",factor:1});
