@@ -1,4 +1,4 @@
-# FORGE 1.8.2
+# FORGE 1.9.0
 
 Independent, local fitness coaching app. Open `index.html` through a web server; GitHub Pages serves the installable app at https://tribalspamdex.github.io/forge/.
 
@@ -43,3 +43,5 @@ Public RP principles, audited differences and primary sources are recorded in th
 V1.8.1 adds exercise alternatives and gym availability controls to dated workout previews. Alternatives are saved for the selected date and gym. Weighted floor lifts are retired from new exercise selection while historical records keep their original names and IDs.
 
 V1.8.2 ties the calendar screen to matching coaching and stretching files. Older saved routines use eligible substitutes for retired floor lifts when available.
+
+V1.9.0 rebuilds the Coach split around the main lifts and treats direct arm and forearm work as accessories unless prioritised. Rows and vertical pulls get space when equipment permits. Older weekly defaults move to the new layout while previously reduced doses and block progress carry forward.
