@@ -1,5 +1,5 @@
-/* FORGE v1.6.0 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="1.6.0";
+/* FORGE v1.7.0 – independent local coaching rules */
+const FORGE_ENGINE_VERSION="1.7.0";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -98,7 +98,7 @@ function basePlan(p,day){
  // Rotate equal-priority groups on the second exposure when time is limited.
  if(idx>=2&&Number(p.minutes)<55){for(const mode of ["priority","develop","maintain"]){let indexes=unique.map((m,i)=>p.muscles[m]===mode?i:-1).filter(i=>i>=0);if(indexes.length>1){let values=indexes.map(i=>unique[i]),offset=Math.ceil(values.length/2);indexes.forEach((i,j)=>unique[i]=values[(j+offset)%values.length])}}}
  const budget=Math.max(15,Math.min(120,Number(p.minutes)||45)),out=[];let remaining=budget-4;
- function add(x,extra=false){let sets=p.muscles[x.muscle]==="maintain"||p.experience==="new"||p.goal==="fitness"?2:3;if(extra)sets=2;let cost=2+sets*(isolation(x)?1.7:2.5);if(cost>remaining||out.length>=8)return false;remaining-=cost;let [min,max]=repRange(p,x);out.push({...x,sets,min,max});return true}
+ function add(x,extra=false){let sets=p.legacySetBaseline?(p.muscles[x.muscle]==="maintain"||p.experience==="new"||p.goal==="fitness"||extra?2:3):p.muscles[x.muscle]==="maintain"?2:3;let cost=2+sets*(isolation(x)?1.7:2.5);if(cost>remaining||out.length>=8)return false;remaining-=cost;let [min,max]=repRange(p,x);out.push({...x,sets,min,max});return true}
  function candidates(m){return pool.filter(x=>x.muscle===m&&!out.some(y=>y.id===x.id)).sort((a,b)=>rank(p,b)-rank(p,a)+Number(!isolation(b))*3-Number(!isolation(a))*3)}
  for(let m of unique){let a=candidates(m);if(a.length){let first=a[0];if(idx>=2&&!p.preferred.includes(first.id)){let alt=a.find(x=>x.movement!==first.movement&&!isolation(x)&&rank(p,x)>=rank(p,first)-3);if(alt)first=alt}add(first)}}
  for(let m of unique){if(p.muscles[m]==="maintain"||m==="Core")continue;let a=candidates(m),prev=out.find(x=>x.muscle===m);if(!prev)continue;let alt=a.find(x=>x.movement!==prev.movement);if(alt)add(alt,true)}
@@ -118,9 +118,9 @@ function plan(p,day){
  const supportPlan=[],used=new Set(),muscleUsed=new Set();let remaining=Math.max(15,Math.min(120,Number(p.minutes)||45))-4;
  for(const donor of donors){
    const x=donor.x;if(x.sets<2||muscleUsed.has(x.muscle)||supportPlan.length>=6)continue;
-   const cost=2+(isolation(x)?1.7:2.5);if(cost>remaining)continue;
-   x.sets--;remaining-=cost;muscleUsed.add(x.muscle);used.add(x.id);
-   supportPlan.push({...x,sets:1,support:true,min:Math.max(10,x.min),max:Math.max(15,x.max)});
+   const cost=2+x.sets*(isolation(x)?1.7:2.5);if(cost>remaining)continue;
+   const transferred=x.sets; schedules[donor.day]=schedules[donor.day].filter(y=>y!==x);remaining-=cost;muscleUsed.add(x.muscle);used.add(x.id);
+   supportPlan.push({...x,sets:transferred,support:true,min:Math.max(10,x.min),max:Math.max(15,x.max)});
  }
  return day===support?supportPlan:schedules[day]||[];
 }
@@ -242,7 +242,7 @@ function sorenessPrescription(x,check,originalSets=x.sets){
  const score=exerciseSoreness(x,check);
  if(check?.forecast||score<4||score>=7)return x;
  if(x.sorenessAdjusted)return x.rir>=5?x:{...x,rir:5};
- return {...x,sets:Math.min(Math.max(1,Number(x.sets)||1),Math.max(1,Math.floor(Math.min(15,Math.max(1,Number(x.sorenessBaseSets??originalSets)||1))*.5))),sorenessBaseSets:Math.min(15,Math.max(1,Number(x.sorenessBaseSets??originalSets)||1)),rir:Math.max(5,x.rir||0),adapted:true,sorenessAdjusted:true,recoveryReason:"Soreness "+score+"/10 in a working muscle: keep this exercise, use about 60% of your usual recorded load and half the usual sets. Leave at least five good reps in reserve; skip if uncomfortable."};
+ return {...x,sets:Math.min(Math.max(1,Number(x.sets)||1),Math.max(1,Math.ceil(Math.min(15,Math.max(1,Number(x.sorenessBaseSets??originalSets)||1))*.5))),sorenessBaseSets:Math.min(15,Math.max(1,Number(x.sorenessBaseSets??originalSets)||1)),rir:Math.max(5,x.rir||0),adapted:true,sorenessAdjusted:true,recoveryReason:"Soreness "+score+"/10 in a working muscle: keep this exercise, use about 60% of your usual recorded load and about half the usual sets (rounded up). Leave at least five good reps in reserve; skip if uncomfortable."};
 }
 function readiness(check={},recent=[]){
  const sleep=check.sleep===""||check.sleep==null?null:Number(check.sleep);
@@ -366,8 +366,8 @@ function familiarisation(history=[],date,sessions=[]){
 }
 function mesocycleLength(p){return Number.isInteger(p?.blockLength)&&p.blockLength>=4&&p.blockLength<=8?p.blockLength:p?.experience==="new"?6:5}
 function validPhaseState(v){return v===undefined||!!v&&["baseline","build","hold","recovery","reentry"].includes(v.phase)&&Number.isInteger(v.number)&&v.number>=1&&v.number<=10000&&Number.isInteger(v.week)&&v.week>=1&&v.week<=10000&&validDate(v.phaseStart)&&Number.isInteger(v.activeWeeks)&&v.activeWeeks>=0&&v.activeWeeks<=10000&&(v.lastWeek===null||validDate(v.lastWeek))&&Number.isInteger(v.lastPoor)&&v.lastPoor>=0&&v.lastPoor<=7&&validPhaseEvents(v)&&validCycleFields(v)}
-function validDoseAnchor(a){return !!a&&a.version===1&&validDate(a.from)&&typeof a.signature==="string"&&a.signature.length<=10000&&a.targets&&muscles.every(m=>Number.isInteger(a.targets[m])&&a.targets[m]>=0&&a.targets[m]<=80)&&validPhaseState(a.phaseState)&&(a.volumeTrials===undefined||a.volumeTrials&&validDate(a.volumeTrials.week)&&Array.isArray(a.volumeTrials.muscles)&&a.volumeTrials.muscles.every(m=>muscles.includes(m)))}
-function doseAnchor(p,date,targets=null,policy=null){const c=programmeCoverage(p),anchor={version:1,from:weekStart(date),signature:doseSignature(p),targets:Object.fromEntries(muscles.map(m=>[m,targets?.[m]??c[m].sets]))};if(policy)anchor.volumeTrials={week:weekStart(date),muscles:policy.trialMuscles||[]};if(policy)anchor.phaseState={cycleVersion:2,cycleStart:policy.cycleStart,buildWeeks:policy.buildWeeks,recoveryKind:policy.recoveryKind,recoveryWeeks:policy.recoveryWeeks,phase:policy.phase,number:policy.number,week:policy.week,phaseStart:policy.phaseStart,activeWeeks:policy.activeWeeks,lastWeek:policy.lastWeek,lastPoor:policy.lastPoor,outcomes:policy.outcomes.slice(-12),transitions:policy.transitions.slice(-12)};return anchor}
+function validDoseAnchor(a){return !!a&&a.version===1&&(a.setBaseline===undefined||a.setBaseline===3)&&validDate(a.from)&&typeof a.signature==="string"&&a.signature.length<=10000&&a.targets&&muscles.every(m=>Number.isInteger(a.targets[m])&&a.targets[m]>=0&&a.targets[m]<=80)&&validPhaseState(a.phaseState)&&(a.volumeTrials===undefined||a.volumeTrials&&validDate(a.volumeTrials.week)&&Array.isArray(a.volumeTrials.muscles)&&a.volumeTrials.muscles.every(m=>muscles.includes(m)))}
+function doseAnchor(p,date,targets=null,policy=null){const c=programmeCoverage(p),anchor={version:1,from:weekStart(date),signature:doseSignature(p),setBaseline:3,targets:Object.fromEntries(muscles.map(m=>[m,targets?.[m]??c[m].sets]))};if(policy)anchor.volumeTrials={week:weekStart(date),muscles:policy.trialMuscles||[]};if(policy)anchor.phaseState={cycleVersion:2,cycleStart:policy.cycleStart,buildWeeks:policy.buildWeeks,recoveryKind:policy.recoveryKind,recoveryWeeks:policy.recoveryWeeks,phase:policy.phase,number:policy.number,week:policy.week,phaseStart:policy.phaseStart,activeWeeks:policy.activeWeeks,lastWeek:policy.lastWeek,lastPoor:policy.lastPoor,outcomes:policy.outcomes.slice(-12),transitions:policy.transitions.slice(-12)};return anchor}
 function doseRecords(history,date,gym=null){
  const byId=new Map(library.map(x=>[x.id,x])),unique=new Map(),clears=new Map();
  for(const h of history)if(h&&validDate(h.date)&&h.date<=date&&h.cleared)clears.set(h.id,[clears.get(h.id)||"",h.date].sort().at(-1));
@@ -403,9 +403,10 @@ function periodisation(history=[],checks=[],date,sessions=[],p=null,gym="main",d
  for(const c of checkDays.values())if(weeks.has(weekStart(c.date)))ensure(weekStart(c.date)).checks.push(c);
  const sessionDays=new Map();for(const s of sessions)if(s&&validDate(s.date)&&s.date<start&&(gym===null||(s.gymId||"main")===gym)&&Number(s.sets)>0)sessionDays.set(s.date,s);
  for(const s of sessionDays.values())if(weeks.has(weekStart(s.date)))ensure(weekStart(s.date)).sessions.push(s);
- const baseline=p?(details?doseAnchor(p,date):{signature:doseSignature(p),targets:{}}):null;
+ const baseline=p?(details?doseAnchor(p,date):{signature:doseSignature(p),setBaseline:3,targets:{}}):null;
  const anchors=sessions.filter(s=>s&&s.date<date&&(gym===null||(s.gymId||"main")===gym)&&validDoseAnchor(s.doseAnchor)&&s.doseAnchor.signature===baseline?.signature&&s.doseAnchor.from<=weekStart(s.date)).sort((a,b)=>a.date.localeCompare(b.date)||JSON.stringify(a.doseAnchor).localeCompare(JSON.stringify(b.doseAnchor)));
- const anchor=anchors.at(-1)?.doseAnchor||baseline,targets=anchor&&details?Object.fromEntries(muscles.map(m=>[m,p.muscles[m]==="exclude"?0:Math.min(anchor.targets[m],baseline.targets[m]+4)])):{},ledger=[],transitions=[...(anchor?.phaseState?.transitions||[])],outcomes=[...(anchor?.phaseState?.outcomes||[])];
+ const savedAnchor=anchors.at(-1)?.doseAnchor,legacyCoverage=savedAnchor&&savedAnchor.setBaseline!==3?programmeCoverage({...p,legacySetBaseline:true}):null;
+ const anchor=savedAnchor?{...savedAnchor,targets:Object.fromEntries(muscles.map(m=>[m,legacyCoverage&&savedAnchor.targets[m]>=legacyCoverage[m].sets?Math.max(savedAnchor.targets[m],savedAnchor.targets[m]+Math.max(0,baseline.targets[m]-legacyCoverage[m].sets)):savedAnchor.targets[m]]))}:baseline,targets=anchor&&details?Object.fromEntries(muscles.map(m=>[m,p.muscles[m]==="exclude"?0:Math.min(anchor.targets[m],baseline.targets[m]+4)])):{},ledger=[],transitions=[...(anchor?.phaseState?.transitions||[])],outcomes=[...(anchor?.phaseState?.outcomes||[])];
  const observations=Object.fromEntries(muscles.map(m=>[m,[]])),previousExercise=new Map(),savedPhase=anchor?.phaseState?.cycleVersion===2?anchor.phaseState:null;
  let cycleStart=savedPhase?.cycleStart||induction.end||induction.earliestEnd||start,buildWeeks=savedPhase?.buildWeeks||0,recoveryKind=savedPhase?.recoveryKind||null,recoveryWeeks=savedPhase?.recoveryWeeks||0;
  const length=mesocycleLength(p);
@@ -459,7 +460,7 @@ function periodisation(history=[],checks=[],date,sessions=[],p=null,gym="main",d
    const afterBaseline=!observationWeek&&prior&&prior.week===shiftDate(w.week,-7)&&prior.week>=shiftDate(first||date,7);
    if(p&&anchor&&w.week>=anchor.from&&p.muscles[m]!=="exclude"){
     if(systemic&&before!=="recovery"||concern){if(dose>0&&targets[m]>0){changes[m]=-1;targets[m]=Math.max(1,targets[m]-1);reasons[m]=systemic?"Systemic recovery: reduce before rebuilding.":"Repeated local soreness with comparable decline; reduce this muscle's dose."}}
-    else if(afterBaseline&&phase==="build"&&before!=="recovery"&&before!=="reentry"&&p.muscles[m]!=="maintain"&&p.goal!=="fitness"&&budget>0&&adequate&&local&&sore===0&&prior.sore===0&&exposures>=2&&prior.exposures>=2&&pairs>=2&&down===0&&(pairs>=2&&(spareCapacity&&prior.spareCapacity&&(up>0||flat>=2)||steadyCapacity&&prior.steadyCapacity))&&effort&&(feedback||spareCapacity)&&dose>=targets[m]&&dose+secondarySets<12&&targets[m]<(baseline.targets[m]||0)+4){
+    else if(afterBaseline&&phase==="build"&&before!=="recovery"&&before!=="reentry"&&p.muscles[m]!=="maintain"&&p.goal!=="fitness"&&budget>0&&adequate&&local&&sore===0&&prior.sore===0&&exposures>=2&&prior.exposures>=2&&pairs>=2&&down===0&&(pairs>=2&&(spareCapacity&&prior.spareCapacity&&(up>0||flat>=2)||steadyCapacity&&prior.steadyCapacity))&&effort&&(feedback||spareCapacity)&&dose>=targets[m]&&dose+secondarySets<Math.max(12,(baseline.targets[m]||0)+4)&&targets[m]<(baseline.targets[m]||0)+4){
      const observedDays=[...new Set(comparable.map(h=>new Date(h.date+"T12:00:00Z").getUTCDay()))],spacing={...spacingEvidence(rows.filter(h=>h.date<shiftDate(w.week,7)&&h.date>=shiftDate(w.week,-49)),[...checkDays.values()],m),min:1};
      if(allocateDose(p,targets,{[m]:{spacing,exposureDays:observedDays}}).some(r=>r.items.some(x=>x.muscle===m&&x.frequencyTrial)))continue;
      const proposed={...targets,[m]:targets[m]+1},allocated=allocateDose(p,proposed).flatMap(r=>r.items).filter(x=>x.muscle===m).reduce((n,x)=>n+x.sets,0);
@@ -579,7 +580,7 @@ function adaptedPlan(p,day,history=[],check={},recent=[],date=null,checks=[],gym
  const stalled=["plateau","declining"].includes(plateau.status);
  const repeatedLocal=[x.muscle,...secondary(x)].some(m=>block.groups?.[m]?.recurring);
  const down=repeatedLocal||r.level==="reduced"||t.status==="decline"||["recovery","reentry"].includes(block.phase)||plateau.status==="declining"&&plateau.reason==="recovery"||muscle?.level==="caution"||early.delta<0||review.reduce;
- return sorenessPrescription({...x,rest:date?Math.max(restRecommendation(x,history,date,gymId||"main"),plateau.reason==="rest"?Math.min(300,(x.rest||90)+30):0):x.rest,sets:block.learning?Math.min(2,down?1:x.sets):down?Math.min(x.sets,Math.max(1,Math.floor((x.sets-(x.volumeAdjustment||0))*(block.phase==="reentry"?.75:.65)))):Math.max(1,x.sets-(x.volumeAdjustment>0&&profile?.groups[x.muscle]?.caution?1:0)),rir:effortPolicy(p,block,{...x,adapted:down}).min,adapted:down,recoveryReason:muscle?.level==="caution"?muscle.note:review.reduce?review.note:stalled?plateau.note:repeatedLocal?"Repeated local soreness: reduce affected primary and secondary loading.":early.delta<0?early.note:effortPolicy(p,block,{...x,adapted:down}).note},check,x.sets);
+ return sorenessPrescription({...x,rest:date?Math.max(restRecommendation(x,history,date,gymId||"main"),plateau.reason==="rest"?Math.min(300,(x.rest||90)+30):0):x.rest,sets:down?Math.min(x.sets,Math.max(1,Math.ceil((x.sets-(x.volumeAdjustment||0))*(block.phase==="reentry"?.75:.65)))):Math.max(1,x.sets-(x.volumeAdjustment>0&&profile?.groups[x.muscle]?.caution?1:0)),rir:effortPolicy(p,block,{...x,adapted:down}).min,adapted:down,recoveryReason:muscle?.level==="caution"?muscle.note:review.reduce?review.note:stalled?plateau.note:repeatedLocal?"Repeated local soreness: reduce affected primary and secondary loading.":early.delta<0?early.note:effortPolicy(p,block,{...x,adapted:down}).note},check,x.sets);
  });
 }
 const cues={

@@ -6,7 +6,7 @@ const x=E.library[0],zero=Object.fromEntries(E.muscles.map(m=>[m,0])),anchor=E.d
 const row=(date,reps=12,extra={})=>({id:x.id,date,gymId:'main',sets:Array.from({length:1},()=>({done:true,warm:false,weight:20,reps,rir:3})),feedback:'right',restFeedback:'right',pump:'mild',burn:'mild',complete:true,...extra});
 const check=(date,extra={})=>({date,level:'normal',muscleSoreness:{...zero},...extra});
 const h=[],checks=[],sessions=[{date:'2026-01-05',gymId:'main',sets:4,doseAnchor:anchor}];
-for(let w=0;w<8;w++)for(const d of [0,2,4]){let date=shift('2026-01-05',w*7+d);h.push({...row(date),sets:Array.from({length:d===4?3:4},()=>({done:true,warm:false,weight:20,reps:12,rir:3}))});checks.push(check(date))}
+for(let w=0;w<8;w++)for(const d of [0,2,4]){let date=shift('2026-01-05',w*7+d);h.push({...row(date),sets:Array.from({length:4},()=>({done:true,warm:false,weight:20,reps:12,rir:3}))});checks.push(check(date))}
 const P=(date,hh=h,cc=checks,ss=sessions,pp=p,gym='main')=>E.periodisation(hh,cc,date,ss,pp,gym);
 test('all eleven groups remain unknown without evidence',()=>{const b=P('2026-01-05',[],[],[]);assert.equal(Object.keys(b.groups).length,11);for(const g of Object.values(b.groups)){assert.equal(g.mv,null);assert.equal(g.mev,null);assert.equal(g.mav,null);assert.equal(g.mrv,null);assert.equal(g.productiveRange,null);assert.equal(g.recoveryCeiling,null)}});
 test('day 7/8 observation gate uses first completed strength day',()=>{for(const d of [0,1,6])assert.equal(P(shift('2026-01-05',d)).learning,true);assert.equal(P('2026-01-12').learning,false);assert(E.effortPolicy(p,P('2026-01-11')).min>=3);assert(P('2026-01-11').ledger.every(l=>!Object.values(l.changes).some(x=>x>0)))});
