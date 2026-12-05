@@ -1,4 +1,4 @@
-# FORGE 1.7.1
+# FORGE 1.7.2
 
 Independent, local fitness coaching app. Open `index.html` through a web server; GitHub Pages serves the installable app at https://tribalspamdex.github.io/forge/.
 
@@ -33,3 +33,5 @@ V1.6.0 uses one introduction week without a session-count minimum and adds a com
 V1.7.0 starts normal coach work at three sets, with evidence-based increases/reductions retained. Five-day support work uses whole exercise blocks. The weekly cardio count is labelled as recorded activity rather than a seven-day target. [Release details](docs/RELEASE_1.7.0.md).
 
 V1.7.1 reviews goals, training days/time, muscles, experience, rep preference and cardio for each new programme. [Release details](docs/RELEASE_1.7.1.md).
+
+V1.7.2 brings the four-week calendar to Train and lets users prepare the next programme before its start date. [Release details](docs/RELEASE_1.7.2.md).
