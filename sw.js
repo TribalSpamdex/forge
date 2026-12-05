@@ -1,4 +1,4 @@
-const VERSION="1.8.1",CACHE="forge-"+VERSION,ASSETS=["./","./index.html","./engine.js","./stretches.js","./manifest.webmanifest","./icon.svg"];
+const VERSION="1.8.2",CACHE="forge-"+VERSION,ASSETS=["./","./index.html","./engine.js","./stretches.js","./manifest.webmanifest","./icon.svg"];
 // Publish a complete, matching shell before activating. Runtime requests never
 // overwrite its individual files with a different release.
 self.addEventListener("install",e=>e.waitUntil((async()=>{
@@ -26,6 +26,11 @@ self.addEventListener("fetch",e=>{
  if(u.searchParams.has("forge_update")&&e.request.mode!=="navigate"){e.respondWith(fetch(e.request,{cache:"no-store"}));return}
  if(!known&&e.request.mode!=="navigate")return;
  e.respondWith((async()=>{
+  const assetVersion=u.searchParams.get("forge_asset");
+  if(known&&assetVersion&&assetVersion!==VERSION){
+   const matching=/^\d+\.\d+\.\d+$/.test(assetVersion)&&await caches.match(canonical,{cacheName:"forge-"+assetVersion});
+   return matching||fetch(e.request,{cache:"no-store"});
+  }
   const cache=await caches.open(CACHE),cached=await cache.match(canonical)||(e.request.mode==="navigate"?await cache.match(new URL("./index.html",base).href):null);
   return cached||fetch(e.request,{cache:"no-store"});
  })());

@@ -25,6 +25,15 @@ const root=path.resolve(__dirname,'..'),server=http.createServer((req,res)=>{try
   customOpen(routine.id,date);
   return state.customBuilder.items[0].id===choice&&routine.items[0].id===original&&validBackup(state);
  },custom));
+ const legacy=await page.evaluate(date=>{
+  const routine=state.customRoutines[0],id='neutral-grip-dumbbell-floor-press';
+  routine.items=[{id,sets:4,min:8,max:12,weight:35,rest:150}];
+  const preview=calendarPreview(date).entries[0];
+  customOpen(routine.id,date);
+  const item=state.customBuilder.items[0];
+  return !!preview&&preview.id!==id&&E.eligible(p(),preview)&&preview.sets===4&&item.id===preview.id&&item.weight===null&&routine.items[0].id===id&&validBackup(state);
+ },custom.date);
+ assert(legacy);
  await page.clock.setFixedTime(new Date('2026-12-28T12:00:00Z'));assert(await page.evaluate(()=>calendarDates().includes('2027-01-01')&&new Set(calendarDates()).size===28));
- assert.deepEqual(errors,[]);console.log('PASS 28 clickable dated previews; read-only navigation; 320/393px compact layout; live recovery refresh; dated custom swap opens in builder while saved routine stays intact');
+ assert.deepEqual(errors,[]);console.log('PASS 28 clickable dated previews; read-only navigation; 320/393px compact layout; live recovery refresh; dated custom swap opens in builder while saved routine stays intact; legacy floor press replaced without transferring its load');
  }finally{await browser.close();server.close()}})().catch(e=>{console.error(e);process.exitCode=1;server.close()});
