@@ -1183,7 +1183,7 @@ function exerciseSensation(x,history=[],date,gym="main",first=undefined,introduc
  if(low||falling)return {...result,status:"review",note:"Repeated low or falling sensation: review setup, range and technique; keep collecting performance evidence."};
  return {...result,status:"retain",note:"No sensation-based reason to change this exercise. Continue tracking measurable progress."};
 }
-function exerciseEvidence(x,history=[],date,gym="main",first=undefined,introduction=null){
+function exerciseEvidence(x,history=[],date,gym="main",first=undefined,introduction=null,sensationContext){
  const all=history.filter(h=>h.id===x.id&&h.date<=date);let clear=-1;all.forEach((h,i)=>{if(h.cleared)clear=i});
  const recent=all.slice(clear+1).filter(h=>(h.gymId||"main")===gym&&h.date>=shiftDate(date,-56)&&workSets(h).length&&!h.pain&&!h.adapted&&!h.support);
  const byDay=new Map();for(const h of recent)byDay.set(h.date,h);
@@ -1197,7 +1197,7 @@ function exerciseEvidence(x,history=[],date,gym="main",first=undefined,introduct
   if(a.slice(-2).every(h=>h.feedback==="too-hard"))score-=5;
  }
  if(a.length>=2&&a.slice(-2).every(h=>h.restFeedback==="short"))rest=Math.min(300,rest+30);
- const sensation=exerciseSensation(x,history,date,gym,first,introduction);return {days:a.length,score:score+sensation.score,change,rest,sensation,reason:score>0?"Comparable performance or consistent positive workload feedback":score<0?"Recent difficulty; review before changing movements":"More comparable training needed"};
+ const sensation=exerciseSensation(x,history,date,gym,first,introduction,sensationContext);return {days:a.length,score:score+sensation.score,change,rest,sensation,reason:score>0?"Comparable performance or consistent positive workload feedback":score<0?"Recent difficulty; review before changing movements":"More comparable training needed"};
 }
 function learnedPreferences(p,history,date,gym,sessions=[]){
  const scores={};if(!date)return scores;
@@ -1410,11 +1410,15 @@ function coachingQuestion(question,ctx){
  if(/\b(steroid|steroids|testosterone|sarms|dnp|starve|purge)\b/.test(q))return result("overview","FORGE does not recommend drugs or extreme dieting. Seek qualified professional advice about medication or health concerns.");
  const aliases={Chest:["chest","pecs","pectoral"],Back:["back","lats"],Shoulders:["shoulder","shoulders","delts"],Biceps:["biceps","bicep"],Triceps:["triceps","tricep"],Quadriceps:["quads","quadriceps"],Hamstrings:["hamstrings","hamstring"],Glutes:["glutes","glute"],Calves:["calves","calf"],Core:["core","abs","abdominals"],Forearms:["forearm","forearms"]};
  const found=library.filter(x=>q.includes(x.name.toLowerCase())).sort((a,b)=>b.name.length-a.name.length)[0];
- if(found){const x=found,t=guardedLoad({...x,sets:2,min:repRange(p,x)[0],max:repRange(p,x)[1]},history,ctx.loadSteps?.[x.id],readiness(ctx.check||{},[]).level==="normal"?"good":"poor",ctx);
+ if(found){
+ const [min,max]=repRange(p,found),x={...found,sets:2,min,max};
+ const b=ctx.policy||trainingBlock(history,ctx.checks||[],date,ctx.sessions||[],p,gym);
+ const t=guardedLoad(x,history,ctx.loadSteps?.[x.id],readiness(ctx.check||{},[]).level==="normal"?"good":"poor",{...ctx,policy:b});
  if(/\b(technique|form|perform|setup|do|how)\b/.test(q)&&!/\b(progress|weight|load|reps|rest|stronger|plateau)\b/.test(q)){let g=techniqueDetail(x);return result("overview",x.name+": "+g.setup+" "+g.execution+" "+g.specific+" "+g.stop)}
  if(!eligible(p,x))return result("overview",x.name+" is not eligible under your current equipment or muscle preferences. Review Settings before adding it.");
  if(t.status==="pain")return result("recovery",t.note);
- let ev=exerciseEvidence(x,history,date,gym,undefined,familiarisation(history,date,ctx.sessions||[]));return result("progress",x.name+": "+t.note+" "+ev.days+" recent comparable training dates. Suggested starting rest: "+ev.rest+" seconds, longer if needed. "+ev.sensation.note);
+ const ev=exerciseEvidence(x,history,date,gym,undefined,b.induction,{checks:ctx.checks,cycleStart:b.cycleStart,phase:b.phase});
+ return result("progress",x.name+": "+t.note+" "+ev.days+" recent comparable training dates. Suggested starting rest: "+ev.rest+" seconds, longer if needed. "+ev.sensation.note);
  }
  const m=Object.keys(aliases).find(m=>aliases[m].some(a=>q.split(" ").includes(a)));
  if(m){let v=muscleInsight(p,history,date,gym,m);return result("progress",m+": "+v.note+" "+v.pairs+" matched performance comparisons at your current gym.")}

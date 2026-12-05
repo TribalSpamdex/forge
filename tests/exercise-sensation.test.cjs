@@ -38,6 +38,13 @@ for(const id of ['seated-chest-press','seated-row-machine','leg-press']){
   assert.equal(result.status,'retain');
   assert.match(result.note,/Comparable progress supports keeping this exercise/);
  }
+ const coach=(rows,phase)=>E.coachingQuestion(lift.name+' progress',{
+  p:E.defaults(),date,gym:'main',history:[start,...rows],sessions:[],checks:[],
+  policy:{phase,cycleStart:day(36)}
+ }).answer;
+ assert.match(coach(streak,'build'),/six comparable sessions/);
+ assert.doesNotMatch(coach(streak,'recovery'),/six comparable sessions/);
+ assert.match(coach(replaceLast({sets:editLastSet({reps:12})}),'build'),/Comparable progress supports keeping this exercise/);
  for(const extra of [
   {sets:editLastSet({reps:12})},{sets:editLastSet({weight:62.5})},{sets:editLastSet({rir:3})},
   {sets:editLastSet({rir:undefined})},{restFeedback:'short'},{restFeedback:undefined},
