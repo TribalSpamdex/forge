@@ -340,7 +340,7 @@ function varyWeek(p,schedules){
   return {...row,items};
  });
 }
-function weeklyPlan(p){
+function uncoveredWeek(p){
  const schedules=p.days.map(day=>({day,items:dayTemplate(p,day,3)}));
  if(!p.legacySetBaseline){
   // Narrow equipment or muscle selections can leave a split day with no matching work.
@@ -351,6 +351,60 @@ function weeklyPlan(p){
   }
  }
  return p.legacySetBaseline?schedules:varyWeek(p,schedules);
+}
+// Coverage is deterministic and bounded by the user's existing time and split.
+function coverageRepair(p,schedules){
+ if(p.legacySetBaseline||!schedules.length)return schedules;
+ const rows=schedules.map(r=>({...r,items:r.items.slice()}));
+ const all=()=>rows.flatMap(r=>r.items),direct=m=>all().filter(x=>x.muscle===m).reduce((n,x)=>n+x.sets,0);
+ const equivalent=m=>all().reduce((n,x)=>n+(x.muscle===m?x.sets:secondary(x).includes(m)?x.sets*.5:0),0);
+ const initial=Object.fromEntries(muscles.map(m=>[m,direct(m)])),minutes=Math.max(15,Math.min(120,Number(p.minutes)||45));
+ const protectedLift=x=>p.preferred.includes(x.id)||p.muscles[x.muscle]==="priority";
+ const allowed=(r,x)=>x.muscle==="Core"||r.items.some(y=>y.pattern===x.pattern)||!r.items.length;
+ const make=(x,sets)=>{const [min,max]=repRange(p,x);return {...x,sets,min,max,coverageStarter:sets<3&&p.muscles[x.muscle]!=="maintain",coverageRepair:true}};
+ const fitting=items=>items.length<=8&&sessionDuration(items).strength<=minutes;
+ const floor=m=>["Chest","Back"].includes(m)&&initial[m]>=12?12:mainMuscles.includes(m)?Math.min(6,initial[m]):Math.min(3,initial[m]);
+ const missing=muscles.filter(m=>["develop","priority","maintain"].includes(p.muscles[m])&&direct(m)===0&&equivalent(m)<(p.muscles[m]==="maintain"?3:6));
+ missing.sort((a,b)=>Number(p.muscles[b]==="priority")-Number(p.muscles[a]==="priority")||equivalent(a)-equivalent(b));
+ for(const m of missing){
+  const size=p.muscles[m]==="maintain"?2:3;
+  const pool=library.filter(x=>x.muscle===m&&eligible(p,x)&&!all().some(y=>y.id===x.id)).sort((a,b)=>rank(p,b)-rank(p,a));
+  if(!pool.length)continue;
+  let placed=false;
+  const ordered=rows.slice().sort((a,b)=>sessionDuration(a.items).strength-sessionDuration(b.items).strength||(a.day+6)%7-(b.day+6)%7);
+  for(const r of ordered){
+   const item=pool.map(x=>make(x,size)).find(x=>allowed(r,x)&&fitting([...r.items,x]));
+   if(item){r.items.push(item);placed=true;break}
+  }
+  if(placed)continue;
+  const donors=ordered.flatMap(r=>r.items.map((x,i)=>({r,x,i}))).filter(({r,x})=>
+   !protectedLift(x)&&!x.coverageRepair&&x.muscle!==m&&direct(x.muscle)-x.sets>=floor(x.muscle)&&
+   (!mainMuscles.includes(x.muscle)||r.items.some(y=>y!==x&&y.muscle===x.muscle))&&
+   (!isMainLift(x)||all().some(y=>y!==x&&y.muscle===x.muscle&&y.movement===x.movement))
+  ).sort((a,b)=>Number(isolation(b.x))-Number(isolation(a.x))||direct(b.x.muscle)-direct(a.x.muscle)||Number(b.x.rest)-Number(a.x.rest));
+  for(const {r,x,i} of donors){
+   const item=pool.map(y=>make(y,Math.min(size,x.sets))).find(y=>allowed(r,y)&&fitting(r.items.map((v,j)=>j===i?y:v)));
+   if(item){r.items[i]=item;placed=true;break}
+  }
+  if(placed)continue;
+  // Use a small starting dose if a full three-set block will not fit.
+  for(let sets=size-1;sets>=1&&!placed;sets--)for(const r of ordered){
+   const item=pool.map(x=>make(x,sets)).find(x=>allowed(r,x)&&fitting([...r.items,x]));
+   if(item){r.items.push(item);placed=true;break}
+  }
+ }
+ return rows.map(r=>({...r,items:orderProgramme(p,r.items)}));
+}
+function weeklyPlan(p){return p.coverageLegacy||p.legacySetBaseline?uncoveredWeek(p):coverageRepair(p,uncoveredWeek(p))}
+function coverageReport(p,rows=weeklyPlan(p)){
+ const all=rows.flatMap(r=>r.items);
+ return muscles.map(m=>{
+  const direct=all.filter(x=>x.muscle===m).reduce((n,x)=>n+x.sets,0);
+  const equivalent=direct+all.filter(x=>secondary(x).includes(m)).reduce((n,x)=>n+x.sets*.5,0);
+  const mode=p.muscles[m],available=library.some(x=>x.muscle===m&&eligible(p,x));
+  const status=mode==="exclude"?"excluded":direct>0?"direct":equivalent>0?"indirect":"uncovered";
+  return {muscle:m,mode,direct,equivalent,status,reason:status==="uncovered"?(available?"Current session time and split cannot fit direct work without displacing protected training. Review priorities or available time.":"No eligible exercise with current equipment and exclusions."):status==="indirect"?"Estimated assisting-muscle work; no dedicated exercise in the current plan.":""};
+ });
 }
 function plan(p,day,layout=3){
  if(layout!==3||p.legacySetBaseline)return dayTemplate(p,day,layout);
@@ -556,7 +610,24 @@ function allocateDose(p,targets,groups={}){
   const base=choices.reduce((n,c)=>n+c.x.sets,0),target=targets[m]??base;
   let delta=p.muscles[m]==="exclude"?0:target-base;
   while(delta<0){const best=choices.filter(c=>!c.x.support&&c.x.sets>1).sort((a,b)=>b.x.sets-a.x.sets)[0];if(!best){const removableChoices=choices.filter(c=>!c.x.support&&c.x.sets===1),removable=removableChoices.findLast(c=>!isMainLift(c.x))||removableChoices.at(-1);if(!removable)break;removable.r.items=removable.r.items.filter(x=>x!==removable.x);choices.splice(choices.indexOf(removable),1);delta++;continue}best.x.sets--;best.x.volumeAdjustment=(best.x.volumeAdjustment||0)-1;delta++}
-  while(delta>0){const best=choices.filter(c=>!c.x.support&&c.x.sets<knowledge.volume.maxAutoSets&&sessionDuration(c.r.items.map(x=>x===c.x?{...x,sets:x.sets+1}:x)).strength<=Number(p.minutes)).sort((a,b)=>a.x.sets-b.x.sets)[0];if(!best)break;best.x.sets++;best.x.volumeAdjustment=(best.x.volumeAdjustment||0)+1;delta--}
+  while(delta>0){
+   const best=choices.filter(c=>!c.x.support&&c.x.sets<knowledge.volume.maxAutoSets&&sessionDuration(c.r.items.map(x=>x===c.x?{...x,sets:x.sets+1}:x)).strength<=Number(p.minutes)).sort((a,b)=>a.x.sets-b.x.sets)[0];
+   if(best){best.x.sets++;best.x.volumeAdjustment=(best.x.volumeAdjustment||0)+1;delta--;continue}
+   const all=schedules.flatMap(r=>r.items);
+   const pool=library.filter(x=>x.muscle===m&&eligible(p,x)&&!all.some(y=>y.id===x.id)).sort((a,b)=>Number(isolation(b))-Number(isolation(a))||rank(p,b)-rank(p,a));
+   let added=false;
+   for(const r of schedules.slice().sort((a,b)=>sessionDuration(a.items).strength-sessionDuration(b.items).strength)){
+    if(r.items.length>=8)continue;
+    const x=pool.find(x=>{
+     if(m!=="Core"&&!r.items.some(y=>y.pattern===x.pattern)&&r.items.length)return false;
+     const [min,max]=repRange(p,x);return sessionDuration([...r.items,{...x,min,max,sets:1}]).strength<=Number(p.minutes);
+    });
+    if(!x)continue;
+    const [min,max]=repRange(p,x),entry={...x,min,max,sets:1,volumeAdjustment:1,coverageStarter:true};
+    r.items.push(entry);choices.push({r,x:entry});delta--;added=true;break
+   }
+   if(!added)break;
+  }
  }
  const adjusted=redistributeFrequency(p,schedules,groups,true);
  return (p.legacySetBaseline||!Object.values(groups).some(g=>g?.spacing)?adjusted:varyWeek(p,adjusted))
@@ -625,8 +696,8 @@ function familiarisation(history=[],date,sessions=[]){
 }
 function mesocycleLength(p){return Number.isInteger(p?.blockLength)&&p.blockLength>=4&&p.blockLength<=8?p.blockLength:p?.experience==="new"?6:5}
 function validPhaseState(v){return v===undefined||!!v&&["baseline","build","hold","recovery","reentry"].includes(v.phase)&&Number.isInteger(v.number)&&v.number>=1&&v.number<=10000&&Number.isInteger(v.week)&&v.week>=1&&v.week<=10000&&validDate(v.phaseStart)&&Number.isInteger(v.activeWeeks)&&v.activeWeeks>=0&&v.activeWeeks<=10000&&(v.lastWeek===null||validDate(v.lastWeek))&&Number.isInteger(v.lastPoor)&&v.lastPoor>=0&&v.lastPoor<=7&&validPhaseEvents(v)&&validCycleFields(v)&&(v.mainLiftStart===undefined||validDate(v.mainLiftStart)&&v.mainLiftStart<=v.cycleStart)}
-function validDoseAnchor(a){return !!a&&a.version===1&&(a.layout===undefined||[2,3,4].includes(a.layout))&&(a.setBaseline===undefined||a.setBaseline===3)&&validDate(a.from)&&typeof a.signature==="string"&&a.signature.length<=10000&&a.targets&&muscles.every(m=>Number.isInteger(a.targets[m])&&a.targets[m]>=0&&a.targets[m]<=80)&&validPhaseState(a.phaseState)&&(a.volumeTrials===undefined||a.volumeTrials&&validDate(a.volumeTrials.week)&&Array.isArray(a.volumeTrials.muscles)&&a.volumeTrials.muscles.every(m=>muscles.includes(m)))}
-function doseAnchor(p,date,targets=null,policy=null){const c=programmeCoverage(p),anchor={version:1,from:weekStart(date),signature:doseSignature(p),setBaseline:3,layout:p.days.length===1?4:3,targets:Object.fromEntries(muscles.map(m=>[m,targets?.[m]??c[m].sets]))};if(policy)anchor.volumeTrials={week:weekStart(date),muscles:policy.trialMuscles||[]};if(policy)anchor.phaseState={cycleVersion:2,cycleStart:policy.cycleStart,mainLiftStart:policy.mainLiftStart,buildWeeks:policy.buildWeeks,recoveryKind:policy.recoveryKind,recoveryWeeks:policy.recoveryWeeks,phase:policy.phase,number:policy.number,week:policy.week,phaseStart:policy.phaseStart,activeWeeks:policy.activeWeeks,lastWeek:policy.lastWeek,lastPoor:policy.lastPoor,outcomes:policy.outcomes.slice(-12),transitions:policy.transitions.slice(-12)};return anchor}
+function validDoseAnchor(a){return !!a&&a.version===1&&(a.layout===undefined||[2,3,4,5].includes(a.layout))&&(a.setBaseline===undefined||a.setBaseline===3)&&validDate(a.from)&&typeof a.signature==="string"&&a.signature.length<=10000&&a.targets&&muscles.every(m=>Number.isInteger(a.targets[m])&&a.targets[m]>=0&&a.targets[m]<=80)&&validPhaseState(a.phaseState)&&(a.volumeTrials===undefined||a.volumeTrials&&validDate(a.volumeTrials.week)&&Array.isArray(a.volumeTrials.muscles)&&a.volumeTrials.muscles.every(m=>muscles.includes(m)))}
+function doseAnchor(p,date,targets=null,policy=null){const c=programmeCoverage(p),anchor={version:1,from:weekStart(date),signature:doseSignature(p),setBaseline:3,layout:5,targets:Object.fromEntries(muscles.map(m=>[m,targets?.[m]??c[m].sets]))};if(policy)anchor.volumeTrials={week:weekStart(date),muscles:policy.trialMuscles||[]};if(policy)anchor.phaseState={cycleVersion:2,cycleStart:policy.cycleStart,mainLiftStart:policy.mainLiftStart,buildWeeks:policy.buildWeeks,recoveryKind:policy.recoveryKind,recoveryWeeks:policy.recoveryWeeks,phase:policy.phase,number:policy.number,week:policy.week,phaseStart:policy.phaseStart,activeWeeks:policy.activeWeeks,lastWeek:policy.lastWeek,lastPoor:policy.lastPoor,outcomes:policy.outcomes.slice(-12),transitions:policy.transitions.slice(-12)};return anchor}
 function compactDoseAnchors(sessions){
  if(!Array.isArray(sessions))return sessions;
  const anchors=sessions.flatMap((s,i)=>s?.doseAnchor&&validDate(s.date)&&validDate(s.doseAnchor.from)?[{i,date:s.date,anchor:s.doseAnchor,gym:s.gymId||"main"}]:[]);
@@ -681,18 +752,18 @@ function periodisation(history=[],checks=[],date,sessions=[],p=null,gym="main",d
  for(const c of checkDays.values())if(weeks.has(weekStart(c.date)))ensure(weekStart(c.date)).checks.push(c);
  const sessionDays=new Map();for(const s of sessions)if(s&&validDate(s.date)&&s.date<start&&(gym===null||(s.gymId||"main")===gym)&&Number(s.sets)>0)sessionDays.set(s.date,s);
  for(const s of sessionDays.values())if(weeks.has(weekStart(s.date)))ensure(weekStart(s.date)).sessions.push(s);
- const baseline=p?(details?doseAnchor(p,date):{signature:doseSignature(p),setBaseline:3,layout:p.days.length===1?4:3,targets:{}}):null;
+ const baseline=p?(details?doseAnchor(p,date):{signature:doseSignature(p),setBaseline:3,layout:5,targets:{}}):null;
  const anchors=sessions.filter(s=>s&&s.date<date&&(gym===null||(s.gymId||"main")===gym)&&validDoseAnchor(s.doseAnchor)&&s.doseAnchor.signature===baseline?.signature&&s.doseAnchor.from<=weekStart(s.date)).sort((a,b)=>a.date.localeCompare(b.date)||JSON.stringify(a.doseAnchor).localeCompare(JSON.stringify(b.doseAnchor)));
  const savedAnchor=anchors.at(-1)?.doseAnchor;
  // Layout 4 changes single-day coverage. On one day the old layout 3 used the layout 2 split.
  const legacySingleDay=savedAnchor?.layout===3&&p?.days.length===1;
- const legacyCoverage=details&&savedAnchor&&(legacySingleDay||!savedAnchor.layout||savedAnchor.layout===2)
-  ?programmeCoverage({...p,legacySetBaseline:savedAnchor.setBaseline!==3},
-    savedAnchor.layout===2||legacySingleDay?(profile,day)=>plan(profile,day,2):previousPlan)
+ const legacyCoverage=details&&savedAnchor&&savedAnchor.layout!==5
+  ?programmeCoverage({...p,coverageLegacy:true,legacySetBaseline:savedAnchor.setBaseline!==3},
+    savedAnchor.layout===2||legacySingleDay?(profile,day)=>plan(profile,day,2):savedAnchor.layout===3||savedAnchor.layout===4?plan:previousPlan)
   :null;
  const anchor=savedAnchor?{...savedAnchor,targets:Object.fromEntries(muscles.map(m=>{
   const saved=savedAnchor.targets[m],standard=baseline.targets[m];
-  if(m==="Forearms"&&p.muscles[m]!=="priority"&&details)return [m,Math.min(saved,standard)];
+  if(m==="Forearms"&&p.muscles[m]!=="priority"&&details&&savedAnchor.layout!==5)return [m,Math.min(saved,standard)];
   if(!legacyCoverage)return [m,saved];
   const previous=legacyCoverage[m].sets;
   // Carry forward previously reduced doses, and move the old default to the new plan.
@@ -978,7 +1049,7 @@ function adaptiveWeek(p,schedule,history=[],checks=[],date,sessions=[],gym="main
     if(new Set(exposures.filter(goodHistory).map(h=>h.date)).size<2||exposures.some(h=>h.date>=shiftDate(date,-14)&&(h.pain||h.feedback==="too-hard"||h.adapted)))continue;
     const comparable=[...new Set(exposures.map(h=>h.id))].map(id=>library.find(x=>x.id===id)).filter(Boolean);
     if(comparable.some(x=>plateauEvidence(x,history,date,gym,checks).status==="declining"))continue;
-    const choices=library.filter(x=>x.muscle===m&&isAccessoryIsolation(x)&&eligible(safe,x)&&!planned.some(y=>y.id===x.id)&&!working.some(h=>h.id===x.id)).sort((a,b)=>rank(p,b)-rank(p,a));
+    const choices=library.filter(x=>x.muscle===m&&isolation(x)&&eligible(safe,x)&&!planned.some(y=>y.id===x.id)&&!working.some(h=>h.id===x.id)).sort((a,b)=>rank(p,b)-rank(p,a));
     for(const x of choices){
      if(!healthy(x)||!spaced(x,current)||groups(x).some(g=>rated.some(c=>sorenessRating(c,g)>2)))continue;
      if(groups(x).some(g=>actual[g].equivalent+count(g,planned)+(g===m?1:.5)>8))continue;
@@ -1668,5 +1739,5 @@ function sessionDuration(entries=[],cardio=null){
  return {strength,cardio:aerobic,total:strength+aerobic};
 }
 
-return {adaptiveWeek,retiredExercise,isMainLift,isAccessoryIsolation,compatibleTrial,exerciseSlotChoice,validExerciseChoices,recordExerciseTrial,sorenessPrescription,blockOutcome,trainingAssessment,redistributeFrequency,familiarisation,mesocycleLength,validCycleSettings,periodisation,spacingEvidence,effortPolicy,doseAnchor,validDoseAnchor,compactDoseAnchors,doseRecords,version:FORGE_ENGINE_VERSION,missedTrainingDay,missedDayCardio,validDate,replanMissedWeek,missedReasons,missedFlex,validWeekSchedule,effectiveWeek,completedTemplateDays,missedWorkoutPlan,missedRecovery,knowledge,decisionGuard,guardedLoad,guardedLive,bodyComposition,muscleDevelopment,coachPrompt,promptCheck,promptAnswers,plateauEvidence,cardioTrend,longTermProfile,profileSummary,cardioBaseline,cardioFormats,sorenessTrends,sessionDuration,customReviewSignal,muscleInsight,coachingQuestion,library,muscles,validSorenessRatings,sorenessRating,sorenessPeak,exerciseSoreness,equipment,defaults,eligible,plan,weeklyPlan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,allocateDose,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,sensationOptions,exerciseSensation,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,recentSessionFeedback,catchUp,coachingReport,coachAnswer};
+return {coverageReport,adaptiveWeek,retiredExercise,isMainLift,isAccessoryIsolation,compatibleTrial,exerciseSlotChoice,validExerciseChoices,recordExerciseTrial,sorenessPrescription,blockOutcome,trainingAssessment,redistributeFrequency,familiarisation,mesocycleLength,validCycleSettings,periodisation,spacingEvidence,effortPolicy,doseAnchor,validDoseAnchor,compactDoseAnchors,doseRecords,version:FORGE_ENGINE_VERSION,missedTrainingDay,missedDayCardio,validDate,replanMissedWeek,missedReasons,missedFlex,validWeekSchedule,effectiveWeek,completedTemplateDays,missedWorkoutPlan,missedRecovery,knowledge,decisionGuard,guardedLoad,guardedLive,bodyComposition,muscleDevelopment,coachPrompt,promptCheck,promptAnswers,plateauEvidence,cardioTrend,longTermProfile,profileSummary,cardioBaseline,cardioFormats,sorenessTrends,sessionDuration,customReviewSignal,muscleInsight,coachingQuestion,library,muscles,validSorenessRatings,sorenessRating,sorenessPeak,exerciseSoreness,equipment,defaults,eligible,plan,weeklyPlan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,allocateDose,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,sensationOptions,exerciseSensation,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,recentSessionFeedback,catchUp,coachingReport,coachAnswer};
 })();
