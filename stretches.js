@@ -1,5 +1,5 @@
 /* Original FORGE position diagrams and concise, source-informed instructions. */
-const FORGE_STRETCH_VERSION="1.17.1";
+const FORGE_STRETCH_VERSION="1.18.0";
 const ForgeStretch=(()=>{
 const sources={
  sitting:{name:"NHS · Sitting exercises",url:"https://www.nhs.uk/live-well/exercise/sitting-exercises/"},
