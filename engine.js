@@ -1,5 +1,5 @@
-/* FORGE v1.17.0 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="1.17.0";
+/* FORGE v1.17.1 – independent local coaching rules */
+const FORGE_ENGINE_VERSION="1.17.1";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -212,6 +212,7 @@ function dayTemplate(p,day,layout){
  if(hasUpper&&hasLower){
   split=days.map((_,i)=>i%2?lower:upper);
   if(days.length===3)split[2]=[...upper,"lower"];
+  if(layout===3&&days.length===1)split[0]=[...upper,"lower"];
  }else if(hasUpper){
   const canPush=available.some(x=>x.pattern==="push"),canPull=available.some(x=>x.pattern==="pull");
   const push=["push","core"],pull=["pull","core"];
@@ -341,6 +342,14 @@ function varyWeek(p,schedules){
 }
 function weeklyPlan(p){
  const schedules=p.days.map(day=>({day,items:dayTemplate(p,day,3)}));
+ if(!p.legacySetBaseline){
+  // Narrow equipment or muscle selections can leave a split day with no matching work.
+  // Move an existing exercise from a fuller day so the weekly dose stays the same.
+  for(const empty of schedules.filter(row=>!row.items.length)){
+   const donor=schedules.filter(row=>row.items.length>1).sort((a,b)=>b.items.length-a.items.length)[0];
+   if(donor)empty.items.push(donor.items.pop());
+  }
+ }
  return p.legacySetBaseline?schedules:varyWeek(p,schedules);
 }
 function plan(p,day,layout=3){
@@ -610,8 +619,8 @@ function familiarisation(history=[],date,sessions=[]){
 }
 function mesocycleLength(p){return Number.isInteger(p?.blockLength)&&p.blockLength>=4&&p.blockLength<=8?p.blockLength:p?.experience==="new"?6:5}
 function validPhaseState(v){return v===undefined||!!v&&["baseline","build","hold","recovery","reentry"].includes(v.phase)&&Number.isInteger(v.number)&&v.number>=1&&v.number<=10000&&Number.isInteger(v.week)&&v.week>=1&&v.week<=10000&&validDate(v.phaseStart)&&Number.isInteger(v.activeWeeks)&&v.activeWeeks>=0&&v.activeWeeks<=10000&&(v.lastWeek===null||validDate(v.lastWeek))&&Number.isInteger(v.lastPoor)&&v.lastPoor>=0&&v.lastPoor<=7&&validPhaseEvents(v)&&validCycleFields(v)&&(v.mainLiftStart===undefined||validDate(v.mainLiftStart)&&v.mainLiftStart<=v.cycleStart)}
-function validDoseAnchor(a){return !!a&&a.version===1&&(a.layout===undefined||[2,3].includes(a.layout))&&(a.setBaseline===undefined||a.setBaseline===3)&&validDate(a.from)&&typeof a.signature==="string"&&a.signature.length<=10000&&a.targets&&muscles.every(m=>Number.isInteger(a.targets[m])&&a.targets[m]>=0&&a.targets[m]<=80)&&validPhaseState(a.phaseState)&&(a.volumeTrials===undefined||a.volumeTrials&&validDate(a.volumeTrials.week)&&Array.isArray(a.volumeTrials.muscles)&&a.volumeTrials.muscles.every(m=>muscles.includes(m)))}
-function doseAnchor(p,date,targets=null,policy=null){const c=programmeCoverage(p),anchor={version:1,from:weekStart(date),signature:doseSignature(p),setBaseline:3,layout:3,targets:Object.fromEntries(muscles.map(m=>[m,targets?.[m]??c[m].sets]))};if(policy)anchor.volumeTrials={week:weekStart(date),muscles:policy.trialMuscles||[]};if(policy)anchor.phaseState={cycleVersion:2,cycleStart:policy.cycleStart,mainLiftStart:policy.mainLiftStart,buildWeeks:policy.buildWeeks,recoveryKind:policy.recoveryKind,recoveryWeeks:policy.recoveryWeeks,phase:policy.phase,number:policy.number,week:policy.week,phaseStart:policy.phaseStart,activeWeeks:policy.activeWeeks,lastWeek:policy.lastWeek,lastPoor:policy.lastPoor,outcomes:policy.outcomes.slice(-12),transitions:policy.transitions.slice(-12)};return anchor}
+function validDoseAnchor(a){return !!a&&a.version===1&&(a.layout===undefined||[2,3,4].includes(a.layout))&&(a.setBaseline===undefined||a.setBaseline===3)&&validDate(a.from)&&typeof a.signature==="string"&&a.signature.length<=10000&&a.targets&&muscles.every(m=>Number.isInteger(a.targets[m])&&a.targets[m]>=0&&a.targets[m]<=80)&&validPhaseState(a.phaseState)&&(a.volumeTrials===undefined||a.volumeTrials&&validDate(a.volumeTrials.week)&&Array.isArray(a.volumeTrials.muscles)&&a.volumeTrials.muscles.every(m=>muscles.includes(m)))}
+function doseAnchor(p,date,targets=null,policy=null){const c=programmeCoverage(p),anchor={version:1,from:weekStart(date),signature:doseSignature(p),setBaseline:3,layout:p.days.length===1?4:3,targets:Object.fromEntries(muscles.map(m=>[m,targets?.[m]??c[m].sets]))};if(policy)anchor.volumeTrials={week:weekStart(date),muscles:policy.trialMuscles||[]};if(policy)anchor.phaseState={cycleVersion:2,cycleStart:policy.cycleStart,mainLiftStart:policy.mainLiftStart,buildWeeks:policy.buildWeeks,recoveryKind:policy.recoveryKind,recoveryWeeks:policy.recoveryWeeks,phase:policy.phase,number:policy.number,week:policy.week,phaseStart:policy.phaseStart,activeWeeks:policy.activeWeeks,lastWeek:policy.lastWeek,lastPoor:policy.lastPoor,outcomes:policy.outcomes.slice(-12),transitions:policy.transitions.slice(-12)};return anchor}
 function compactDoseAnchors(sessions){
  if(!Array.isArray(sessions))return sessions;
  const anchors=sessions.flatMap((s,i)=>s?.doseAnchor&&validDate(s.date)&&validDate(s.doseAnchor.from)?[{i,date:s.date,anchor:s.doseAnchor,gym:s.gymId||"main"}]:[]);
@@ -666,12 +675,14 @@ function periodisation(history=[],checks=[],date,sessions=[],p=null,gym="main",d
  for(const c of checkDays.values())if(weeks.has(weekStart(c.date)))ensure(weekStart(c.date)).checks.push(c);
  const sessionDays=new Map();for(const s of sessions)if(s&&validDate(s.date)&&s.date<start&&(gym===null||(s.gymId||"main")===gym)&&Number(s.sets)>0)sessionDays.set(s.date,s);
  for(const s of sessionDays.values())if(weeks.has(weekStart(s.date)))ensure(weekStart(s.date)).sessions.push(s);
- const baseline=p?(details?doseAnchor(p,date):{signature:doseSignature(p),setBaseline:3,layout:3,targets:{}}):null;
+ const baseline=p?(details?doseAnchor(p,date):{signature:doseSignature(p),setBaseline:3,layout:p.days.length===1?4:3,targets:{}}):null;
  const anchors=sessions.filter(s=>s&&s.date<date&&(gym===null||(s.gymId||"main")===gym)&&validDoseAnchor(s.doseAnchor)&&s.doseAnchor.signature===baseline?.signature&&s.doseAnchor.from<=weekStart(s.date)).sort((a,b)=>a.date.localeCompare(b.date)||JSON.stringify(a.doseAnchor).localeCompare(JSON.stringify(b.doseAnchor)));
  const savedAnchor=anchors.at(-1)?.doseAnchor;
- const legacyCoverage=details&&savedAnchor&&savedAnchor.layout!==3
+ // Layout 4 changes single-day coverage. On one day the old layout 3 used the layout 2 split.
+ const legacySingleDay=savedAnchor?.layout===3&&p?.days.length===1;
+ const legacyCoverage=details&&savedAnchor&&(legacySingleDay||!savedAnchor.layout||savedAnchor.layout===2)
   ?programmeCoverage({...p,legacySetBaseline:savedAnchor.setBaseline!==3},
-    savedAnchor.layout===2?(profile,day)=>plan(profile,day,2):previousPlan)
+    savedAnchor.layout===2||legacySingleDay?(profile,day)=>plan(profile,day,2):previousPlan)
   :null;
  const anchor=savedAnchor?{...savedAnchor,targets:Object.fromEntries(muscles.map(m=>{
   const saved=savedAnchor.targets[m],standard=baseline.targets[m];
@@ -1187,7 +1198,15 @@ function phaseLoad(x,t,history,step,b){
  return t;
 }
 function guardedLoad(x,history,step,recovery,ctx={}){
- const local=history.filter(h=>(!ctx.date||validDate(h.date)&&h.date<ctx.date)&&((h.gymId||"main")===(ctx.gym||"main")||h.pain||h.cleared)).sort((a,b)=>a.date.localeCompare(b.date)).map(h=>(h.gymId||"main")===(ctx.gym||"main")||h.cleared?h:{...h,sets:[]});
+ const gym=ctx.gym||"main";
+ const ledger=history.filter(h=>{
+  if(h.id!==x.id)return false;
+  const safetyEvent=h.pain||h.cleared;
+  if((h.gymId||"main")!==gym&&!safetyEvent)return false;
+  return !ctx.date||validDate(h.date)&&(h.date<ctx.date||h.date===ctx.date&&safetyEvent);
+ }).sort((a,b)=>a.date.localeCompare(b.date));
+ const lastClear=ledger.findLastIndex(h=>h.cleared);
+ const local=ledger.slice(lastClear+1).map(h=>h.date===ctx.date||(h.gymId||"main")!==gym?{...h,sets:[]}:h);
  const block=ctx.policy||(ctx.date?trainingBlock(ctx.history||history,ctx.checks||[],ctx.date,ctx.sessions||[],ctx.p||null,ctx.gym||"main"):null),t=phaseLoad(x,loadRecommendation(x,local,step,recovery),local,step,block),g=decisionGuard(x,{...ctx,history:ctx.history||history,recovery,policy:block});
  const score=ctx.check?.forecast?0:exerciseSoreness(x,ctx.check);
  if(score>=7)return {...t,status:"stop",weight:null,suggested:null,nextReps:null,note:"Severe soreness in a working muscle: skip this movement today rather than substituting another exercise.",decision:g};
