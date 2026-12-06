@@ -9,6 +9,12 @@ const root=path.resolve(__dirname,'..'),server=http.createServer((req,res)=>{try
  await page.getByRole('button',{name:'Save programme',exact:true}).click();assert.equal(await page.evaluate(()=>p().programmeReviewCycle),'2026-12-07');await page.evaluate(()=>{saveCheckin({sleep:8,fatigue:'normal',workload:'normal',soreness:'low',ill:false,detailed:true,muscleSoreness:Object.fromEntries(E.muscles.map(m=>[m,0]))});document.getElementById('recoveryDialog').close()});assert.equal(await page.locator('.calendar-grid button').count(),28);
  const before=await page.evaluate(()=>JSON.stringify(state));await page.getByRole('button',{name:/Monday.*7 Dec/}).click();assert.equal(await page.evaluate(()=>calendarDate),'2026-12-07');assert.equal(await page.evaluate(()=>state.draft),null);assert.equal(await page.evaluate(()=>JSON.stringify(state)),before);assert(await page.getByRole('button',{name:'Set up next programme',exact:true}).isVisible());
  const preview=page.locator('.calendar-preview');
+ const muscles=await page.evaluate(()=>calendarPreview(calendarDate).entries.map(x=>x.muscle));
+ assert(muscles.includes('Chest'));
+ assert.deepEqual(await preview.locator('.exercise-muscle').allTextContents(),muscles);
+ await page.evaluate(()=>go('Today'));
+ assert.deepEqual(await preview.locator('.exercise-muscle').allTextContents(),muscles);
+ await page.evaluate(()=>go('Train'));
  const fixture=await page.evaluate(()=>{
   const date=calendarDate,index=calendarPreview(date).entries.findIndex((_,i)=>candidateList(date,i).length);
   const original=calendarPreview(date).entries[index],choice=candidateList(date,index)[0];
@@ -26,7 +32,15 @@ const root=path.resolve(__dirname,'..'),server=http.createServer((req,res)=>{try
  await preview.getByRole('button',{name:'⊘ Not at my gym',exact:true}).last().click();
  assert(await page.evaluate(id=>p().unavailable.includes(id)&&!calendarPreview(calendarDate).entries.some(x=>x.id===id),unavailable));
  for(const width of [320,393]){await page.setViewportSize({width,height:852});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))}
- await page.clock.setFixedTime(new Date('2026-12-07T12:00:00Z'));await page.evaluate(()=>{state.checkins=[{date:today(),sleep:8,fatigue:'normal',workload:'normal',soreness:'low',ill:false,level:'normal',detailed:true,muscleSoreness:Object.fromEntries(E.muscles.map(m=>[m,0]))}];save();go('Train')});assert.equal(await page.locator('#programmeDialog[open]').count(),0);assert.equal(await page.evaluate(()=>programmeSetupDue()),false);await page.evaluate(()=>startToday());assert(await page.evaluate(id=>state.draft?.entries.some(x=>x.id===id),fixture.choice));
+ await page.clock.setFixedTime(new Date('2026-12-07T12:00:00Z'));await page.evaluate(()=>{state.checkins=[{date:today(),sleep:8,fatigue:'normal',workload:'normal',soreness:'low',ill:false,level:'normal',detailed:true,muscleSoreness:Object.fromEntries(E.muscles.map(m=>[m,0]))}];save();go('Train');selectTrainDay(1)});assert.equal(await page.locator('#programmeDialog[open]').count(),0);assert.equal(await page.evaluate(()=>programmeSetupDue()),false);
+ const planned=await page.evaluate(()=>currentPlan(1).map(x=>({name:x.name,muscle:x.muscle})));
+ for(const {name,muscle} of planned){
+  const row=page.locator('.list').filter({has:page.getByRole('button',{name:'Alternative exercise for '+name,exact:true})});
+  assert.equal(await row.locator('.exercise-muscle').innerText(),muscle);
+ }
+ await page.evaluate(()=>startToday());assert(await page.evaluate(id=>state.draft?.entries.some(x=>x.id===id),fixture.choice));
+ assert.deepEqual(await page.locator('.workout-anchor .exercise-muscle').allTextContents(),await page.evaluate(()=>state.draft.entries.map(x=>x.muscle)));
+ console.log('PASS primary-muscle labels in Today, Train and the active workout');
  assert(await page.evaluate(()=>{
   const retired=E.library.filter(E.retiredExercise);
   if(retired.length<10||retired.some(x=>E.eligible(p(),x)||E.alternatives(p(),x).some(E.retiredExercise)))return false;

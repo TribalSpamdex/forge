@@ -1,4 +1,4 @@
-# FORGE 1.16.0
+# FORGE 1.16.1
 
 Independent, local fitness coaching app. Open `index.html` through a web server; GitHub Pages serves the installable app at https://tribalspamdex.github.io/forge/.
 
@@ -63,3 +63,5 @@ V1.15.0 shows the reasons for today’s coaching adjustments in Train. Complete 
 Saved workouts retain their results. FORGE stores the two most recent coaching checkpoint dates per gym and programme configuration to keep local storage and two-profile backups manageable. The annual storage browser audit checks recovery from a full year of legacy checkpoints.
 
 V1.16.0 uses distinct exercise variations across the coach-planned week wherever compatible gym equipment allows. The same weekly structure repeats to support progression, with planned working sets and muscle coverage preserved.
+
+V1.16.1 labels the primary muscle group beside each exercise in the daily plan, calendar preview and active workout.
