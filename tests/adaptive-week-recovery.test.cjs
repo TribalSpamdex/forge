@@ -46,4 +46,21 @@ ok(!plan(past,clean,date,check(),[],b,ex).flatMap(r=>r.items).some(y=>y.adaptive
 const bad=clean.map((c,i)=>i===0?{...c,muscleSoreness:{...zero,Triceps:5}}:c);
 ok(!plan(past,bad,date,check(),[],b,sparse).flatMap(r=>r.items).some(y=>y.adaptiveBonus&&y.muscle==="Triceps"),"recent local soreness blocks extra set");
 ok(!plan(past,clean,date,check({}, {fatigue:"high"}),[],b,sparse).flatMap(r=>r.items).some(y=>y.adaptiveBonus),"systemic fatigue blocks extra set");
-console.log(n+" adaptive-week checks passed; bonus fixture "+extras.length);
+const alt=plan([],[],date,check({Triceps:8}));
+ok(alt[0].items.some(y=>y.muscle==="Chest"&&y.adaptiveMoved&&/Same target muscle/.test(y.recoveryReason)),"safe chest isolation replaces triceps-loaded press");
+ok(alt[0].items.every(y=>E.exerciseSoreness(y,check({Triceps:8}))<7),"secondary soreness cannot leak into substituted movement");
+let scenarios=0,moves=0;
+for(let i=0;i<180;i++){
+ const days=[[1,2,4,5],[1,2,3,4,5],[1,3,5],[1,2],[1]][i%5],minutes=[30,45,60,75,90,120][i%6];
+ const muscles=Object.fromEntries(E.muscles.map((m,j)=>[m,(i+j)%13===0?"exclude":(i+j)%7===0?"priority":"develop"]));
+ const profile={...E.defaults(),days,minutes,muscles,experience:i%2?"new":"experienced",equipment:i%3?E.equipment:["Machine","Cable"]};
+ const ratings=Object.fromEntries(E.muscles.map((m,j)=>[m,(i*7+j*13)%23<3?8:(i+j)%9===0?5:0]));
+ const c=check(ratings),base=plan([],[],date,check(),[],b,profile),result=plan([],[],date,c,[],b,profile),today=result.find(r=>r.date===date);
+ ok(new Set(ids(result)).size===ids(result).length,"unique origin under profile "+i);
+ ok(total(result)<=total(base),"no added workload without evidence "+i);
+ ok(!today||today.items.every(y=>E.exerciseSoreness(y,c)<7&&E.eligible(profile,y)),"safe eligible current work "+i);
+ if(E.readiness(c).level==="rest")ok(!today||!today.items.length,"rest respected "+i);
+ moves+=today?.items.filter(x=>x.adaptiveMoved).length||0;scenarios++;
+}
+ok(moves>0,"redistribution exercised in stress fixtures");
+console.log(n+" adaptive-week checks passed; "+scenarios+" varied profile/soreness scenarios; "+moves+" temporary moved/substituted exercises; bonus fixture "+extras.length);

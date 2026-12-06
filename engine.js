@@ -905,8 +905,13 @@ function adaptiveWeek(p,schedule,history=[],checks=[],date,sessions=[],gym="main
  const budget=Math.max(15,Math.min(120,Number(p.minutes)||45));
  const fits=(items,x)=>items.length<8&&!items.some(y=>y.id===x.id)&&sessionDuration([...items,x]).strength<=budget;
  const dateGap=(a,b)=>Math.abs(Date.parse(a)-Date.parse(b))/86400000;
- const actualOn=d=>history.filter(h=>h.date===d&&workSets(h).length).map(h=>library.find(x=>x.id===h.id)).filter(Boolean);
- const recentDirect=(x,d)=>actualOn(shiftDate(d,-1)).some(y=>groups(x).includes(y.muscle));
+ const actualByDate=new Map();
+ const actualOn=d=>{
+  if(!actualByDate.has(d))actualByDate.set(d,history.filter(h=>h.date===d&&workSets(h).length).map(h=>library.find(x=>x.id===h.id)).filter(Boolean));
+  return actualByDate.get(d);
+ };
+ const overlaps=(x,y)=>groups(x).includes(y.muscle)||groups(y).includes(x.muscle);
+ const recentDirect=(x,d)=>actualOn(shiftDate(d,-1)).some(y=>overlaps(x,y));
  const hasTracked=d=>working.some(h=>h.date===d&&typeof h.adaptiveOrigin==="string");
  const canDefer=(slot,x)=>{
   const c=pastCheck(slot.date),actual=done.get(slot.day);
@@ -926,7 +931,7 @@ function adaptiveWeek(p,schedule,history=[],checks=[],date,sessions=[],gym="main
   current.items=current.items.filter(x=>exerciseSoreness(x,check)<7);
   const flags=muscleRecovery(history,date,check.soreMuscles||[],check.muscleSoreness);
   const healthy=x=>exerciseSoreness(x,check)<4&&groups(x).every(m=>flags[m]?.level==="normal");
-  const spaced=(x,row)=>!recentDirect(x,row.date)&&!rows.some(r=>r!==row&&dateGap(r.date,row.date)===1&&r.items.some(y=>groups(x).includes(y.muscle)||groups(y).includes(x.muscle)));
+  const spaced=(x,row,donor=null)=>!recentDirect(x,row.date)&&!rows.some(r=>r!==row&&dateGap(r.date,row.date)===1&&r.items.some(y=>!(r===donor&&y===x)&&overlaps(x,y)));
   const adjusted=(x,note)=>({...x,adaptiveMoved:true,recoveryReason:note});
   const pending=[];
   for(const x of deferred){
@@ -934,7 +939,15 @@ function adaptiveWeek(p,schedule,history=[],checks=[],date,sessions=[],gym="main
    else pending.push(x);
   }
   for(const x of removed){
-   const candidates=rows.filter(r=>r.date>date&&!r.light).flatMap(row=>row.items.map((item,i)=>({row,item,i}))).filter(c=>healthy(c.item)&&spaced(c.item,current)&&fits(current.items,c.item));
+   if(sorenessRating(check,x.muscle)<4){
+    const used=new Set([...rows.flatMap(r=>r.items.map(y=>y.id)),...working.map(h=>h.id),...removed.map(y=>y.id)]);
+    const choices=library.filter(y=>y.muscle===x.muscle&&eligible(safe,y)&&!used.has(y.id)&&healthy(y))
+     .sort((a,b)=>Number(b.movement===x.movement)-Number(a.movement===x.movement)||rank(p,b)-rank(p,a));
+    const substitute=choices.map(y=>{const [min,max]=repRange(p,y);return {...y,sets:x.sets,min,max,volumeTrial:x.volumeTrial,frequencyTrial:x.frequencyTrial,adaptiveOrigin:x.adaptiveOrigin,adaptiveSourceDay:x.adaptiveSourceDay,adaptiveSourceDate:x.adaptiveSourceDate};})
+     .find(y=>fits(current.items,y)&&!recentDirect(y,date));
+    if(substitute){current.items.push(adjusted(substitute,"Same target muscle, temporary alternative to avoid a sore assisting muscle."));continue;}
+   }
+   const candidates=rows.filter(r=>r.date>date&&!r.light).flatMap(row=>row.items.map((item,i)=>({row,item,i}))).filter(c=>healthy(c.item)&&spaced(c.item,current,c.row)&&fits(current.items,c.item));
    candidates.sort((a,b)=>Math.abs(a.item.sets-x.sets)-Math.abs(b.item.sets-x.sets)||a.row.date.localeCompare(b.row.date)||Number(p.muscles[b.item.muscle]==="priority")-Number(p.muscles[a.item.muscle]==="priority"));
    const chosen=candidates[0];
    if(chosen){
@@ -979,7 +992,7 @@ function adaptiveWeek(p,schedule,history=[],checks=[],date,sessions=[],gym="main
  const output=catchUpDay===null?rows:catchup.filter(row=>row.day===catchUpDay).map(row=>({...row,catchup:true}));
  return output.map(row=>{
   const forToday=row.date===date||row.catchup===true;
-  const items=adaptedPlan(safe,row.day,history,forToday?check:{forecast:true},forToday?recent:[],date,checks,gym,sessions,block,row.items).map(x=>({...x,recoveryReason:x.adaptiveMoved||x.adaptiveBonus?row.items.find(y=>y.adaptiveOrigin===x.adaptiveOrigin)?.recoveryReason||x.recoveryReason:x.recoveryReason,rir:x.adaptiveBonus?Math.max(3,x.rir||3):x.rir}));
+  const items=adaptedPlan(safe,row.day,history,forToday?check:{forecast:true},forToday?recent:[],date,checks,gym,sessions,block,row.items).map(x=>({...x,recoveryReason:(x.adaptiveMoved||x.adaptiveBonus)&&!x.adapted?row.items.find(y=>y.adaptiveOrigin===x.adaptiveOrigin)?.recoveryReason||x.recoveryReason:x.recoveryReason,rir:x.adaptiveBonus?Math.max(3,x.rir||3):x.rir}));
   return {...row,items:orderProgramme(p,items)};
  });
 }
