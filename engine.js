@@ -392,6 +392,23 @@ function coverageRepair(p,schedules){
    const item=pool.map(x=>make(x,sets)).find(x=>allowed(r,x)&&fitting([...r.items,x]));
    if(item){r.items.push(item);placed=true;break}
   }
+  // If a selected muscle has zero estimated stimulus, trade one or two
+  // surplus working sets rather than leaving it completely untrained.
+  if(!placed&&equivalent(m)===0){
+   for(const r of ordered){
+    if(r.items.length>=8)continue;
+    const donors=r.items.map((x,i)=>({x,i})).filter(({x})=>!protectedLift(x)&&!x.coverageRepair&&x.sets>1&&direct(x.muscle)>floor(x.muscle)).sort((a,b)=>direct(b.x.muscle)-direct(a.x.muscle)||Number(isolation(b.x))-Number(isolation(a.x)));
+    for(const {x,i} of donors){
+     for(let cut=1;cut<=Math.min(2,x.sets-1,direct(x.muscle)-floor(x.muscle))&&!placed;cut++){
+      const reduced=r.items.map((v,j)=>j===i?{...v,sets:v.sets-cut,coverageTradeoff:true}:v);
+      const item=pool.map(y=>make(y,cut)).find(y=>allowed(r,y)&&fitting([...reduced,y]));
+      if(item){r.items=[...reduced,item];placed=true}
+     }
+     if(placed)break;
+    }
+    if(placed)break;
+   }
+  }
  }
  return rows.map(r=>({...r,items:orderProgramme(p,r.items)}));
 }
@@ -452,7 +469,7 @@ function cardioRecoveryGuard(check={},type=null,forecast=false){
  const lower=["Quadriceps","Hamstrings","Glutes","Calves"];
  const upper=["Chest","Back","Shoulders","Biceps","Triceps","Forearms"];
  const loaded=type==="Rowing"?[...lower,...upper,"Core"]:type==="Swimming"?[...lower,...upper,"Core"]:type==="Cross trainer"?[...lower,"Shoulders","Triceps","Back"]:type==="Other"?[...lower,...upper,"Core"]:lower;
- const sore=loaded.filter(m=>sorenessRating(check,m)>=7);
+ const sore=loaded.filter(m=>sorenessRating(check,m)>=7||Number.isInteger(check?.muscleSoreness?.[m])&&check.muscleSoreness[m]>=7&&check.muscleSoreness[m]<=10);
  return sore.length?{allowed:false,note:"No prescribed "+(type||"cardio")+" today: severe soreness in "+sore.join(", ")+". Reassess recovery; do not force the session."}:{allowed:true,note:""};
 }
 function cardio(p,recovery,history=[],day=1,lower=false,ctx={}){
@@ -622,6 +639,12 @@ function allocateDose(p,targets,groups={}){
   const base=choices.reduce((n,c)=>n+c.x.sets,0),target=targets[m]??base;
   let delta=p.muscles[m]==="exclude"?0:target-base;
   while(delta<0){const best=choices.filter(c=>!c.x.support&&c.x.sets>1).sort((a,b)=>b.x.sets-a.x.sets)[0];if(!best){const removableChoices=choices.filter(c=>!c.x.support&&c.x.sets===1),removable=removableChoices.findLast(c=>!isMainLift(c.x))||removableChoices.at(-1);if(!removable)break;removable.r.items=removable.r.items.filter(x=>x!==removable.x);choices.splice(choices.indexOf(removable),1);delta++;continue}best.x.sets--;best.x.volumeAdjustment=(best.x.volumeAdjustment||0)-1;delta++}
+ }
+ // Apply all reductions first, so retained work can use time freed elsewhere.
+ for(const m of muscles){
+  const choices=schedules.flatMap(r=>r.items.filter(x=>x.muscle===m).map(x=>({r,x})));
+  const base=choices.reduce((n,c)=>n+c.x.sets,0),target=targets[m]??base;
+  let delta=p.muscles[m]==="exclude"?0:target-base;
   while(delta>0){
    const best=choices.filter(c=>!c.x.support&&c.x.sets<knowledge.volume.maxAutoSets&&sessionDuration(c.r.items.map(x=>x===c.x?{...x,sets:x.sets+1}:x)).strength<=Number(p.minutes)).sort((a,b)=>a.x.sets-b.x.sets)[0];
    if(best){best.x.sets++;best.x.volumeAdjustment=(best.x.volumeAdjustment||0)+1;delta--;continue}
@@ -631,7 +654,7 @@ function allocateDose(p,targets,groups={}){
    for(const r of schedules.slice().sort((a,b)=>sessionDuration(a.items).strength-sessionDuration(b.items).strength)){
     if(r.items.length>=8)continue;
     const x=pool.find(x=>{
-     if(m!=="Core"&&!r.items.some(y=>y.pattern===x.pattern)&&r.items.length)return false;
+     if(m!=="Core"&&!isolation(x)&&!r.items.some(y=>y.pattern===x.pattern)&&r.items.length)return false;
      const [min,max]=repRange(p,x);return sessionDuration([...r.items,{...x,min,max,sets:1}]).strength<=Number(p.minutes);
     });
     if(!x)continue;

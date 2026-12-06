@@ -28,7 +28,7 @@ ok(!plan([],[],date,check({Triceps:8},{fatigue:"high"}))[0].items.some(x=>x.adap
 ok(!plan([],[],date,check({Triceps:8}),[],{...b,phase:"recovery"})[0].items.some(x=>x.adaptiveMoved),"deload no substitution");
 ok(!plan([],[],date,check({Triceps:8}),[],{...b,learning:true,phase:"baseline"}).flatMap(r=>r.items).some(x=>x.adaptiveBonus),"no extra during introduction");
 ok(!base.flatMap(r=>r.items).some(x=>x.adaptiveBonus),"no bonus without feedback");
-const sparse={...E.defaults(),days:[1,3,5],minutes:45,experience:"experienced"};
+const sparse={...E.defaults(),days:[1,3,5],minutes:55,experience:"experienced"};
 const old=E.library.find(x=>x.muscle==="Triceps"&&E.isAccessoryIsolation(x)),past=["2026-11-27","2026-12-02"].map(d=>({date:d,id:old.id,gymId:"main",complete:true,feedback:"easy",restFeedback:"right",sets:[{done:true,warm:false,weight:10,reps:12,rir:3}]}));
 const clean=["2026-12-03","2026-12-04","2026-12-05"].map(d=>({...check(),date:d}));
 const bonus=plan(past,clean,date,check(),[],b,sparse),extras=bonus.flatMap(r=>r.items).filter(x=>x.adaptiveBonus);
