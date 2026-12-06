@@ -889,7 +889,7 @@ function adaptedPlan(p,day,history=[],check={},recent=[],date=null,checks=[],gym
 }
 // Recompute outstanding exercise slots from logged origin identity and current recovery.
 // Forecasts never constitute recovery clearance.
-function adaptiveWeek(p,schedule,history=[],checks=[],date,sessions=[],gym="main",policy=null,check={},recent=[]){
+function adaptiveWeek(p,schedule,history=[],checks=[],date,sessions=[],gym="main",policy=null,check={},recent=[],catchUpDay=null){
  if(!validDate(date)||!schedule||schedule.week!==weekStart(date))return [];
  const block=policy||periodisation(history,checks,date,sessions,p,gym);
  const localCheck=validSorenessRatings(check.muscleSoreness);
@@ -899,9 +899,9 @@ function adaptiveWeek(p,schedule,history=[],checks=[],date,sessions=[],gym="main
  const base=reviewedWeek(safe,history,checks,date,sessions,gym,block);
  const slots=schedule.entries.slice().sort((a,b)=>a.date.localeCompare(b.date)),done=templateCompletions(schedule,sessions,history,date);
  const loggedOrigins=new Set(working.filter(h=>typeof h.adaptiveOrigin==="string").map(h=>h.adaptiveOrigin));
- const rows=[],deferred=[],pastCheck=d=>checks.find(c=>c.date===d);
+ const rows=[],catchup=[],deferred=[],pastCheck=d=>checks.find(c=>c.date===d);
  const groups=x=>[x.muscle,...secondary(x)];
- const key=(slot,x)=>week+":"+slot.day+":"+x.id;
+ const key=(slot,x)=>week+":"+slot.day+":"+(x.weeklyTemplateId||x.id);
  const budget=Math.max(15,Math.min(120,Number(p.minutes)||45));
  const fits=(items,x)=>items.length<8&&!items.some(y=>y.id===x.id)&&sessionDuration([...items,x]).strength<=budget;
  const dateGap=(a,b)=>Math.abs(Date.parse(a)-Date.parse(b))/86400000;
@@ -917,6 +917,7 @@ function adaptiveWeek(p,schedule,history=[],checks=[],date,sessions=[],gym="main
   const pending=items.filter(x=>!loggedOrigins.has(x.adaptiveOrigin));
   if(slot.date<date||done.has(slot.day)){
    for(const x of pending)if(canDefer(slot,x))deferred.push(x);
+   if(slot.date<date&&!done.has(slot.day))catchup.push({...slot,items:pending});
   }else rows.push({...slot,items:pending});
  }
  const current=rows.find(r=>r.date===date);
@@ -925,7 +926,7 @@ function adaptiveWeek(p,schedule,history=[],checks=[],date,sessions=[],gym="main
   current.items=current.items.filter(x=>exerciseSoreness(x,check)<7);
   const flags=muscleRecovery(history,date,check.soreMuscles||[],check.muscleSoreness);
   const healthy=x=>exerciseSoreness(x,check)<4&&groups(x).every(m=>flags[m]?.level==="normal");
-  const spaced=(x,row)=>!recentDirect(x,row.date)&&!rows.some(r=>r!==row&&dateGap(r.date,row.date)===1&&r.items.some(y=>y.muscle===x.muscle));
+  const spaced=(x,row)=>!recentDirect(x,row.date)&&!rows.some(r=>r!==row&&dateGap(r.date,row.date)===1&&r.items.some(y=>groups(x).includes(y.muscle)||groups(y).includes(x.muscle)));
   const adjusted=(x,note)=>({...x,adaptiveMoved:true,recoveryReason:note});
   const pending=[];
   for(const x of deferred){
@@ -953,15 +954,17 @@ function adaptiveWeek(p,schedule,history=[],checks=[],date,sessions=[],gym="main
   const trialAlready=(block.trialMuscles||[]).length>0||rows.some(r=>r.items.some(x=>x.volumeTrial));
   const historical=history.filter(h=>h.date<date&&h.date>=shiftDate(date,-28)&&workSets(h).length);
   const rated=[...new Map([...checks.filter(c=>c.date<date&&c.date>=shiftDate(date,-5)),{...check,date}].filter(c=>validSorenessRatings(c.muscleSoreness)).map(c=>[c.date,c])).values()];
-  const goodHistory=h=>!h.pain&&!h.adapted&&!h.support&&h.complete!==false&&["easy","right"].includes(h.feedback)&&h.restFeedback==="right"&&workSets(h).every(s=>knownRir(s)&&Number(s.rir)>=2&&Number(s.rir)<=4);
-  if(!block.learning&&block.phase==="build"&&!priorBonus&&!trialAlready&&rated.length>=3&&rated.every(c=>readiness(c,[]).level==="normal")&&p.goal!=="fitness"&&!current.items.some(x=>x.adaptiveMoved)&&current.items.length){
+  const goodHistory=h=>(h.gymId||"main")===gym&&!h.pain&&!h.adapted&&!h.support&&h.complete!==false&&["easy","right"].includes(h.feedback)&&h.restFeedback==="right"&&workSets(h).every(s=>knownRir(s)&&Number(s.rir)>=2&&Number(s.rir)<=4);
+  if(!block.learning&&block.phase==="build"&&!priorBonus&&!trialAlready&&rated.length>=3&&rated.every(c=>readiness(c,[]).level==="normal")&&p.goal!=="fitness"&&removed.length===0&&deferred.length===0&&!current.items.some(x=>x.adaptiveMoved)&&current.items.length){
    const planned=rows.flatMap(r=>r.items),actual=muscleLoad(working);
    const count=(m,items)=>items.reduce((n,x)=>n+(x.muscle===m?x.sets:secondary(x).includes(m)?x.sets*.5:0),0);
    const under=muscles.filter(m=>["develop","priority"].includes(p.muscles[m])&&actual[m].direct+planned.filter(x=>x.muscle===m).reduce((n,x)=>n+x.sets,0)<6&&actual[m].equivalent+count(m,planned)<8&&!block.groups?.[m]?.recurring&&!block.groups?.[m]?.localConcern);
    under.sort((a,b)=>Number(p.muscles[b]==="priority")-Number(p.muscles[a]==="priority")||actual[a].equivalent+count(a,planned)-actual[b].equivalent-count(b,planned));
    outer:for(const m of under){
     const exposures=historical.filter(h=>{const x=library.find(y=>y.id===h.id);return x&&groups(x).includes(m)});
-    if(new Set(exposures.filter(goodHistory).map(h=>h.date)).size<2||exposures.some(h=>h.pain||h.feedback==="too-hard"||h.adapted))continue;
+    if(new Set(exposures.filter(goodHistory).map(h=>h.date)).size<2||exposures.some(h=>h.date>=shiftDate(date,-14)&&(h.pain||h.feedback==="too-hard"||h.adapted)))continue;
+    const comparable=[...new Set(exposures.map(h=>h.id))].map(id=>library.find(x=>x.id===id)).filter(Boolean);
+    if(comparable.some(x=>plateauEvidence(x,history,date,gym,checks).status==="declining"))continue;
     const choices=library.filter(x=>x.muscle===m&&isAccessoryIsolation(x)&&eligible(safe,x)&&!planned.some(y=>y.id===x.id)&&!working.some(h=>h.id===x.id)).sort((a,b)=>rank(p,b)-rank(p,a));
     for(const x of choices){
      if(!healthy(x)||!spaced(x,current)||groups(x).some(g=>rated.some(c=>sorenessRating(c,g)>2)))continue;
@@ -973,8 +976,9 @@ function adaptiveWeek(p,schedule,history=[],checks=[],date,sessions=[],gym="main
    }
   }
  }
- return rows.map(row=>{
-  const forToday=row.date===date;
+ const output=catchUpDay===null?rows:catchup.filter(row=>row.day===catchUpDay).map(row=>({...row,catchup:true}));
+ return output.map(row=>{
+  const forToday=row.date===date||row.catchup===true;
   const items=adaptedPlan(safe,row.day,history,forToday?check:{forecast:true},forToday?recent:[],date,checks,gym,sessions,block,row.items).map(x=>({...x,recoveryReason:x.adaptiveMoved||x.adaptiveBonus?row.items.find(y=>y.adaptiveOrigin===x.adaptiveOrigin)?.recoveryReason||x.recoveryReason:x.recoveryReason,rir:x.adaptiveBonus?Math.max(3,x.rir||3):x.rir}));
   return {...row,items:orderProgramme(p,items)};
  });

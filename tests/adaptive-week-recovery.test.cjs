@@ -1,7 +1,7 @@
 const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict");
 const E=new Function(fs.readFileSync(path.join(__dirname,"../engine.js"),"utf8")+";return Forge")();
 const week="2026-12-07",date=week,zero=Object.fromEntries(E.muscles.map(m=>[m,0]));
-const p={...E.defaults(),experience:"trained",minutes:80,days:[1,2,4,5]};
+const p={...E.defaults(),experience:"experienced",minutes:80,days:[1,2,4,5]};
 const b={phase:"build",learning:false,targets:{},groups:{},trialMuscles:[],effortReady:true,length:5,buildWeeks:1};
 const check=(ratings={},extra={})=>({date,level:"normal",sleep:8,fatigue:"normal",workload:"normal",soreness:Object.values(ratings).some(v=>v>=7)?"high":"low",muscleSoreness:{...zero,...ratings},...extra});
 const plan=(h=[],cs=[],d=date,c=check(),s=[],policy=b,profile=p)=>E.adaptiveWeek(profile,E.effectiveWeek(profile,d),h,cs,d,s,"main",policy,c,[]);
@@ -28,13 +28,22 @@ ok(!plan([],[],date,check({Triceps:8},{fatigue:"high"}))[0].items.some(x=>x.adap
 ok(!plan([],[],date,check({Triceps:8}),[],{...b,phase:"recovery"})[0].items.some(x=>x.adaptiveMoved),"deload no substitution");
 ok(!plan([],[],date,check({Triceps:8}),[],{...b,learning:true,phase:"baseline"}).flatMap(r=>r.items).some(x=>x.adaptiveBonus),"no extra during introduction");
 ok(!base.flatMap(r=>r.items).some(x=>x.adaptiveBonus),"no bonus without feedback");
-const sparse={...E.defaults(),days:[1,3,5],minutes:80,experience:"trained",muscles:Object.fromEntries(E.muscles.map(m=>[m,["Chest","Back","Triceps","Biceps","Shoulders"].includes(m)?"develop":"exclude"]))};
+const sparse={...E.defaults(),days:[1,3,5],minutes:45,experience:"experienced"};
 const old=E.library.find(x=>x.muscle==="Triceps"&&E.isAccessoryIsolation(x)),past=["2026-11-27","2026-12-02"].map(d=>({date:d,id:old.id,gymId:"main",complete:true,feedback:"easy",restFeedback:"right",sets:[{done:true,warm:false,weight:10,reps:12,rir:3}]}));
 const clean=["2026-12-03","2026-12-04","2026-12-05"].map(d=>({...check(),date:d}));
 const bonus=plan(past,clean,date,check(),[],b,sparse),extras=bonus.flatMap(r=>r.items).filter(x=>x.adaptiveBonus);
-ok(extras.length<=1,"one extra set per week maximum");
+ok(extras.length===1,"positive bonus fixture: one additional set actually prescribed");
+ok(extras[0].muscle==="Triceps","underrepresented triceps selected");
 ok(extras.every(x=>x.sets===1&&x.rir>=3),"conservative one-set trial");
 ok(!plan(past,clean,date,check(),[],{...b,trialMuscles:["Chest"]},sparse).flatMap(r=>r.items).some(x=>x.adaptiveBonus),"no stacked volume trials");
 ok(!plan(past,clean,date,check({Triceps:8}),[],b,sparse).flatMap(r=>r.items).some(x=>x.adaptiveBonus),"no bonus on sore day");
-if(extras.length){const x=extras[0],h={...log,id:x.id,adaptiveOrigin:x.adaptiveOrigin,adaptiveBonus:true};ok(!plan([...past,h],clean,date,check(),[],b,sparse).flatMap(r=>r.items).some(y=>y.adaptiveBonus),"bonus ledger prevents repeat")}
+const x=extras[0],h={...log,id:x.id,adaptiveOrigin:x.adaptiveOrigin,adaptiveBonus:true};
+ok(!plan([...past,h],clean,date,check(),[],b,sparse).flatMap(r=>r.items).some(y=>y.adaptiveBonus),"bonus ledger prevents repeat");
+const catchup=E.adaptiveWeek(p,E.effectiveWeek(p,next),[],[],next,[],"main",b,{...check(),date:next},[],1);
+ok(catchup.length===1&&catchup[0].day===1&&catchup[0].items.length>0,"explicit missed-template catch-up remains available");
+const ex={...sparse,muscles:{...sparse.muscles,Triceps:"exclude"}};
+ok(!plan(past,clean,date,check(),[],b,ex).flatMap(r=>r.items).some(y=>y.adaptiveBonus&&y.muscle==="Triceps"),"excluded muscle cannot receive extra work");
+const bad=clean.map((c,i)=>i===0?{...c,muscleSoreness:{...zero,Triceps:5}}:c);
+ok(!plan(past,bad,date,check(),[],b,sparse).flatMap(r=>r.items).some(y=>y.adaptiveBonus&&y.muscle==="Triceps"),"recent local soreness blocks extra set");
+ok(!plan(past,clean,date,check({}, {fatigue:"high"}),[],b,sparse).flatMap(r=>r.items).some(y=>y.adaptiveBonus),"systemic fatigue blocks extra set");
 console.log(n+" adaptive-week checks passed; bonus fixture "+extras.length);
