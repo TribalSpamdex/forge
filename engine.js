@@ -619,8 +619,8 @@ function familiarisation(history=[],date,sessions=[]){
 }
 function mesocycleLength(p){return Number.isInteger(p?.blockLength)&&p.blockLength>=4&&p.blockLength<=8?p.blockLength:p?.experience==="new"?6:5}
 function validPhaseState(v){return v===undefined||!!v&&["baseline","build","hold","recovery","reentry"].includes(v.phase)&&Number.isInteger(v.number)&&v.number>=1&&v.number<=10000&&Number.isInteger(v.week)&&v.week>=1&&v.week<=10000&&validDate(v.phaseStart)&&Number.isInteger(v.activeWeeks)&&v.activeWeeks>=0&&v.activeWeeks<=10000&&(v.lastWeek===null||validDate(v.lastWeek))&&Number.isInteger(v.lastPoor)&&v.lastPoor>=0&&v.lastPoor<=7&&validPhaseEvents(v)&&validCycleFields(v)&&(v.mainLiftStart===undefined||validDate(v.mainLiftStart)&&v.mainLiftStart<=v.cycleStart)}
-function validDoseAnchor(a){return !!a&&a.version===1&&(a.layout===undefined||[2,3].includes(a.layout))&&(a.setBaseline===undefined||a.setBaseline===3)&&validDate(a.from)&&typeof a.signature==="string"&&a.signature.length<=10000&&a.targets&&muscles.every(m=>Number.isInteger(a.targets[m])&&a.targets[m]>=0&&a.targets[m]<=80)&&validPhaseState(a.phaseState)&&(a.volumeTrials===undefined||a.volumeTrials&&validDate(a.volumeTrials.week)&&Array.isArray(a.volumeTrials.muscles)&&a.volumeTrials.muscles.every(m=>muscles.includes(m)))}
-function doseAnchor(p,date,targets=null,policy=null){const c=programmeCoverage(p),anchor={version:1,from:weekStart(date),signature:doseSignature(p),setBaseline:3,layout:3,targets:Object.fromEntries(muscles.map(m=>[m,targets?.[m]??c[m].sets]))};if(policy)anchor.volumeTrials={week:weekStart(date),muscles:policy.trialMuscles||[]};if(policy)anchor.phaseState={cycleVersion:2,cycleStart:policy.cycleStart,mainLiftStart:policy.mainLiftStart,buildWeeks:policy.buildWeeks,recoveryKind:policy.recoveryKind,recoveryWeeks:policy.recoveryWeeks,phase:policy.phase,number:policy.number,week:policy.week,phaseStart:policy.phaseStart,activeWeeks:policy.activeWeeks,lastWeek:policy.lastWeek,lastPoor:policy.lastPoor,outcomes:policy.outcomes.slice(-12),transitions:policy.transitions.slice(-12)};return anchor}
+function validDoseAnchor(a){return !!a&&a.version===1&&(a.layout===undefined||[2,3,4].includes(a.layout))&&(a.setBaseline===undefined||a.setBaseline===3)&&validDate(a.from)&&typeof a.signature==="string"&&a.signature.length<=10000&&a.targets&&muscles.every(m=>Number.isInteger(a.targets[m])&&a.targets[m]>=0&&a.targets[m]<=80)&&validPhaseState(a.phaseState)&&(a.volumeTrials===undefined||a.volumeTrials&&validDate(a.volumeTrials.week)&&Array.isArray(a.volumeTrials.muscles)&&a.volumeTrials.muscles.every(m=>muscles.includes(m)))}
+function doseAnchor(p,date,targets=null,policy=null){const c=programmeCoverage(p),anchor={version:1,from:weekStart(date),signature:doseSignature(p),setBaseline:3,layout:p.days.length===1?4:3,targets:Object.fromEntries(muscles.map(m=>[m,targets?.[m]??c[m].sets]))};if(policy)anchor.volumeTrials={week:weekStart(date),muscles:policy.trialMuscles||[]};if(policy)anchor.phaseState={cycleVersion:2,cycleStart:policy.cycleStart,mainLiftStart:policy.mainLiftStart,buildWeeks:policy.buildWeeks,recoveryKind:policy.recoveryKind,recoveryWeeks:policy.recoveryWeeks,phase:policy.phase,number:policy.number,week:policy.week,phaseStart:policy.phaseStart,activeWeeks:policy.activeWeeks,lastWeek:policy.lastWeek,lastPoor:policy.lastPoor,outcomes:policy.outcomes.slice(-12),transitions:policy.transitions.slice(-12)};return anchor}
 function compactDoseAnchors(sessions){
  if(!Array.isArray(sessions))return sessions;
  const anchors=sessions.flatMap((s,i)=>s?.doseAnchor&&validDate(s.date)&&validDate(s.doseAnchor.from)?[{i,date:s.date,anchor:s.doseAnchor,gym:s.gymId||"main"}]:[]);
@@ -675,12 +675,14 @@ function periodisation(history=[],checks=[],date,sessions=[],p=null,gym="main",d
  for(const c of checkDays.values())if(weeks.has(weekStart(c.date)))ensure(weekStart(c.date)).checks.push(c);
  const sessionDays=new Map();for(const s of sessions)if(s&&validDate(s.date)&&s.date<start&&(gym===null||(s.gymId||"main")===gym)&&Number(s.sets)>0)sessionDays.set(s.date,s);
  for(const s of sessionDays.values())if(weeks.has(weekStart(s.date)))ensure(weekStart(s.date)).sessions.push(s);
- const baseline=p?(details?doseAnchor(p,date):{signature:doseSignature(p),setBaseline:3,layout:3,targets:{}}):null;
+ const baseline=p?(details?doseAnchor(p,date):{signature:doseSignature(p),setBaseline:3,layout:p.days.length===1?4:3,targets:{}}):null;
  const anchors=sessions.filter(s=>s&&s.date<date&&(gym===null||(s.gymId||"main")===gym)&&validDoseAnchor(s.doseAnchor)&&s.doseAnchor.signature===baseline?.signature&&s.doseAnchor.from<=weekStart(s.date)).sort((a,b)=>a.date.localeCompare(b.date)||JSON.stringify(a.doseAnchor).localeCompare(JSON.stringify(b.doseAnchor)));
  const savedAnchor=anchors.at(-1)?.doseAnchor;
- const legacyCoverage=details&&savedAnchor&&savedAnchor.layout!==3
+ // Layout 4 changes single-day coverage. On one day the old layout 3 used the layout 2 split.
+ const legacySingleDay=savedAnchor?.layout===3&&p?.days.length===1;
+ const legacyCoverage=details&&savedAnchor&&(legacySingleDay||!savedAnchor.layout||savedAnchor.layout===2)
   ?programmeCoverage({...p,legacySetBaseline:savedAnchor.setBaseline!==3},
-    savedAnchor.layout===2?(profile,day)=>plan(profile,day,2):previousPlan)
+    savedAnchor.layout===2||legacySingleDay?(profile,day)=>plan(profile,day,2):previousPlan)
   :null;
  const anchor=savedAnchor?{...savedAnchor,targets:Object.fromEntries(muscles.map(m=>{
   const saved=savedAnchor.targets[m],standard=baseline.targets[m];
