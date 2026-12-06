@@ -5,6 +5,25 @@ const root=path.resolve(__dirname,'..'),server=http.createServer((req,res)=>{try
  const page=await browser.newPage({viewport:{width:393,height:852}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:'+server.address().port);
  await page.clock.setFixedTime(new Date('2026-12-07T12:00:00Z'));
  await page.evaluate(()=>{state=initial();p().name='70 minute five-day audit';p().minutes=70;p().days=[1,2,3,4,5];p().goal='muscle';p().experience='experienced';for(const m of ['Quadriceps','Hamstrings','Glutes','Calves'])p().muscles[m]='exclude';state.walkthroughOnLaunch=false;state.checkins=[{date:today(),sleep:8,fatigue:'normal',workload:'normal',soreness:'low',ill:false,level:'normal',detailed:true,muscleSoreness:Object.fromEntries(E.muscles.map(m=>[m,0]))}];save();go('Train')});
+ assert(await page.evaluate(()=>{
+  const dates=['2026-12-07','2026-12-08','2026-12-09','2026-12-10','2026-12-11'];
+  const ids=dates.map(date=>calendarPreview(date).entries.map(x=>x.id)),all=ids.flat();
+  const next=dates.map(date=>calendarPreview(calendarShift(date,7)).entries.map(x=>x.id));
+  return new Set(all).size===all.length&&JSON.stringify(ids)===JSON.stringify(next)
+    &&calendarPreview('2026-12-10').entries.some(x=>x.muscle==='Chest'&&x.equipment==='Dumbbells');
+ }));
+ assert(await page.evaluate(()=>{
+  const date='2026-12-10',previous='seated-chest-press',kept='converging-chest-press';
+  const before=calendarPreview(date).entries;
+  if(!before.some(x=>x.weeklyTemplateId===previous)||before.some(x=>x.id===kept))return false;
+  state.exerciseChoices=[{gym:'main',day:4,from:previous,kept}];
+  const migrated=calendarPreview(date).entries.some(x=>x.id===kept&&x.keptSwap&&x.baseId===previous);
+  state.exerciseChoices=[];
+  setDateSwap(date,'coach',previous,kept);
+  const temporary=calendarPreview(date).entries.some(x=>x.id===kept&&x.baseId===previous);
+  state.calendarSwaps=[];
+  return migrated&&temporary;
+ }));
  assert(await page.evaluate(()=>{const plans=p().days.map(d=>currentPlan(d));return plans.every(xs=>xs.length>=4&&xs.every(x=>x.sets===3&&!x.support)&&!(xs.some(x=>x.muscle==="Chest")&&xs.some(x=>x.muscle==="Back")))&&plans.flat().filter(x=>x.muscle==="Chest"||x.muscle==="Back").reduce((n,x)=>n+x.sets,0)===30&&plans.flat().filter(x=>x.muscle==="Forearms").reduce((n,x)=>n+x.sets,0)===3}));await page.evaluate(()=>startToday());assert(await page.evaluate(()=>state.draft.entries.length>=5&&state.draft.entries.reduce((n,x)=>n+x.sets.filter(s=>!s.warm).length,0)>=15));assert(await page.evaluate(()=>p().minutes===70&&draftDuration().cardio===30&&draftDuration().total===draftDuration().strength+30));assert(await page.evaluate(()=>validBackup(state)));
  for(const width of [320,393]){await page.setViewportSize({width,height:852});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))}await page.reload();assert(await page.evaluate(()=>p().days.length===5&&state.draft.entries.length>=5));
  await page.clock.setFixedTime(new Date('2026-12-14T12:00:00Z'));

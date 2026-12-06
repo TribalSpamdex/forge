@@ -20,7 +20,7 @@ const profiles = [
 const exercises = new Map(E.library.map(x => [x.id, x]));
 const zero = Object.fromEntries(E.muscles.map(m => [m,0]));
 const counts = () => ({users:0,userDays:0,strengthSessions:0,workingSets:0,cardioSessions:0,missed:0,severeDays:0,phaseReviews:0,
-  engineWorkouts:0,loadChecks:0,deloads:0,trialChecks:0,checkpoints:0,storageChecks:0,maxProfileCharacters:0,assertions:0});
+  engineWorkouts:0,loadChecks:0,deloads:0,trialChecks:0,checkpoints:0,storageChecks:0,weeklyVariationChecks:0,maxProfileCharacters:0,assertions:0});
 function add(total, row) {
   for (const key of Object.keys(total)) total[key] = key==='maxProfileCharacters'?Math.max(total[key],row[key]):total[key]+row[key];
 }
@@ -76,7 +76,18 @@ function simulate(user, returnRecords=false) {
         stats.deloads+=recent.length;
       }
       check(new Set(policy.transitions.map(x=>x.effective+' '+x.to+' '+x.from)).size===policy.transitions.length,'repeated phase transition',i);
-      weeklyPlans=new Map(p.days.map(d=>[d,E.plan(p,d)]));
+      weeklyPlans=new Map(E.weeklyPlan(p).map(row=>[row.day,row.items]));
+      const used=new Set([...weeklyPlans.values()].flat().map(x=>x.id)),seen=new Set();
+      for(const items of weeklyPlans.values())for(const [j,x] of items.entries()){
+        if(seen.has(x.id)){
+          const unused=E.library.some(y=>!used.has(y.id)&&y.muscle===x.muscle&&y.pattern===x.pattern&&E.eligible(p,y)
+            &&E.repRange(p,y).join()===E.repRange(p,x).join()
+            &&E.sessionDuration(items.map((entry,k)=>k===j?{...x,...y}:entry)).strength<=p.minutes);
+          check(!unused,'repeated exercise despite a suitable unused variation',i);
+        }
+        seen.add(x.id);
+      }
+      stats.weeklyVariationChecks++;
       schedule=E.effectiveWeek(p,date);
       testDay=p.days[Math.floor(roll()*p.days.length)];
       missedThisWeek=false;
