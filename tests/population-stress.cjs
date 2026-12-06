@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { Worker, isMainThread, parentPort, workerData } = require('node:worker_threads');
+const logTrainingWeek = require('./logged-training-week.cjs');
 const E = new Function(fs.readFileSync(path.join(__dirname, '../engine.js'), 'utf8') + ';return Forge')();
 
 // One independent week per seeded profile. The separate annual test exercises history and adaptation.
@@ -53,22 +54,27 @@ function simulate(id, totals) {
     else totals.empty++;
     totals.minutes += minutes;
   }
+  if (workerData.logWeek) logTrainingWeek(E, profile, id, totals);
   totals.users++;
 }
 
 if (!isMainThread) {
   const totals = { users: 0, sessions: 0, empty: 0, sets: 0, minutes: 0 };
+  if (workerData.logWeek) Object.assign(totals, {
+    strengthSessions: 0, loggedSets: 0, strengthMinutes: 0, cardioSessions: 0, cardioMinutes: 0, userChoice: 0
+  });
   for (let id = workerData.start; id < workerData.users; id += workerData.workers) {
     try { simulate(id, totals); }
     catch (error) { throw new Error('Profile seed ' + id + ': ' + error.message, { cause: error }); }
   }
   parentPort.postMessage(totals);
 } else {
+  const logWeek = process.argv.includes('--log-week');
   const users = Number(process.env.FORGE_USERS || 100000);
   const workers = Math.min(users, Number(process.env.FORGE_STRESS_WORKERS || 3));
   assert(Number.isSafeInteger(users) && users > 0 && Number.isSafeInteger(workers) && workers > 0);
   const runs = Array.from({ length: workers }, (_, start) => new Promise((resolve, reject) => {
-    const worker = new Worker(__filename, { workerData: { start, workers, users } });
+    const worker = new Worker(__filename, { workerData: { start, workers, users, logWeek } });
     worker.once('message', resolve);
     worker.once('error', reject);
     worker.once('exit', code => { if (code) reject(Error('Worker exited with code ' + code)); });
@@ -76,6 +82,7 @@ if (!isMainThread) {
   Promise.all(runs).then(rows => {
     const total = Object.fromEntries(Object.keys(rows[0]).map(key => [key, rows.reduce((n, r) => n + r[key], 0)]));
     assert.equal(total.users, users);
+    if (logWeek) total.simulatedHours = (total.strengthMinutes + total.cardioMinutes) / 60;
     console.log(JSON.stringify({ version: E.version, ...total, plannedStrengthHours: total.minutes / 60 }, null, 2));
   }).catch(error => { console.error(error); process.exitCode = 1; });
 }
