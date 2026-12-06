@@ -685,6 +685,11 @@ function reviewedWeek(p,history,checks,date,sessions=[],gym=null,policy=null){
   const oldHistory=history.filter(h=>h?.date<boundary),intro=familiarisation(oldHistory,boundary);
   const recent=oldHistory.filter(h=>h.date>=shiftDate(boundary,-56)).sort((a,b)=>a.date.localeCompare(b.date)),oldChecks=checks.filter(c=>c.date<boundary);
   const byId=new Map();for(const h of recent){if(!byId.has(h.id))byId.set(h.id,[]);byId.get(h.id).push(h)}
+  const retained=new Map();
+  for(const h of oldHistory.slice().sort((a,b)=>a.date.localeCompare(b.date))){
+   if((h.gymId||"main")!==(gym||"main")||!h.cycleSlot||h.complete===false||h.pain||h.support||h.adapted||!workSets(h).length)continue;
+   retained.set(h.cycleSlot,h.id);
+  }
   const scores=learnedPreferences(p,oldHistory,boundary,gym,sessions.filter(s=>s?.date<boundary));
   const used=new Set(rows.flatMap(r=>r.items.map(x=>x.id)));
   const signals=new Map();
@@ -694,14 +699,21 @@ function reviewedWeek(p,history,checks,date,sessions=[],gym=null,policy=null){
   };
   for(const row of rows)for(let i=0;i<row.items.length;i++){
    const x=row.items[i];
-   if(!isolation(x)||isMainLift(x)||p.preferred.includes(x.id)||review(x)?.status!=="consider-alternative")continue;
-   const choices=library.filter(y=>y.id!==x.id&&y.muscle===x.muscle&&y.pattern===x.pattern&&isolation(y)&&eligible(p,y)&&!used.has(y.id)&&review(y)?.status!=="consider-alternative")
-    .sort((a,b)=>Number(b.movement===x.movement)-Number(a.movement===x.movement)||rank({...p,learnedScores:scores},b)-rank({...p,learnedScores:scores},a));
-   for(const y of choices){
-    const [min,max]=repRange(p,y),replacement={...x,...y,min,max,sets:x.sets,weeklyTemplateId:x.weeklyTemplateId||x.id,cycleReview:true};
-    if(sessionDuration(row.items.map((v,j)=>j===i?replacement:v)).strength>Number(p.minutes))continue;
-    row.items[i]=replacement;used.add(y.id);break;
+   if(!isolation(x)||isMainLift(x)||p.preferred.includes(x.id))continue;
+   const slot=row.day+":"+x.id;
+   const compatible=y=>y&&y.muscle===x.muscle&&y.pattern===x.pattern&&isolation(y)&&eligible(p,y)&&(y.id===x.id||!used.has(y.id));
+   const prescription=y=>{const [min,max]=repRange(p,y);return {...x,...y,min,max,sets:x.sets,weeklyTemplateId:x.weeklyTemplateId||x.id,cycleReview:true,cycleSlot:slot}};
+   const fits=y=>sessionDuration(row.items.map((v,j)=>j===i?prescription(y):v)).strength<=Number(p.minutes);
+   const saved=library.find(y=>y.id===retained.get(slot));
+   const prior=compatible(saved)&&fits(saved)?saved:x;
+   let selected=prior;
+   if(review(prior)?.status==="consider-alternative"){
+    const choices=library.filter(y=>y.id!==prior.id&&compatible(y)&&fits(y)&&review(y)?.status!=="consider-alternative")
+     .sort((a,b)=>Number(b.movement===prior.movement)-Number(a.movement===prior.movement)||rank({...p,learnedScores:scores},b)-rank({...p,learnedScores:scores},a));
+    if(choices.length)selected=choices[0];
    }
+   if(selected.id!==x.id||saved){row.items[i]=prescription(selected);used.add(selected.id)}
+
   }
  }
  return rows.map(row=>({...row,items:row.items.map(x=>({...x,volumeTrial:(block.trialMuscles||[]).includes(x.muscle)}))}));

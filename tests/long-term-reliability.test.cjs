@@ -72,3 +72,18 @@ const heavy=check(date,{}, {workload:"heavy"});
 ok(E.readiness(heavy,[{level:"reduced"},{level:"rest"},{level:"reduced"}]).level==="normal","Heavy work alone cannot latch poor recovery indefinitely");
 ok(E.readiness({...heavy,sleep:5},[{level:"reduced"},{level:"reduced"}]).level==="reduced","Heavy work plus current poor sleep remains reduced");
 console.log(n+" long-term reliability checks passed, including actual bonus promotion, recovery, cardio and migration");
+
+// A successful replacement must not disappear when the original exercise ages
+// out of the 56-day effectiveness window. Manual or transient substitutions
+// never write this metadata.
+const rollover={...p,days:[1,3,5],minutes:90,muscles:Object.fromEntries(E.muscles.map(m=>[m,["Biceps","Triceps"].includes(m)?"develop":"exclude"]))};
+const basePolicy={phase:"build",learning:false,targets:{},groups:{},trialMuscles:[],mainLiftStart:"2026-01-12",cycleStart:"2026-01-12"};
+const baseline=E.reviewedPlan(rollover,1,[],[],"2026-01-12",[],"main",basePolicy),original=baseline.find(E.isAccessoryIsolation);
+const reserved=new Set(rollover.days.flatMap(d=>E.reviewedPlan(rollover,d,[],[],"2026-01-12",[],"main",basePolicy).map(x=>x.id)));
+const alternative=E.library.find(x=>E.isAccessoryIsolation(x)&&x.muscle===original.muscle&&x.pattern===original.pattern&&E.eligible(rollover,x)&&!reserved.has(x.id));
+const laterPolicy={...basePolicy,cycleStart:"2026-08-03"},stableHistory=[{id:alternative.id,date:"2026-05-04",gymId:"main",cycleSlot:"1:"+original.id,complete:true,feedback:"right",sets:[{done:true,warm:false,weight:20,reps:12,rir:3}]}];
+const later=E.reviewedPlan(rollover,1,stableHistory,[],"2026-08-03",[],"main",laterPolicy);
+ok(later.some(x=>x.id===alternative.id&&x.cycleReview&&x.cycleSlot==="1:"+original.id),"Completed isolation variant survives later blocks and stale original observations");
+ok(!E.reviewedPlan(rollover,1,stableHistory,[],"2026-08-03",[],"other",laterPolicy).some(x=>x.id===alternative.id),"Cycle exercise memory is gym-specific");
+ok(E.reviewedPlan({...rollover,preferred:[original.id]},1,stableHistory,[],"2026-08-03",[],"main",laterPolicy).some(x=>x.id===original.id),"Explicit preferred lift overrides automatic cycle memory");
+console.log(n+" long-term reliability checks including retained cycle variants passed");

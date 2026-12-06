@@ -57,7 +57,7 @@ for(const sc of scenarios.filter(s=>!selected||s.name===selected)){
   for(const x of r.items){
    const prior=history.filter(h=>h.id===x.id&&h.gymId===gym&&!h.adapted).at(-1),old=prior?.sets?.[0],weight=Math.max(5,Math.min(80,Number(old?.weight||10)+(i%31===0?1:0))),reps=Math.max(x.min,Math.min(x.max,(old?.reps||x.min)+(i%3===0?1:0))),rir=x.adapted?Math.max(4,x.rir||4):Math.max(1,x.rir||3);
    const n=x.sets;sets+=n;
-   history.push({date,id:x.id,gymId:gym,complete:true,adapted:!!x.adapted,adaptiveOrigin:x.adaptiveOrigin,adaptiveBonus:x.adaptiveBonus===true||undefined,feedback:systemic?"too-hard":i%4===0?"easy":"right",restFeedback:"right",pump:"mild",burn:"mild",prescribedSets:n,sets:Array.from({length:n},()=>({done:true,warm:false,weight,reps,rir}))});
+   history.push({date,id:x.id,gymId:gym,complete:true,adapted:!!x.adapted,adaptiveOrigin:x.adaptiveOrigin,adaptiveBonus:x.adaptiveBonus===true||undefined,cycleSlot:!x.adaptiveMoved&&x.cycleReview?x.cycleSlot:undefined,feedback:systemic?"too-hard":i%4===0?"easy":"right",restFeedback:"right",pump:"mild",burn:"mild",prescribedSets:n,sets:Array.from({length:n},()=>({done:true,warm:false,weight,reps,rir}))});
   }
   sessions.push({date,gymId:gym,kind:"planned",day:r.day,sets,complete:true,doseAnchor:anchor,review:{effort:systemic?"hard":"right",feeling:systemic?"exhausted":"okay"}});
   sessions=E.compactDoseAnchors(sessions);
