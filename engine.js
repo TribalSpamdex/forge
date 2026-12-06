@@ -446,11 +446,23 @@ function cardioBaseline(history=[],date){
  const days=new Set(recent.filter(good).map(h=>h.date)).size;
  return {elapsed,days,learning:elapsed<knowledge.cardio.baselineDays||days<knowledge.cardio.baselineSessions};
 }
+function cardioRecoveryGuard(check={},type=null,forecast=false){
+ if(forecast)return {allowed:true,note:""};
+ if(readiness(check).level==="rest")return {allowed:false,note:"Rest recommended today. No cardio prescribed while unwell or extremely sore."};
+ const lower=["Quadriceps","Hamstrings","Glutes","Calves"];
+ const upper=["Chest","Back","Shoulders","Biceps","Triceps","Forearms"];
+ const loaded=type==="Rowing"?[...lower,...upper,"Core"]:type==="Swimming"?[...lower,...upper,"Core"]:type==="Cross trainer"?[...lower,"Shoulders","Triceps","Back"]:type==="Other"?[...lower,...upper,"Core"]:lower;
+ const sore=loaded.filter(m=>sorenessRating(check,m)>=7);
+ return sore.length?{allowed:false,note:"No prescribed "+(type||"cardio")+" today: severe soreness in "+sore.join(", ")+". Reassess recovery; do not force the session."}:{allowed:true,note:""};
+}
 function cardio(p,recovery,history=[],day=1,lower=false,ctx={}){
  if(missedTrainingDay(ctx.weekSchedule,ctx.planDate||ctx.date))return missedDayCardio();
+ const clearance=cardioRecoveryGuard(ctx.check||{},null,ctx.forecast);
+ if(!clearance.allowed)return {type:null,minutes:0,effort:"easy",setting:"",note:clearance.note};
  if(p.cardioMode==="custom"){
-  const choices=Array.isArray(p.customCardio)?p.customCardio:[],x=choices.find(x=>cardioModes.some(m=>m.type===x.type)&&Number.isInteger(x.minutes)&&x.minutes>=1&&x.minutes<=120);
-  return x?{type:x.type,minutes:x.minutes,format:"steady",effort:"moderate",setting:"Choose your own pace, speed and resistance.",note:"Your saved custom cardio. The coach does not adjust this activity or duration.",custom:true}:{type:null,minutes:0,effort:"easy",setting:"",note:"Choose your custom cardio in Programme setup."};
+  const choices=Array.isArray(p.customCardio)?p.customCardio:[],x=choices.find(x=>cardioModes.some(m=>m.type===x.type)&&Number.isInteger(x.minutes)&&x.minutes>=1&&x.minutes<=120&&cardioRecoveryGuard(ctx.check||{},x.type,ctx.forecast).allowed);
+  const easy=!ctx.forecast&&(recovery==="poor"||readiness(ctx.check||{}).level!=="normal"||sorenessPeak(ctx.check)>=4);
+  return x?{type:x.type,minutes:x.minutes,format:easy?"recovery":"steady",effort:easy?"easy":"moderate",setting:easy?"Keep the session very easy; stop sooner if recovery requires it.":"Choose your own pace, speed and resistance.",note:easy?"Your saved duration remains the target, but poor recovery takes priority.":"Your saved custom cardio.",custom:true}:{type:null,minutes:0,effort:"easy",setting:"",note:choices.length?"No saved custom cardio suits today's recovery. Rest or choose another suitable activity.":"Choose your custom cardio in Programme setup."};
  }
  const available=Array.isArray(p.cardioEquipment)?p.cardioEquipment:defaultCardioModes;
  const target=Math.max(0,Math.min(120,Math.floor(Number(p.cardio)||0))),date=ctx.date;
@@ -470,7 +482,7 @@ function cardio(p,recovery,history=[],day=1,lower=false,ctx={}){
  const poor=(!ctx.forecast&&sorenessPeak(check)>=4)||recovery==="poor"||check.ill||check.manualPoor||check.fatigue==="high"||check.soreness==="high"||check.workload==="heavy";
  const manual=p.work==="manual"&&check.workload!=="light";
  const easy=poor||lower||manual||check.coachCardioEasy||recentExhausted||recentHard||ctx.forecast&&p.work==="manual";
- let pool=cardioModes.filter(x=>available.includes(x.type)&&(!easy||x.low)&&(p.experience!=="new"||x.type!=="Treadmill running"));
+ let pool=cardioModes.filter(x=>available.includes(x.type)&&cardioRecoveryGuard(check,x.type,ctx.forecast).allowed&&(!easy||x.low)&&(p.experience!=="new"||x.type!=="Treadmill running"));
  if(check.ill||!pool.length||target===0)return {type:null,minutes:0,effort:"easy",setting:"",note:check.ill?"Rest while unwell.":target===0?"Cardio disabled.":"No suitable cardio available for current recovery. Rest or adjust settings."};
  const local=history.filter(h=>!date||h.date<date).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
  const start=(day+6)%7,last4=local.slice(-4),score=x=>(x.type===local.at(-1)?.type?14:0)+last4.filter(h=>h.type===x.type).length*3+(cardioModes.indexOf(x)-start+cardioModes.length)%cardioModes.length;
@@ -645,10 +657,12 @@ function reviewedWeek(p,history,checks,date,sessions=[],gym=null,policy=null){
  const boundary=block.cycleStart;
  if(hasBlock&&validDate(boundary)&&boundary>start&&boundary<=date){
   const before=history.filter(h=>h?.date<boundary&&h.date>=shiftDate(boundary,-56)).sort((a,b)=>a.date.localeCompare(b.date));
-  const scores=learnedPreferences(p,history.filter(h=>h?.date<boundary),boundary,gym,sessions.filter(s=>s?.date<boundary));
-  for(const x of library.filter(x=>isolation(x)&&eligible(p,x)&&!p.preferred.includes(x.id))){
+  const oldHistory=history.filter(h=>h?.date<boundary),intro=familiarisation(oldHistory,boundary);
+  const scores=learnedPreferences(p,oldHistory,boundary,gym,sessions.filter(s=>s?.date<boundary)),oldChecks=checks.filter(c=>c.date<boundary);
+  const byId=new Map();for(const h of before){if(!byId.has(h.id))byId.set(h.id,[]);byId.get(h.id).push(h)}
+  for(const x of library.filter(x=>isolation(x)&&eligible(p,x)&&!p.preferred.includes(x.id)&&byId.has(x.id))){
    if(Object.hasOwn(scores,x.id))learnedScores[x.id]=scores[x.id];
-   const signal=exerciseSensation(x,before.filter(h=>h.id===x.id),boundary,gym,undefined,familiarisation(history.filter(h=>h.date<boundary),boundary),{checks:checks.filter(c=>c.date<boundary),phase:"build"});
+   const signal=exerciseSensation(x,byId.get(x.id),boundary,gym,undefined,intro,{checks:oldChecks,phase:"build"});
    if(signal.status==="consider-alternative")learnedScores[x.id]=-5;
   }
  }
@@ -1088,6 +1102,17 @@ function adaptiveWeek(p,schedule,history=[],checks=[],date,sessions=[],gym="main
   }
  }
  const output=catchUpDay===null?rows:catchup.filter(row=>row.day===catchUpDay).map(row=>({...row,catchup:true}));
+ // A changed gym, unavailable exercise or custom session may change origin IDs.
+ // Actual logged sets always consume the week's dose, even if a slot was renamed.
+ // One earned extra set is separate from the normal allocated target.
+ const actual=muscleLoad(working),baseItems=base.flatMap(r=>r.items);
+ const remaining=Object.fromEntries(muscles.map(m=>[m,Math.max(0,baseItems.filter(x=>x.muscle===m).reduce((n,x)=>n+x.sets,0)+(working.some(h=>h.adaptiveBonus===true&&library.find(x=>x.id===h.id)?.muscle===m)||output.some(r=>r.items.some(x=>x.muscle===m&&x.adaptiveBonus))?1:0)-actual[m].direct)]));
+ for(const row of output.sort((a,b)=>a.date.localeCompare(b.date))){
+  row.items=row.items.flatMap(x=>{
+   const sets=Math.min(x.sets,remaining[x.muscle]);remaining[x.muscle]-=sets;
+   return sets>0?[sets===x.sets?x:{...x,sets,adaptiveMoved:true,recoveryReason:"Adjusted remaining weekly dose to account for working sets already logged."}]:[];
+  });
+ }
  return output.map(row=>{
   const forToday=row.date===date||row.catchup===true;
   const items=adaptedPlan(safe,row.day,history,forToday?check:{forecast:true},forToday?recent:[],date,checks,gym,sessions,block,row.items).map(x=>({...x,recoveryReason:(x.adaptiveMoved||x.adaptiveBonus)&&!x.adapted?row.items.find(y=>y.adaptiveOrigin===x.adaptiveOrigin)?.recoveryReason||x.recoveryReason:x.recoveryReason,rir:x.adaptiveBonus?Math.max(3,x.rir||3):x.rir}));
@@ -1766,5 +1791,5 @@ function sessionDuration(entries=[],cardio=null){
  return {strength,cardio:aerobic,total:strength+aerobic};
 }
 
-return {coverageReport,adaptiveWeek,retiredExercise,isMainLift,isAccessoryIsolation,compatibleTrial,exerciseSlotChoice,validExerciseChoices,recordExerciseTrial,sorenessPrescription,blockOutcome,trainingAssessment,redistributeFrequency,familiarisation,mesocycleLength,validCycleSettings,periodisation,spacingEvidence,effortPolicy,doseAnchor,validDoseAnchor,compactDoseAnchors,doseRecords,version:FORGE_ENGINE_VERSION,missedTrainingDay,missedDayCardio,validDate,replanMissedWeek,missedReasons,missedFlex,validWeekSchedule,effectiveWeek,completedTemplateDays,missedWorkoutPlan,missedRecovery,knowledge,decisionGuard,guardedLoad,guardedLive,bodyComposition,muscleDevelopment,coachPrompt,promptCheck,promptAnswers,plateauEvidence,cardioTrend,longTermProfile,profileSummary,cardioBaseline,cardioFormats,sorenessTrends,sessionDuration,customReviewSignal,muscleInsight,coachingQuestion,library,muscles,validSorenessRatings,sorenessRating,sorenessPeak,exerciseSoreness,equipment,defaults,eligible,plan,weeklyPlan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,allocateDose,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,sensationOptions,exerciseSensation,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,recentSessionFeedback,catchUp,coachingReport,coachAnswer};
+return {coverageReport,cardioRecoveryGuard,adaptiveWeek,retiredExercise,isMainLift,isAccessoryIsolation,compatibleTrial,exerciseSlotChoice,validExerciseChoices,recordExerciseTrial,sorenessPrescription,blockOutcome,trainingAssessment,redistributeFrequency,familiarisation,mesocycleLength,validCycleSettings,periodisation,spacingEvidence,effortPolicy,doseAnchor,validDoseAnchor,compactDoseAnchors,doseRecords,version:FORGE_ENGINE_VERSION,missedTrainingDay,missedDayCardio,validDate,replanMissedWeek,missedReasons,missedFlex,validWeekSchedule,effectiveWeek,completedTemplateDays,missedWorkoutPlan,missedRecovery,knowledge,decisionGuard,guardedLoad,guardedLive,bodyComposition,muscleDevelopment,coachPrompt,promptCheck,promptAnswers,plateauEvidence,cardioTrend,longTermProfile,profileSummary,cardioBaseline,cardioFormats,sorenessTrends,sessionDuration,customReviewSignal,muscleInsight,coachingQuestion,library,muscles,validSorenessRatings,sorenessRating,sorenessPeak,exerciseSoreness,equipment,defaults,eligible,plan,weeklyPlan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,allocateDose,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,sensationOptions,exerciseSensation,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,recentSessionFeedback,catchUp,coachingReport,coachAnswer};
 })();
