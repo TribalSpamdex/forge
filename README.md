@@ -1,4 +1,4 @@
-# FORGE 1.18.0
+# FORGE 1.19.0
 
 Independent, local fitness coaching app. Open `index.html` through a web server; GitHub Pages serves the installable app at https://tribalspamdex.github.io/forge/.
 
@@ -71,3 +71,5 @@ V1.17.0 opens the published FUEL meal planner inside FORGE from the header. FUEL
 V1.17.1 applies same-day pain and return decisions immediately when recommending a starting load. Partner imports remember both athletes’ latest accepted updates after the 40-receipt history rolls over. Restricted training splits redistribute existing exercises across empty days, and single-day mixed plans include lower-body work.
 
 V1.18.0 adds adaptive weekly recovery: safely move or substitute exercises when a working muscle is severely sore; recheck postponed work on subsequent training days; keep logged origin identities to avoid repeat work; allow one bounded extra set per week for a consistently recovered, underrepresented muscle with positive training evidence. Local and systemic recovery remain distinct. [Release checks and limitations](docs/RELEASE_1.18.0.md).
+
+V1.19.0 improves long-term coaching reliability: coverage-aware weekly programming, retained successful extra-set trials, persistent local-soreness dose review, safe cardio in every prescribed mode, stable compound lifts with selective isolation review at block boundaries, and global athlete periodisation across equipment and gym changes. Existing records and deliberate dose reductions remain compatible. [Release checks](docs/RELEASE_1.19.0.md).

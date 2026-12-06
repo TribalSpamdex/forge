@@ -12,7 +12,7 @@ for(const minutes of [40,45,70])for(const legs of [true,false]){
  const p=profile(minutes,legs),plans=p.days.map(d=>E.plan(p,d)),all=plans.flat();
  assert.equal(new Set(all.map(x=>x.id)).size,all.length,'The full week uses each exercise once');
  assert(plans.every(xs=>xs.length>=(minutes>=70?4:3)),'Five days have substantive sessions');
- assert(all.every(x=>x.sets===3&&!x.support));
+ assert(all.every(x=>!x.support&&(x.sets===3||((x.coverageStarter||x.coverageTradeoff)&&x.sets>=1&&x.sets<3))),"Only explicit coverage repair can change the normal three-set starting block");
  assert(sets(all,'Chest')>=12&&sets(all,'Back')>=12);
  assert(sets(all,'Forearms')<=3,'Standard wrist volume is one accessory block');
  for(const m of ['Chest','Back'])assert.equal(plans.filter(xs=>xs.some(x=>x.muscle===m)).length,2);
