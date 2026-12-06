@@ -1,4 +1,4 @@
-# FORGE 1.17.0
+# FORGE 1.17.1
 
 Independent, local fitness coaching app. Open `index.html` through a web server; GitHub Pages serves the installable app at https://tribalspamdex.github.io/forge/.
 
@@ -67,3 +67,5 @@ V1.16.0 uses distinct exercise variations across the coach-planned week wherever
 V1.16.1 labels the primary muscle group beside each exercise in the daily plan, calendar preview and active workout.
 
 V1.17.0 opens the published FUEL meal planner inside FORGE from the header. FUEL keeps its existing recipes and its own saved meal plan.
+
+V1.17.1 applies same-day pain and return decisions immediately when recommending a starting load. Partner imports remember both athletes’ latest accepted updates after the 40-receipt history rolls over. Restricted training splits redistribute existing exercises across empty days, and single-day mixed plans include lower-body work.

@@ -24,6 +24,14 @@ const row=(d,weight=25,extra={})=>({id:x.id,date:d,gymId:'main',sets:[0,1].map((
 const hist=[row('2026-11-20'),row('2026-11-27')],ctx={date,p,gym:'main',history:hist,check:{},checks:[],sessions:[]};
 test('future load cannot overwrite valid current baseline',()=>{const history=[...hist,row('2026-12-04',90)];const t=E.guardedLoad(x,history,2,'good',{...ctx,history});assert.equal(t.weight,25);assert.equal(t.suggested,E.guardedLoad(x,hist,2,'good',ctx).suggested)});
 test('foreign machine cannot supply the next load',()=>{const history=[...hist,row('2026-12-02',70,{gymId:'other'})];const t=E.guardedLoad(x,history,2,'good',{...ctx,history});assert.equal(t.weight,25);assert.equal(t.suggested,E.guardedLoad(x,hist,2,'good',ctx).suggested)});
+test('same-day pain and return events take effect immediately at every gym',()=>{
+ const advice=events=>{const history=[...hist,...events];return E.guardedLoad(x,history,1,'good',{...ctx,history})};
+ const pain=row(date,70,{gymId:'other',pain:true}),clear={id:x.id,date,cleared:true,sets:[]};
+ const paused=advice([pain]);assert.equal(paused.status,'pain');assert.equal(paused.weight,null);
+ const resumed=advice([pain,clear,row(date,90)]);assert.equal(resumed.status,'baseline');assert.equal(resumed.weight,null);assert.equal(resumed.suggested,null);
+ assert.equal(advice([clear,pain]).status,'pain');
+ assert.equal(advice([row(date,90)]).weight,25);
+});
 test('unordered history produces chronological baseline',()=>{const history=[row('2026-11-20',20),row('2026-11-27'),row('2026-11-10',15)];assert.equal(E.guardedLoad(x,history,2,'good',{...ctx,history}).weight,25)});
 for(const bad of [{rir:100},{reps:Infinity},{weight:Infinity},{reps:15.5}])test('malformed progression evidence '+JSON.stringify(bad),()=>{const history=hist.map(h=>({...h,sets:h.sets.map(s=>({...s,...bad}))}));assert(!E.decisionGuard(x,{...ctx,history}).allowIncrease)});
 test('live text cannot recommend progression without evidence',()=>{const live={...x,sets:[{done:true,warm:false,weight:25,reps:15,rir:4},{done:false,warm:false}]};const result=E.guardedLive(live,1,{...ctx,history:[]});assert(!/consider a small increase/i.test(result.note))});

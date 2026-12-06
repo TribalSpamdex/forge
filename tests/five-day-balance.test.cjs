@@ -85,3 +85,11 @@ tight.equipment=['Machine'];
 tight.excluded=E.library.filter(x=>x.muscle==='Chest'&&x.id!==press).map(x=>x.id);
 assert(tight.days.every(day=>E.plan(tight,day).some(x=>x.id===press)),'An equipped exercise stays available when there is only one option');
 console.log('PASS weekly variants include dumbbells and flys, preserve preferred lifts, and fall back when the gym has only one suitable exercise');
+
+const once=profile(70,true,[1]),single=E.plan(once,1);
+assert(single.some(x=>x.pattern==='lower')&&single.some(x=>x.pattern==='push')&&single.some(x=>x.pattern==='pull'));
+const narrow=profile(70,true);
+for(const m of E.muscles)narrow.muscles[m]=['Biceps','Triceps','Quadriceps','Hamstrings'].includes(m)?'develop':'exclude';
+const narrowWeek=E.weeklyPlan(narrow);
+assert(narrowWeek.every(row=>row.items.length&&row.items.every(x=>E.eligible(narrow,x))&&E.sessionDuration(row.items).strength<=narrow.minutes));
+console.log('PASS single-day mixed training and restricted-equipment split coverage');

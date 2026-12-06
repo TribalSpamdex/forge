@@ -1,5 +1,5 @@
-/* FORGE v1.17.0 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="1.17.0";
+/* FORGE v1.17.1 – independent local coaching rules */
+const FORGE_ENGINE_VERSION="1.17.1";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -212,6 +212,7 @@ function dayTemplate(p,day,layout){
  if(hasUpper&&hasLower){
   split=days.map((_,i)=>i%2?lower:upper);
   if(days.length===3)split[2]=[...upper,"lower"];
+  if(layout===3&&days.length===1)split[0]=[...upper,"lower"];
  }else if(hasUpper){
   const canPush=available.some(x=>x.pattern==="push"),canPull=available.some(x=>x.pattern==="pull");
   const push=["push","core"],pull=["pull","core"];
@@ -341,6 +342,14 @@ function varyWeek(p,schedules){
 }
 function weeklyPlan(p){
  const schedules=p.days.map(day=>({day,items:dayTemplate(p,day,3)}));
+ if(!p.legacySetBaseline){
+  // Narrow equipment or muscle selections can leave a split day with no matching work.
+  // Move an existing exercise from a fuller day so the weekly dose stays the same.
+  for(const empty of schedules.filter(row=>!row.items.length)){
+   const donor=schedules.filter(row=>row.items.length>1).sort((a,b)=>b.items.length-a.items.length)[0];
+   if(donor)empty.items.push(donor.items.pop());
+  }
+ }
  return p.legacySetBaseline?schedules:varyWeek(p,schedules);
 }
 function plan(p,day,layout=3){
@@ -1187,7 +1196,15 @@ function phaseLoad(x,t,history,step,b){
  return t;
 }
 function guardedLoad(x,history,step,recovery,ctx={}){
- const local=history.filter(h=>(!ctx.date||validDate(h.date)&&h.date<ctx.date)&&((h.gymId||"main")===(ctx.gym||"main")||h.pain||h.cleared)).sort((a,b)=>a.date.localeCompare(b.date)).map(h=>(h.gymId||"main")===(ctx.gym||"main")||h.cleared?h:{...h,sets:[]});
+ const gym=ctx.gym||"main";
+ const ledger=history.filter(h=>{
+  if(h.id!==x.id)return false;
+  const safetyEvent=h.pain||h.cleared;
+  if((h.gymId||"main")!==gym&&!safetyEvent)return false;
+  return !ctx.date||validDate(h.date)&&(h.date<ctx.date||h.date===ctx.date&&safetyEvent);
+ }).sort((a,b)=>a.date.localeCompare(b.date));
+ const lastClear=ledger.findLastIndex(h=>h.cleared);
+ const local=ledger.slice(lastClear+1).map(h=>h.date===ctx.date||(h.gymId||"main")!==gym?{...h,sets:[]}:h);
  const block=ctx.policy||(ctx.date?trainingBlock(ctx.history||history,ctx.checks||[],ctx.date,ctx.sessions||[],ctx.p||null,ctx.gym||"main"):null),t=phaseLoad(x,loadRecommendation(x,local,step,recovery),local,step,block),g=decisionGuard(x,{...ctx,history:ctx.history||history,recovery,policy:block});
  const score=ctx.check?.forecast?0:exerciseSoreness(x,ctx.check);
  if(score>=7)return {...t,status:"stop",weight:null,suggested:null,nextReps:null,note:"Severe soreness in a working muscle: skip this movement today rather than substituting another exercise.",decision:g};
