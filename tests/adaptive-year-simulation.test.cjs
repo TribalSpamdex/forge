@@ -13,7 +13,7 @@ let reports=[];
 for(const sc of scenarios.filter(s=>!selected||s.name===selected)){
  let p={...E.defaults(),days:sc.days,minutes:sc.minutes,experience:sc.experience,work:sc.manual?"manual":"active"};
  if(sc.upper)for(const m of ["Quadriceps","Hamstrings","Glutes","Calves"])p.muscles[m]="exclude";
- let history=[],checks=[],sessions=[],cardio=[],schedule=null,weekOrigins=new Set(),gym="main",priorGym="main",priorPhase=null,previousBlock=1,maxPhaseCheckpoints=0,stats={name:sc.name,days:364,strength:0,sets:0,moves:0,bonuses:0,phases:{},blocks:1,misses:0,switches:0,assertions:0,reloads:0,maxTime:0,overTime:0,peakBackupBytes:0},weekPolicy=null;
+ let history=[],checks=[],sessions=[],cardio=[],schedule=null,weekOrigins=new Set(),gym="main",priorGym="main",priorPhase=null,previousBlock=1,maxPhaseCheckpoints=0,stats={name:sc.name,days:364,strength:0,sets:0,moves:0,bonuses:0,phases:{},blocks:1,misses:0,switches:0,assertions:0,reloads:0,maxTime:0,overTime:0,peakBackupBytes:0},weekPolicy=null,consecutiveRecovery=0,maxConsecutiveRecovery=0;
  const ok=(v,m)=>{assert(v,sc.name+" "+m);stats.assertions++};
  for(let i=0;i<364;i++){
   const date=shift(start,i),w=Math.floor(i/7),j=i%7;
@@ -34,7 +34,7 @@ for(const sc of scenarios.filter(s=>!selected||s.name===selected)){
   }
   if(!slot)continue;
   const policy=E.periodisation(history,checks,date,sessions,p,gym);
-  if(j===0||!weekPolicy){stats.phases[policy.phase]=(stats.phases[policy.phase]||0)+1;weekPolicy=policy}
+  if(!weekPolicy){stats.phases[policy.phase]=(stats.phases[policy.phase]||0)+1;weekPolicy=policy;consecutiveRecovery=policy.phase==="recovery"?consecutiveRecovery+1:0;maxConsecutiveRecovery=Math.max(maxConsecutiveRecovery,consecutiveRecovery)}
   ok(policy.number>=previousBlock,"block number never regresses");previousBlock=policy.number;stats.blocks=Math.max(stats.blocks,policy.number);
   ok(policy.activeWeeks<=53,"active weeks bounded");
   if(gym!==priorGym&&j===0&&priorPhase){const other=E.periodisation(history,checks,date,sessions,p,priorGym);ok(other.phase===policy.phase&&other.number===policy.number,"phase survives gym switch")}
@@ -70,9 +70,10 @@ for(const sc of scenarios.filter(s=>!selected||s.name===selected)){
    const raw=JSON.stringify({history,sessions,checks,cardio});stats.peakBackupBytes=Math.max(stats.peakBackupBytes,raw.length);const restored=JSON.parse(raw);history=restored.history;sessions=restored.sessions;checks=restored.checks;cardio=restored.cardio;stats.reloads++;
   }
  }
- const final=E.periodisation(history,checks,shift(start,364),sessions,p,gym);stats.blocks=Math.max(stats.blocks,final.number);stats.finalPhase=final.phase;stats.records=history.length;stats.outcomes=final.outcomes.length;stats.maxPhaseCheckpoints=maxPhaseCheckpoints;stats.backupBytes=JSON.stringify({history,sessions,checks,cardio}).length;
+ const final=E.periodisation(history,checks,shift(start,364),sessions,p,gym);stats.blocks=Math.max(stats.blocks,final.number);stats.finalPhase=final.phase;stats.records=history.length;stats.outcomes=final.outcomes.length;stats.maxPhaseCheckpoints=maxPhaseCheckpoints;stats.maxConsecutiveRecovery=maxConsecutiveRecovery;stats.backupBytes=JSON.stringify({history,sessions,checks,cardio}).length;
  ok(stats.strength>20,"substantial full-year training");
  ok(stats.blocks>=2,"multiple mesocycles");
+ ok(maxConsecutiveRecovery<=4,"recovery never latches indefinitely after temporary fatigue");
  ok(stats.backupBytes<4*1024*1024,"one athlete annual records remain within conservative storage budget");
  reports.push(stats);console.log(JSON.stringify(stats));
 }

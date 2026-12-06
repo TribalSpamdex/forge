@@ -578,7 +578,7 @@ function readiness(check={},recent=[]){
  if(sorenessPeak(check)>=9)return {level:"rest",flags:["Extreme muscle soreness"],factor:0,note:"Rest today. Extreme or unusual soreness warrants assessment; seek medical advice if severe or worsening."};
  if(check.ill) return {level:"rest",flags:["Illness / feeling unwell"],factor:0,note:"Rest today. Resume when recovered; seek advice if symptoms are concerning."};
  let repeated=recent.slice(-3).filter(x=>x.level==="reduced"||x.level==="rest").length>=2;
- if(check.manualPoor||tired||sore||flags.length>=2||repeated&&flags.length)return {level:"reduced",flags:flags.length?flags:["Reported poor recovery"],factor:.65,note:"Reduce working sets, keep 3–4 reps in reserve and keep cardio easy. Rest if needed."};
+ if(check.manualPoor||tired||sore||flags.length>=2||repeated&&flags.some(f=>f!=="Heavy workday"))return {level:"reduced",flags:flags.length?flags:["Reported poor recovery"],factor:.65,note:"Reduce working sets, keep 3–4 reps in reserve and keep cardio easy. Rest if needed."};
  return {level:"normal",flags,factor:1,note:"Train as planned if you feel well. Adjust effort if your condition changes."};
 }
 

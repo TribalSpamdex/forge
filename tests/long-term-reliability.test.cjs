@@ -68,4 +68,7 @@ for(let w=0;w<5;w++){
 const capped=E.compactDoseAnchors([...sessions,...oneSessions,...chronicSessions]);
 ok(capped.filter(s=>s.doseAnchor?.phaseState).length<=2,"Only newest full phase checkpoints retained");
 ok(capped.length===sessions.length+oneSessions.length+chronicSessions.length,"Compaction never removes actual session records");
+const heavy=check(date,{}, {workload:"heavy"});
+ok(E.readiness(heavy,[{level:"reduced"},{level:"rest"},{level:"reduced"}]).level==="normal","Heavy work alone cannot latch poor recovery indefinitely");
+ok(E.readiness({...heavy,sleep:5},[{level:"reduced"},{level:"reduced"}]).level==="reduced","Heavy work plus current poor sleep remains reduced");
 console.log(n+" long-term reliability checks passed, including actual bonus promotion, recovery, cardio and migration");
