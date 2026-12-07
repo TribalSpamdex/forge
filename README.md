@@ -1,4 +1,4 @@
-# FORGE 1.21.1
+# FORGE 1.21.2
 
 Independent, local fitness coaching app. Open `index.html` through a web server; GitHub Pages serves the installable app at https://tribalspamdex.github.io/forge/.
 
@@ -79,3 +79,5 @@ V1.20.0 adds gym-specific weight lists and custom exercises, block-long substitu
 V1.21.0 compares all working sets when reviewing progress. Exercise records are grouped by gym, the active workout shows the last sets logged there, and Do later moves a busy machine to the end of today’s workout. [Release details](docs/RELEASE_1.21.0.md).
 
 V1.21.1 gives bounded same-setting rep targets when the rack tops out or the next assisted-machine setting is unavailable or too large a change. Manual rep targets are retained.
+
+V1.21.2 preserves the original rep range and manual rep targets across a workout reset. Weight progression settings show the same rep fallback as the workout.

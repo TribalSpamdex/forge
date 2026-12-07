@@ -150,6 +150,21 @@ const server=http.createServer((req,res)=>{
   await page.getByRole("button",{name:/Skip feedback .* save/i}).click();
   assert(await page.evaluate(()=>state.draft===null&&state.sessions.at(-1).date==="2026-12-07"&&recoveryDue()));
   assert.deepEqual(await page.evaluate(()=>state.sessions.at(-1).exerciseIds),[firstId,secondId,lastId]);
+  const targets=await page.evaluate(id=>{
+   const base=E.library.find(x=>x.id===id),lift={...base,sets:2,min:8,max:12,rir:2};
+   state.checkins=[{...state.checkins[0],date:today()}];
+   state.history=["2026-11-24","2026-12-02","2026-12-05"].map(date=>({id,date,complete:true,sets:[1,2].map(()=>({done:true,warm:false,weight:40,reps:12,rir:3}))}));
+   state.sessions=[];state.weightInventory={main:{["lift:"+id]:[40]}};
+   const run=manual=>{
+    const entry=makeEntry({...lift,manualTargets:manual});
+    state.draft={date:today(),day:2,kind:"custom",entries:[entry],replaced:[],cardio:cardioDraft(2,[entry])};
+    captureResetTemplate();if(manual)delete state.draft.resetTemplate.entries[0].manualTargets;
+    save();resetSession();const next=state.draft.entries[0];
+    return [entry.max,next.max,next.manualTargets,loadControl(next,0).includes("13 controlled reps"),validBackup(state)];
+   };
+   return [run(false),run(true)];
+  },firstId);
+  assert.deepEqual(targets,[[13,13,false,true,true],[12,12,true,false,true]]);
   assert.deepEqual(errors,[]);console.log("PASS custom lift, inventory, all seven programmes, recurring swaps and expiry, three rest gates, immediate draft save, Fuel return, offline media ranges, cold reopen, independent partner custom-lift loads, full-set history, gym-specific records, deferred lifts, reset identity, partner order and previous-day saves ("+(useWebKit?"WebKit":"Chromium with freeze/resume")+")");
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1;server.close()});
