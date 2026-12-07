@@ -100,9 +100,9 @@ body:has(#exerciseFeedbackDialog[open]){overflow:hidden;overscroll-behavior:none
 <div class="fuel-bar"><form method="dialog"><button class="subtle" autofocus>‹ Back to FORGE</button></form></div>
 <div id="fuelStatus" class="fuel-status"><p id="fuelMessage" role="status">Loading Fuel…</p><button id="fuelRetry" class="subtle" onclick="loadFuel()" hidden>Try again</button></div>
 <iframe id="fuelFrame" class="fuel-frame" title="Fuel meal planner" hidden></iframe>
-</dialog><script src="engine.js?forge_asset=1.31.0"></script><script src="stretches.js?forge_asset=1.31.0"></script><script>
+</dialog><script src="engine.js?forge_asset=1.32.0"></script><script src="stretches.js?forge_asset=1.32.0"></script><script>
 "use strict";
-const VERSION="1.31.0",KEY="forge.local.v1",E=Forge,app=document.getElementById("app"),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],modes=["develop","priority","maintain","exclude"],cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"];
+const VERSION="1.32.0",KEY="forge.local.v1",E=Forge,app=document.getElementById("app"),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],modes=["develop","priority","maintain","exclude"],cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"];
 const initial=()=>({schema:1,profile:E.defaults(),history:[],cardio:[],weigh:[],draft:null,recovery:"good",recoveryDate:"",machineNotes:{},sessions:[],checkins:[],loadSteps:{},walkthroughSeen:false,walkthroughOnLaunch:true,activeGym:"main",gyms:{},measurements:[],habits:[],coachMemory:[],coachResponses:[],weekSchedules:[],customRoutines:[],customBuilder:null,ownTemplate:[],ownWeeks:[],ownRestDates:[],ownScheduleMode:"scheduled",trainingMode:"coach",cardioTargetVersion:1});
 let unreadableSnapshot=null;
 let lastStoredRaw=null;
@@ -515,11 +515,15 @@ function removeTimeAway(from){
 function validPlanningData(s){
  const minutes=n=>Number.isInteger(n)&&n>=15&&n<=120;
  const map=(v,key)=>v===undefined||v&&typeof v==="object"&&!Array.isArray(v)&&Object.entries(v).every(([k,n])=>key(k)&&minutes(n));
+ if(!validLiftGoals(s.liftGoals))return false;
+ const ms=n=>n===undefined||Number.isSafeInteger(n)&&n>=0;
+ if(s.draft&&(!ms(s.draft.weightsPauseTotal)||!ms(s.draft.clockPausedAt)))return false;
  const ranges=s.timeAway;
  const sessionFields=[...(Array.isArray(s.sessions)?s.sessions:[]),...(s.draft?[s.draft]:[])];
- const validId=r=>r&&(!Object.hasOwn(r,"logSessionId")||typeof r.logSessionId==="string"&&/^[a-zA-Z0-9-]{1,100}$/.test(r.logSessionId));
+ const validId=r=>r&&["logSessionId","cardioLogId"].every(key=>!Object.hasOwn(r,key)||typeof r[key]==="string"&&/^[a-zA-Z0-9-]{1,100}$/.test(r[key]));
  const targets=v=>v&&typeof v==="object"&&!Array.isArray(v)&&Object.entries(v).every(([m,n])=>E.muscles.includes(m)&&Number.isInteger(n)&&n>=0&&n<=1000);
  if(!sessionFields.every(r=>validId(r)&&(r.weightsBudgetMinutes==null||minutes(r.weightsBudgetMinutes))&&(r.plannedMuscleSets===undefined||targets(r.plannedMuscleSets)))||Array.isArray(s.history)&&!s.history.every(validId))return false;
+ if(Array.isArray(s.cardio)&&!s.cardio.every(validId))return false;
  return map(s.profile?.weekdayMinutes,k=>/^[0-6]$/.test(k))&&map(s.profile?.dateMinutes,E.validDate)&&
   (ranges===undefined||Array.isArray(ranges)&&ranges.every((r,i)=>r&&E.validDate(r.from)&&E.validDate(r.to)&&r.from<=r.to&&r.to<=ownDay(r.from,365)&&typeof r.move==="boolean"&&(!i||ranges[i-1].to<r.from)));
 }
@@ -711,7 +715,7 @@ function calendarOwnItems(routine,date){
 function routinePreviewEntries(selected,date){
  if(date===today())return coachedRoutineEntries(selected);
  const starting=routineStartingSets(selected,date);
- const policy=E.periodisation(state.history,state.checkins||[],today(),state.sessions||[],coachingProfile(),gymId());
+ const policy=policyFrame||E.periodisation(state.history,state.checkins||[],today(),state.sessions||[],coachingProfile(),gymId());
  const light=["recovery","reentry"].includes(policy.phase)&&ownWeek(date)===ownWeek(today());
  const entries=selected.items.map((item,i)=>{
   const x=E.library.find(v=>v.id===item.id);if(!x||!E.eligible(p(),x)||lastPain(x.id))return null;
@@ -1506,9 +1510,32 @@ function directTargets(entries){
  }
  return totals;
 }
+function coachWeekTargets(week){
+ const end=ownDay(week,6),now=today(),items=[],sessions=(state.sessions||[]).filter(s=>s.kind==="planned"&&s.sets>0&&s.date>=week&&s.date<=end);
+ for(const s of sessions)if(s.plannedMuscleSets)items.push(s.plannedMuscleSets);
+ const schedule=coachSchedule(week);
+ const done=E.completedTemplateDays(schedule,state.sessions||[],state.history,now);
+ for(const row of schedule.entries){
+  if(done.has(row.day)&&sessions.some(s=>s.day===row.day&&s.plannedMuscleSets))continue;
+  if(row.date<now&&week<ownWeek(now))continue;
+  if(row.date<now||done.has(row.day)){
+   const raw=E.plan(p(),row.day);
+   items.push(directTargets(fitDateBudget(coachSlotAlternatives(raw,row,false),row.date).filter(Boolean)));
+  }else{
+   const draft=state.draft;
+   if(draft?.date===row.date&&draft.kind==="planned"&&draft.day===row.day)items.push(directTargets(draft.resetTemplate?.entries||draft.entries));
+   else if(row.date===now)items.push(directTargets(currentPlan(new Date().getDay())));
+   else items.push(directTargets(calendarPreview(row.date).entries));
+  }
+ }
+ return items;
+}
+
 function weekMuscleBalance(week){
  const planned={},end=ownDay(week,6),seen=new Set();
  const add=counts=>{for(const [m,n] of Object.entries(counts))planned[m]=(planned[m]||0)+n};
+ if(trainingMode()==="coach")coachWeekTargets(week).forEach(add);
+ else {
  for(const slot of ownWeekRows(week).filter(s=>!s.cancelled)){
   const done=ownLoggedSession(slot.id),routine=ownRoutine(slot.routineId);
   if(done?.plannedMuscleSets){add(done.plannedMuscleSets);seen.add(done.ownSlotId);continue}
@@ -1517,6 +1544,7 @@ function weekMuscleBalance(week){
   add(directTargets(routinePreviewEntries(selected,slot.date)));
  }
  for(const s of state.sessions||[])if(s.ownSlotId&&s.plannedMuscleSets&&week<=s.date&&s.date<=end&&!seen.has(s.ownSlotId))add(s.plannedMuscleSets);
+ }
  const logged=E.muscleLoad(state.history.filter(h=>week<=h.date&&h.date<=end));
  return E.muscles.map(m=>({muscle:m,planned:planned[m]||0,completed:logged[m].direct,remaining:Math.max(0,(planned[m]||0)-logged[m].direct)}));
 }
@@ -1524,8 +1552,15 @@ function weeklyBalancePanel(){
  return '<details class="card" ontoggle="if(this.open)showWeekBalance(this,0)"><summary>Weekly muscle balance</summary><div aria-live="polite"></div></details>';
 }
 function showWeekBalance(panel,offset){
- const week=ownDay(ownWeek(today()),offset*7),rows=weekMuscleBalance(week);
- panel.querySelector("div").innerHTML='<div class="row"><button aria-label="Previous week" '+(offset<=-12?'disabled':'')+' onclick="showWeekBalance(this.closest(\'details\'),'+(offset-1)+')">‹</button><b>'+esc(ownLabel(week)+' – '+ownLabel(ownDay(week,6)))+'</b><button aria-label="Next week" '+(offset>=10?'disabled':'')+' onclick="showWeekBalance(this.closest(\'details\'),'+(offset+1)+')">›</button></div><p class="muted compact">Direct working sets across all gyms. Remaining shows how many sets separate your log from the scheduled total. Older plans use the saved routine where the original targets are unavailable.</p><table style="width:100%;text-align:left"><thead><tr><th>Muscle</th><th>Plan</th><th>Done</th><th>Left</th></tr></thead><tbody>'+rows.filter(r=>r.planned||r.completed||p().muscles[r.muscle]!=="exclude").map(r=>'<tr><th scope="row">'+esc(r.muscle)+'</th><td>'+r.planned+'</td><td>'+r.completed+'</td><td>'+r.remaining+'</td></tr>').join("")+'</tbody></table>';
+ const week=ownDay(ownWeek(today()),offset*7),priorPolicy=policyFrame,priorWeek=adaptiveFrame;
+ let rows;
+ try{
+  policyFrame=priorPolicy||E.periodisation(state.history,state.checkins||[],today(),state.sessions||[],coachingProfile(),gymId());
+  rows=weekMuscleBalance(week);
+ }finally{policyFrame=priorPolicy;adaptiveFrame=priorWeek}
+ const archived=trainingMode()==="coach"&&week<ownWeek(today());
+ const hasTargets=rows.some(r=>r.planned>0);
+ panel.querySelector("div").innerHTML='<div class="row"><button aria-label="Previous week" '+(offset<=-12?'disabled':'')+' onclick="showWeekBalance(this.closest(\'details\'),'+(offset-1)+')">‹</button><b>'+esc(ownLabel(week)+' – '+ownLabel(ownDay(week,6)))+'</b><button aria-label="Next week" '+(offset>=10?'disabled':'')+' onclick="showWeekBalance(this.closest(\'details\'),'+(offset+1)+')">›</button></div><p class="muted compact">Direct working sets across all gyms. Remaining shows how many sets separate your log from the scheduled total. '+(archived?"Past plans show the targets captured with logged Coach sessions. A dash means the total is unknown.":trainingMode()==="coach"?"Earlier days in this week use estimates where saved targets are unavailable.":"Older plans use the saved routine where original targets are unavailable.")+'</p><table style="width:100%;text-align:left"><thead><tr><th>Muscle</th><th>Plan</th><th>Done</th><th>Left</th></tr></thead><tbody>'+rows.filter(r=>r.planned||r.completed||p().muscles[r.muscle]!=="exclude").map(r=>'<tr><th scope="row">'+esc(r.muscle)+'</th><td>'+(archived&&!hasTargets?'—':r.planned)+'</td><td>'+r.completed+'</td><td>'+(archived?'—':r.remaining)+'</td></tr>').join("")+'</tbody></table>';
 }
 
 function customHome(){
@@ -1601,8 +1636,8 @@ function exerciseChoicesHTML(){
   return '<div class="list"><b>'+esc(days[x.day]+' · '+name(x.from))+'</b>'+(x.kept?'<p class="compact">Saved replacement · '+esc(name(x.kept))+'</p>':"")+(trial?'<p class="compact">'+esc(trial.name)+' · '+count+' / 2 trials completed</p>':"")+(canKeep?'<button class="primary" onclick="saveSlotChoice('+args+',true)">Keep '+esc(trial.name)+'</button>':"")+'<button class="subtle" onclick="saveSlotChoice('+args+',false)">'+(x.kept?'Restore original exercise':'Clear trial')+'</button></div>';
  }).join("")+'</details>';
 }
-function train(){if(calendarOpen)return calendarScreen();if(!state.draft){if(trainingMode()==="own"&&state.customBuilder&&validCustom(state.customBuilder))return customBuilderHTML();let d=new Date().getDay(),todayPlan=trainingMode()==="coach"?currentPlan(d):[];return '<div class="eyebrow">Strength programme</div><h1>Train</h1>'+(trainingMode()==="coach"?calendarButton():"")+'<p class="muted compact">'+esc(gymName())+'</p>'+trainingModeHTML()+(trainingMode()==="own"?customHome():'<div class="eyebrow">Coach-planned week</div>'+trainWeekHTML()+[trainDay].map(day=>{let list=day===d?todayPlan:currentPlan(day),c=plannedCardio(day),scheduled=dayEntry(day);return '<section class="card '+(day===d?"hero":"")+'"><div class="row"><h2>'+["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][day]+(day===d?" · Today":"")+'</h2><span class="tag">'+(awayOn(weekDates()[(day+6)%7])?"Planned time away":missedDay(day)?"Missed · Rest day":list.length?list.some(x=>x.support)?'Light support · '+list.length:list.length+' exercises':'Cardio / recovery')+'</span></div>'+(scheduled&&scheduled.day!==day?'<p class="muted compact">Rearranged from '+esc(days[scheduled.day])+' · '+(scheduled.light?"lighter return":"usual workout")+'</p>':"")+durationHTML(estimateDuration(list,c),false,list,weekDates()[(day+6)%7])+'<button class="primary" onclick="start('+day+')" '+((missedDay()||missedDay(day)||(weekSchedule().missed.length&&day!==d)||(!list.length&&!hasCardioPlan(c)))?"disabled":"")+'>Start session</button>'+list.map((x,i)=>'<div class="list"><div><b>'+esc(x.name)+'</b> '+muscleLabelHTML(x)+'<p class="muted compact">'+x.sets+' × '+x.min+'–'+x.max+' · '+esc(x.equipment)+(x.rir!=null?' · '+esc(x.rir)+' RIR':'')+'</p>'+exerciseTimingHTML(x)+'</div><div class="plan-actions"><button class="alternative" onclick="showAlternatives('+day+','+i+')" aria-label="Alternative exercise for '+esc(x.name)+'">⇄ Alternative</button><button class="not-at-gym" onclick="notAtGym('+day+','+i+')">⊘ Not at my gym</button></div><div id="alternatives-'+day+'-'+i+'"></div></div>').join("")+cardioPreview(c)+'</section>'}).join("")+missedWorkoutHTML())+planChangesHTML(todayPlan)+(trainingMode()==="coach"?exerciseChoicesHTML():"")+recurringPanel()+programmeTemplatesHTML()+'<section class="card"><button onclick="openProgrammeSetup()">Set up next programme</button></section>'+'<section class="card"><details><summary>Quick workout</summary><select id="quick">'+E.library.filter(x=>E.eligible(p(),x)&&!lastPain(x.id)).map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join("")+'</select><button onclick="quickStart()" class="primary">Start exercise</button></details></section>'}
-let d=state.draft;if(d.reviewOpen)return reviewScreen();focusIndex=Math.max(0,Math.min(focusIndex,d.entries.length));return '<div class="eyebrow">In progress · '+esc(d.date)+'</div><h1>'+esc(d.name||"Workout")+'</h1>'+(d.kind==="planned"&&d.date===today()?planChangesHTML(d.entries):"")+'<div id="draftDayNotice">'+draftDayNotice(d)+'</div>'+calendarButton()+'<p class="muted">'+esc(gymName())+'</p><section class="card hero"><div id="workoutSummary">'+workoutSummary()+'</div><div class="grid"><button class="'+(!focusMode?"active":"")+'" onclick="setWorkoutView(false)">All exercises</button><button class="'+(focusMode?"active":"")+'" onclick="setWorkoutView(true)">Focus mode</button></div></section>'+timeLeftPanel()+partnerSkippedHTML()+workoutContent()+addExerciseHTML()+'<section class="card"><button class="primary" onclick="beginReview()">Finish workout</button><button class="alternative" style="width:100%;margin-top:8px" onclick="resetSession()">↻ Reset session</button><button class="danger" style="width:100%;margin-top:8px" onclick="discard()">Discard draft</button></section>'}
+function train(){if(calendarOpen)return calendarScreen();if(!state.draft){if(trainingMode()==="own"&&state.customBuilder&&validCustom(state.customBuilder))return customBuilderHTML();let d=new Date().getDay(),todayPlan=trainingMode()==="coach"?currentPlan(d):[];return '<div class="eyebrow">Strength programme</div><h1>Train</h1>'+(trainingMode()==="coach"?calendarButton():"")+'<p class="muted compact">'+esc(gymName())+'</p>'+trainingModeHTML()+(trainingMode()==="own"?customHome():'<div class="eyebrow">Coach-planned week</div>'+trainWeekHTML()+[trainDay].map(day=>{let list=day===d?todayPlan:currentPlan(day),c=plannedCardio(day),scheduled=dayEntry(day);return '<section class="card '+(day===d?"hero":"")+'"><div class="row"><h2>'+["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][day]+(day===d?" · Today":"")+'</h2><span class="tag">'+(awayOn(weekDates()[(day+6)%7])?"Planned time away":missedDay(day)?"Missed · Rest day":list.length?list.some(x=>x.support)?'Light support · '+list.length:list.length+' exercises':'Cardio / recovery')+'</span></div>'+(scheduled&&scheduled.day!==day?'<p class="muted compact">Rearranged from '+esc(days[scheduled.day])+' · '+(scheduled.light?"lighter return":"usual workout")+'</p>':"")+durationHTML(estimateDuration(list,c),false,list,weekDates()[(day+6)%7])+'<button class="primary" onclick="start('+day+')" '+((missedDay()||missedDay(day)||(weekSchedule().missed.length&&day!==d)||(!list.length&&!hasCardioPlan(c)))?"disabled":"")+'>Start session</button>'+list.map((x,i)=>'<div class="list"><div><b>'+esc(x.name)+'</b> '+muscleLabelHTML(x)+'<p class="muted compact">'+x.sets+' × '+x.min+'–'+x.max+' · '+esc(x.equipment)+(x.rir!=null?' · '+esc(x.rir)+' RIR':'')+'</p>'+exerciseTimingHTML(x)+'</div><div class="plan-actions"><button class="alternative" onclick="showAlternatives('+day+','+i+')" aria-label="Alternative exercise for '+esc(x.name)+'">⇄ Alternative</button><button class="not-at-gym" onclick="notAtGym('+day+','+i+')">⊘ Not at my gym</button></div><div id="alternatives-'+day+'-'+i+'"></div></div>').join("")+cardioPreview(c)+'</section>'}).join("")+missedWorkoutHTML()+weeklyBalancePanel())+planChangesHTML(todayPlan)+(trainingMode()==="coach"?exerciseChoicesHTML():"")+recurringPanel()+programmeTemplatesHTML()+'<section class="card"><button onclick="openProgrammeSetup()">Set up next programme</button></section>'+'<section class="card"><details><summary>Quick workout</summary><select id="quick">'+E.library.filter(x=>E.eligible(p(),x)&&!lastPain(x.id)).map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join("")+'</select><button onclick="quickStart()" class="primary">Start exercise</button></details></section>'}
+let d=state.draft;if(d.reviewOpen)return reviewScreen();focusIndex=Math.max(0,Math.min(focusIndex,d.entries.length));return '<div class="eyebrow">In progress · '+esc(d.date)+'</div><h1>'+esc(d.name||"Workout")+'</h1>'+(d.kind==="planned"&&d.date===today()?planChangesHTML(d.entries):"")+'<div id="draftDayNotice">'+draftDayNotice(d)+'</div>'+calendarButton()+'<p class="muted">'+esc(gymName())+'</p><section class="card hero"><div id="workoutSummary">'+workoutSummary()+'</div>'+weightsClockButton(d)+'<div class="grid"><button class="'+(!focusMode?"active":"")+'" onclick="setWorkoutView(false)">All exercises</button><button class="'+(focusMode?"active":"")+'" onclick="setWorkoutView(true)">Focus mode</button></div></section>'+timeLeftPanel()+partnerSkippedHTML()+workoutContent()+addExerciseHTML()+'<section class="card"><button class="primary" onclick="beginReview()">Finish workout</button><button class="alternative" style="width:100%;margin-top:8px" onclick="resetSession()">↻ Reset session</button><button class="danger" style="width:100%;margin-top:8px" onclick="discard()">Discard draft</button></section>'}
 function draftDayNotice(d){
  if(!d||d.date>=today())return "";
  const logged=[...d.entries,...(d.replaced||[])].some(x=>x.pain||x.sets.some(s=>s.done))||d.cardio?.status==="completed";
@@ -1779,7 +1814,7 @@ function deferExercise(i){
  document.getElementById("workoutExercise"+focusIndex)?.scrollIntoView({block:"start"});
  toast(lift.name+" moved to the end of this workout.");
 }
-function entryHTML(x,i){let t=E.totals(x.sets,x);return '<section class="card workout-anchor" id="workoutExercise'+i+'"><div class="eyebrow">Exercise '+(i+1)+'</div><h2>'+esc(x.name)+'</h2><p class="muted">'+muscleLabelHTML(x)+' · '+x.min+'–'+x.max+' reps · '+esc(x.equipment)+'</p>'+exerciseTimingHTML(x)+previousLiftHTML(x)+'<p class="compact" style="color:var(--accent)">'+esc([x.timeSetReason,x.routineSetReason,x.note].filter(Boolean).join(" "))+'</p>'+gymLoadPicker(x,i)+(loadingHint(x)?'<p class="muted compact">'+esc(loadingHint(x))+'</p>':'')+staleExerciseSuggestionHTML(x,i)+sorenessActionHTML(x,i)+(!x.adapted&&x.recoveryReason?'<p class="muted compact">'+esc(x.recoveryReason)+'</p>':"")+'<div class="set muted compact"><span>#</span><span>'+esc(loadLabel(x))+'</span><span>Reps</span><span>RIR</span><span>✓</span></div>'+x.sets.map((s,j)=>'<div class="set"><span>'+ (s.warm?"W":j+1)+'</span>'+["weight","reps","rir"].map(f=>'<input type="number" aria-label="'+f+' set '+(j+1)+'" '+(f==="weight"?'step=".25"':'step="1"')+' min="0" value="'+esc(s[f])+'" oninput="editSet('+i+','+j+',\''+f+'\',this.value,true,this.validity.badInput)" onchange="editSet('+i+','+j+',\''+f+'\',this.value)">').join("")+'<input type="checkbox" aria-label="Complete set '+(j+1)+'" '+(s.done?"checked":"")+' onchange="completeSet('+i+','+j+',this.checked)"></div>').join("")+'<div id="stats'+i+'" class="grid">'+metric("Sets / reps",t.sets+" / "+t.reps)+metric("Load volume",fmt(t.volume)+" kg")+'</div>'+exerciseRestHTML(x,i)+'<div id="liveCoach'+i+'" class="live-coach">'+liveCoachHTML(x,i)+'</div>'+loadControl(x,i)+'<details><summary>Exercise guidance</summary><p>'+esc(x.name)+'</p>'+techniqueHTML(x)+'<p class="muted compact">Secondary muscles: '+esc(E.secondary(x).join(", ")||"None estimated")+' · Rest: '+(x.rest||90)+' sec</p><p class="muted compact">RIR means repetitions you could still complete with good technique. Aim for '+(x.rir||2)+' remaining.</p></details><details><summary>Machine settings & notes</summary><label>Seat height, handle position, technique notes<textarea maxlength="500" oninput="machineNote('+i+',this.value)">'+esc(state.machineNotes?.[x.id]||"")+'</textarea></label><p class="muted compact">Saved for this exercise at this gym.</p></details>'+feedbackHTML(x,i)+'<div class="grid" style="margin-top:10px"><button onclick="addSet('+i+',false)">+ Set</button><button onclick="addSet('+i+',true)">+ Warm-up</button></div><div id="addedSetControls'+i+'">'+addedSetControls(x,i)+'</div><label class="check"><input type="checkbox" '+(x.pain?"checked":"")+' onchange="pain('+i+',this.checked)">Pain / discomfort: stop if painful</label><div class="grid"><button class="alternative" onclick="showAlternatives(-1,'+i+')">⇄ Alternative</button><button class="not-at-gym" onclick="notAtGym(-1,'+i+')">⊘ Not at my gym</button></div><div id="alternatives--1-'+i+'"></div>'+(canDefer(state.draft.entries,i)?'<button class="alternative" onclick="deferExercise('+i+')" aria-label="Do '+esc(x.name)+' later">Do later</button>':"")+(!x.pain&&!x.sets.some(s=>s.done)?'<button class="compact" style="width:100%;margin-top:8px" onclick="removeUnstarted('+i+')">Skip unstarted exercise</button>':"")+'</section>'}
+function entryHTML(x,i){let t=E.totals(x.sets,x),advice=safeLive(x,state.loadSteps?.[x.id]);return '<section class="card workout-anchor" id="workoutExercise'+i+'"><div class="eyebrow">Exercise '+(i+1)+'</div><h2>'+esc(x.name)+'</h2><p class="muted">'+muscleLabelHTML(x)+' · '+x.min+'–'+x.max+' reps · '+esc(x.equipment)+'</p>'+exerciseTimingHTML(x)+workoutGoal(x)+previousLiftHTML(x)+'<p class="compact" style="color:var(--accent)">'+esc([x.timeSetReason,x.routineSetReason,x.note].filter(Boolean).join(" "))+'</p>'+gymLoadPicker(x,i)+(loadingHint(x)?'<p class="muted compact">'+esc(loadingHint(x))+'</p>':'')+staleExerciseSuggestionHTML(x,i)+sorenessActionHTML(x,i)+(!x.adapted&&x.recoveryReason?'<p class="muted compact">'+esc(x.recoveryReason)+'</p>':"")+'<div class="set muted compact"><span>#</span><span>'+esc(loadLabel(x))+'</span><span>Reps</span><span>RIR</span><span>✓</span></div>'+x.sets.map((s,j)=>'<div class="set"><span>'+ (s.warm?"W":j+1)+'</span>'+["weight","reps","rir"].map(f=>'<input type="number" aria-label="'+f+' set '+(j+1)+'" '+(f==="weight"?'step=".25"':'step="1"')+' min="0" value="'+esc(s[f])+'" oninput="editSet('+i+','+j+',\''+f+'\',this.value,true,this.validity.badInput)" onchange="editSet('+i+','+j+',\''+f+'\',this.value)">').join("")+'<input type="checkbox" aria-label="Complete set '+(j+1)+'" '+(s.done?"checked":"")+' onchange="completeSet('+i+','+j+',this.checked)"></div>').join("")+'<div id="stats'+i+'" class="grid">'+metric("Sets / reps",t.sets+" / "+t.reps)+metric("Load volume",fmt(t.volume)+" kg")+'</div>'+exerciseRestHTML(i,advice.rest)+'<div id="liveCoach'+i+'" class="live-coach">'+liveCoachHTML(i,advice)+'</div>'+loadControl(x,i)+'<details><summary>Exercise guidance</summary><p>'+esc(x.name)+'</p>'+techniqueHTML(x)+'<p class="muted compact">Secondary muscles: '+esc(E.secondary(x).join(", ")||"None estimated")+' · Rest: '+(x.rest||90)+' sec</p><p class="muted compact">RIR means repetitions you could still complete with good technique. Aim for '+(x.rir||2)+' remaining.</p></details><details><summary>Machine settings & notes</summary><label>Seat height, handle position, technique notes<textarea maxlength="500" oninput="machineNote('+i+',this.value)">'+esc(state.machineNotes?.[x.id]||"")+'</textarea></label><p class="muted compact">Saved for this exercise at this gym.</p></details>'+feedbackHTML(x,i)+'<div class="grid" style="margin-top:10px"><button onclick="addSet('+i+',false)">+ Set</button><button onclick="addSet('+i+',true)">+ Warm-up</button></div><div id="addedSetControls'+i+'">'+addedSetControls(x,i)+'</div><label class="check"><input type="checkbox" '+(x.pain?"checked":"")+' onchange="pain('+i+',this.checked)">Pain / discomfort: stop if painful</label><div class="grid"><button class="alternative" onclick="showAlternatives(-1,'+i+')">⇄ Alternative</button><button class="not-at-gym" onclick="notAtGym(-1,'+i+')">⊘ Not at my gym</button></div><div id="alternatives--1-'+i+'"></div>'+(canDefer(state.draft.entries,i)?'<button class="alternative" onclick="deferExercise('+i+')" aria-label="Do '+esc(x.name)+' later">Do later</button>':"")+(!x.pain&&!x.sets.some(s=>s.done)?'<button class="compact" style="width:100%;margin-top:8px" onclick="removeUnstarted('+i+')">Skip unstarted exercise</button>':"")+'</section>'}
 function loadControl(x,i){
  let step=state.loadSteps?.[x.id]||"",t=safeLoad({...x,sets:x.sets.filter(s=>!s.warm).length},gymHistory(),step,recovery());
  return '<details><summary>Weight progression settings</summary>'+weightsEditor("lift:"+x.id)+'<label>Smallest available weight increment (kg)<input type="number" min=".25" max="50" step=".25" value="'+esc(step)+'" onchange="setLoadStep('+i+',this.value)"></label><p class="muted compact">Use the same weight convention as your logged sets. Leave empty if unknown.</p>'+(t.suggested!==null&&!x.pain?'<p>Suggested working load: <b>'+fmt(t.suggested)+' kg</b></p><button class="alternative" onclick="applyLoad('+i+')">Use suggested load</button>':t.nextReps!=null&&!x.pain?'<p class="compact">'+esc(t.note)+'</p>':'<p class="muted compact">No automatic load change recommended.</p>')+'</details>';
@@ -1787,13 +1822,15 @@ function loadControl(x,i){
 function setLoadStep(i,v){let x=state.draft?.entries[i];if(!x)return;if(v!==""&&!num(v,.25,50)){toast("Enter an increment between 0.25 and 50 kg.");return}state.loadSteps??={};if(v==="")delete state.loadSteps[x.id];else state.loadSteps[x.id]=Number(v);save();render()}
 function applyLoad(i){let x=state.draft?.entries[i];if(!x||x.pain)return;let t=safeLoad({...x,sets:x.sets.filter(s=>!s.warm).length},gymHistory(),state.loadSteps?.[x.id],recovery());if(t.suggested===null)return;for(let v of x.sets)if(!v.done&&!v.warm)v.weight=String(t.suggested);const saved=save();render();if(saved)toast("Suggested load applied to unfinished working sets.")}
 function editSet(i,j,f,v,typing=false,badInput=false){if(badInput)return;let s=state.draft.entries[i].sets[j],ok=v===""||(f==="weight"?num(v,0,1000):f==="reps"?num(v,1,200)&&Number.isInteger(+v):num(v,0,20)&&Number.isInteger(+v));if(!ok){if(!typing){toast("Invalid set value.");render()}return}if(typing&&s[f]===v)return;if(f==="weight"&&s[f]!==v)s.weightEdited=v!=="";s[f]=v;if(v===""&&f!=="rir"){s.done=false;state.draft.entries[i].feedbackPending=false;save();if(typing)refreshStats(i);else render();return}save();refreshStats(i)}
-function exerciseRestHTML(x,i){return '<div class="rest-local"><div><b>Rest timer</b><p class="muted compact" id="restLabel'+i+'">'+(x.rest||90)+' sec recommended</p></div><button onclick="openExerciseRest('+i+')">'+uiIcon("clock")+' Rest</button></div>'}
-function liveCoachHTML(x,i){let a=safeLive(x,state.loadSteps?.[x.id]);return '<div class="eyebrow">Live coach</div><p>'+esc(a.note)+'</p>'+(a.suggested!==null?'<button class="alternative" onclick="applyLiveLoad('+i+')">Use '+fmt(a.suggested)+' kg for next set</button>':"")}
+function exerciseRestHTML(i,seconds){return '<div class="rest-local"><div><b>Rest timer</b><p class="muted compact" id="restLabel'+i+'" data-seconds="'+seconds+'">'+seconds+' sec recommended</p></div><button onclick="openExerciseRest('+i+')">'+uiIcon("clock")+' Rest</button></div>'}
+function liveCoachHTML(i,a){return '<div class="eyebrow">Live coach</div><p>'+esc(a.note)+'</p>'+(a.suggested!==null?'<button class="alternative" onclick="applyLiveLoad('+i+')">Use '+fmt(a.suggested)+' kg for next set</button>':"")}
 function restFeedback(i,v){let x=state.draft?.entries[i];if(!x||!x.sets.some(s=>s.done&&!s.warm)||!["short","right","long"].includes(v))return;x.restFeedback=v;save();render()}
 function feedbackHTML(x,i){return '<details '+(x.feedback?"":"")+'><summary>How was the workload? '+(x.feedback?" · "+esc(x.feedback):"") +'</summary><p class="muted compact">Optional. The coach uses this at your next session.</p><div class="feedback-row">'+E.feedbackOptions.map((v,j)=>'<button class="'+(x.feedback===v?"active":"")+'" onclick="exerciseFeedback('+i+','+j+')">'+["Too easy","About right","Too hard"][j]+'</button>').join("")+'</div><p>Was the rest sufficient?</p><div class="feedback-row">'+["short","right","long"].map((v,j)=>'<button class="'+(x.restFeedback===v?"active":"")+'" onclick="restFeedback('+i+',\''+v+'\')">'+["Too short","About right","Too long"][j]+'</button>').join("")+'</div></details>'}
 function exerciseFeedback(i,j){let x=state.draft?.entries[i],v=E.feedbackOptions[j];if(!x||!v||!x.sets.some(s=>s.done&&!s.warm)) {toast("Log a working set first.");return}const previous=x.feedback;x.feedback=v;if(!save()){x.feedback=previous;render();return}render();toast("Coach feedback saved.")}
 function applyLiveLoad(i){let x=state.draft?.entries[i];if(!x||x.pain)return;let a=safeLive(x,state.loadSteps?.[x.id]);if(a.suggested===null)return;let next=x.sets.find(s=>!s.done&&!s.warm);if(!next)return;next.weight=String(a.suggested);const saved=save();render();if(saved)toast("Next working set load updated.")}
-function refreshStats(i){const controls=document.getElementById("addedSetControls"+i);if(controls)controls.innerHTML=addedSetControls(state.draft.entries[i],i);let t=E.totals(state.draft.entries[i].sets,state.draft.entries[i]);let picker=document.querySelector('select[aria-label="Jump to exercise or cardio"]');if(picker?.options[i])picker.options[i].textContent=focusOptionText(state.draft.entries[i]);let q=document.getElementById("workoutSummary");if(q)q.innerHTML=workoutSummary();document.getElementById("stats"+i).innerHTML=metric("Sets / reps",t.sets+" / "+t.reps)+metric("Load volume",fmt(t.volume)+" kg");let live=document.getElementById("liveCoach"+i);if(live)live.innerHTML=liveCoachHTML(state.draft.entries[i],i)}
+function refreshStats(i){const controls=document.getElementById("addedSetControls"+i);if(controls)controls.innerHTML=addedSetControls(state.draft.entries[i],i);let t=E.totals(state.draft.entries[i].sets,state.draft.entries[i]);let picker=document.querySelector('select[aria-label="Jump to exercise or cardio"]');if(picker?.options[i])picker.options[i].textContent=focusOptionText(state.draft.entries[i]);let q=document.getElementById("workoutSummary");if(q)q.innerHTML=workoutSummary();document.getElementById("stats"+i).innerHTML=metric("Sets / reps",t.sets+" / "+t.reps)+metric("Load volume",fmt(t.volume)+" kg");const x=state.draft.entries[i],advice=safeLive(x,state.loadSteps?.[x.id]),label=document.getElementById("restLabel"+i);
+ if(label){label.dataset.seconds=advice.rest;updateRestLabel(label,x.id,secondsLeft())}
+ const live=document.getElementById("liveCoach"+i);if(live)live.innerHTML=liveCoachHTML(i,advice)}
 function machineNote(i,v){let x=state.draft?.entries[i];if(!x)return;(state.machineNotes??={})[x.id]=String(v).slice(0,500);save()}
 function exerciseFinished(x){return !!x&&!x.pain&&x.sets.some(s=>!s.warm&&s.done)&&x.sets.every(s=>s.warm||s.done)}
 function strengthFinished(d){return !!d&&d.entries.every(x=>x.pain||x.sets.every(s=>s.warm||s.done))}
@@ -1808,9 +1845,9 @@ function syncExerciseFeedback(){const dialog=document.getElementById("exerciseFe
 function clearExerciseTimer(){timerOpen=false;timerEnd=0;timerPaused=0;timerExercise="";if(state.draft)Object.assign(state.draft,{timerEnd:0,timerPaused:0,timerExercise:""});showTimer()}
 function advanceAfterExercise(i){const d=state.draft;if(!d)return;if(strengthFinished(d)&&!cardioOutstanding(d)&&reviewFacts(d).strength){beginReview();return}let next=d.entries.findIndex((x,j)=>j>i&&!x.pain&&x.sets.some(s=>!s.warm&&!s.done));if(next<0)next=d.entries.findIndex(x=>!x.pain&&x.sets.some(s=>!s.warm&&!s.done));focusIndex=next<0?d.entries.length:next;render();const target=document.getElementById(next<0?"workoutCardioAnchor":"workoutExercise"+next);if(target)target.scrollIntoView({block:"start",behavior:"instant"})}
 function submitExerciseFeedback(skip=false){const d=state.draft,x=exercisePromptEntry(),dialog=document.getElementById("exerciseFeedbackDialog");if(!x||!dialog.open||!exerciseFinished(x))return;const i=d.entries.indexOf(x),old={feedback:x.feedback,restFeedback:x.restFeedback,pump:x.pump,burn:x.burn,feedbackPending:x.feedbackPending,feedbackReviewed:x.feedbackReviewed};if(!skip){x.feedback=exercisePrompt.feedback;x.restFeedback=exercisePrompt.restFeedback;x.pump=exercisePrompt.pump;x.burn=exercisePrompt.burn}x.feedbackPending=false;x.feedbackReviewed=true;if(!save()){Object.assign(x,old);exerciseFeedbackError("Could not save feedback. Your set records remain available; export a backup.");return}dialog.close();exercisePrompt=null;advanceAfterExercise(i)}
-function completeSet(i,j,v){const d=state.draft,x=d?.entries[i],s=x?.sets[j];if(!s)return;if(v&&(x.pain||!num(s.weight,0,1000)||!num(s.reps,1,200)||!Number.isInteger(Number(s.reps)))){toast("Enter valid weight and reps, and do not continue a painful exercise.");render();return}const was=s.done,oldPending=x.feedbackPending,wasFinished=exerciseFinished(x),oldTime=s.loggedAt,oldMixed=d.mixedTiming;s.done=v;
- if(!s.warm&&v!==was){if(v){s.loggedAt=Date.now();if(d.cardio?.status==="completed")d.mixedTiming=true}else delete s.loggedAt}
- const completed=v&&!was&&!s.warm&&!wasFinished&&exerciseFinished(x);if(completed&&!x.feedbackReviewed)x.feedbackPending=true;if(!exerciseFinished(x))x.feedbackPending=false;if(!save()){s.done=was;s.loggedAt=oldTime;d.mixedTiming=oldMixed;x.feedbackPending=oldPending;render();return}refreshStats(i);if(!v||was)return;if(completed){clearExerciseTimer();save();if(x.feedbackPending){syncExerciseFeedback();return}advanceAfterExercise(i);return}if(x.sets.some(s=>!s.done&&!s.warm))rest(s.warm?Math.min(60,x.rest||90):safeLive(x,state.loadSteps?.[x.id]).rest,i)}
+function completeSet(i,j,v){const d=state.draft,x=d?.entries[i],s=x?.sets[j];if(!s)return;if(v&&d.clockPausedAt){toast("Resume the weights clock before logging a set.");render();return}if(v&&(x.pain||!num(s.weight,0,1000)||!num(s.reps,1,200)||!Number.isInteger(Number(s.reps)))){toast("Enter valid weight and reps, and do not continue a painful exercise.");render();return}const was=s.done,oldPending=x.feedbackPending,wasFinished=exerciseFinished(x),oldTime=s.loggedAt,oldPaused=s.pausedMsAtLog,oldMixed=d.mixedTiming;s.done=v;
+ if(!s.warm&&v!==was){if(v){s.loggedAt=Date.now();if(d.weightsPauseTotal)s.pausedMsAtLog=d.weightsPauseTotal;else delete s.pausedMsAtLog;if(d.cardio?.status==="completed")d.mixedTiming=true}else{delete s.loggedAt;delete s.pausedMsAtLog}}
+ const completed=v&&!was&&!s.warm&&!wasFinished&&exerciseFinished(x);if(completed&&!x.feedbackReviewed)x.feedbackPending=true;if(!exerciseFinished(x))x.feedbackPending=false;if(!save()){s.done=was;s.loggedAt=oldTime;s.pausedMsAtLog=oldPaused;d.mixedTiming=oldMixed;x.feedbackPending=oldPending;render();return}refreshStats(i);if(!v||was)return;if(completed){clearExerciseTimer();save();if(x.feedbackPending){syncExerciseFeedback();return}advanceAfterExercise(i);return}if(x.sets.some(s=>!s.done&&!s.warm))rest(s.warm?Math.min(60,x.rest||90):safeLive(x,state.loadSteps?.[x.id]).rest,i)}
 function removeAddedSet(i,j){
  const x=state.draft?.entries[i],s=x?.sets[j];
  if(s?.addedInSession!==true||s.done)return;
@@ -1975,11 +2012,35 @@ function reviewQuestion(k,q,labels){
  const chosen=state.draft.review?.[k];
  return '<div class="review-question"><h3>'+q+'</h3><div class="review-options">'+reviewFields[k].map((v,i)=>'<button class="'+(chosen===v?"active":"")+'" aria-pressed="'+(chosen===v)+'" onclick="reviewChoice(\''+k+'\',\''+v+'\')">'+labels[i]+'</button>').join("")+'</div></div>';
 }
+function toggleWeightsClock(){
+ const d=state.draft;if(!d?.entries.length||d.reviewOpen)return;
+ const now=Date.now(),nextDraft={...d};
+ if(d.clockPausedAt){
+  nextDraft.weightsPauseTotal=(d.weightsPauseTotal||0)+Math.max(0,now-d.clockPausedAt);
+  delete nextDraft.clockPausedAt;
+ }else nextDraft.clockPausedAt=now;
+ const next={...state,draft:nextDraft};
+ try{writeState(next)}catch{toast("Could not save the weights clock.");return}
+ state=next;render();
+}
+function weightsElapsedText(d){
+ if(strengthFinished(d)){
+  const min=measuredWeightsMinutes(d);
+  return min===null?"Weights finished":min+" min logged";
+ }
+ const elapsed=Math.max(0,(d.clockPausedAt||Date.now())-d.weightsStartedAt-(d.weightsPauseTotal||0));
+ return Math.floor(elapsed/60000)+" min elapsed";
+}
+function weightsClockButton(d){
+ if(!d.entries.length||!d.weightsStartedAt)return "";
+ return '<div class="row"><small id="weightsClockTime">'+weightsElapsedText(d)+'</small><button class="subtle" onclick="toggleWeightsClock()">'+(d.clockPausedAt?"Resume weights clock":"Pause weights clock")+'</button></div>'+(d.clockPausedAt?'<p role="status">Weights clock paused. Resume before logging your next set.</p>':'');
+}
+
 function measuredWeightsMinutes(d){
  if(!d.weightsStartedAt||d.mixedTiming)return null;
  const completed=[...d.entries,...(d.replaced||[])].flatMap(x=>x.sets.filter(s=>s.done&&!s.warm));
  if(!completed.length||completed.some(s=>!Number.isFinite(s.loggedAt)))return null;
- const end=Math.max(...completed.map(s=>s.loggedAt)),minutes=Math.round((end-d.weightsStartedAt)/60000);
+ const last=completed.reduce((a,b)=>a.loggedAt>b.loggedAt?a:b),end=last.loggedAt,minutes=Math.round((end-d.weightsStartedAt-(last.pausedMsAtLog||0))/60000);
  return dateKey(new Date(end))===d.date&&minutes>=1&&minutes<=240?minutes:null;
 }
 function actualWeightsMinutes(d){return d.actualWeightsMinutes===undefined?measuredWeightsMinutes(d):d.actualWeightsMinutes}
@@ -1993,17 +2054,18 @@ function setActualWeightsMinutes(input){
 }
 function reviewScreen(){
  const d=state.draft,f=reviewFacts(d),r=d.review||{};
- return '<div class="eyebrow">Session review · '+esc(d.date)+'</div><h1>How did it go?</h1><p class="muted compact">Quick optional feedback. Your coach uses this alongside your logged performance.</p><section class="card">'+reviewQuestion("feeling","How do you feel now?",["Energised","Good / normal","Tired","Exhausted"])+(f.strength?reviewQuestion("effort","Could you have gone harder with weights?",["Could do more","About right","Too demanding"]):"")+(f.cardio?reviewQuestion("cardioCapacity","How manageable was the cardio?",["Could do more","About right","Too demanding"]):"")+(f.strength?'<label>Actual weights time (minutes, optional)<input id="weightsActual" type="number" min="1" max="600" step="1" inputmode="numeric" value="'+esc(actualWeightsMinutes(d)??"")+'" onchange="setActualWeightsMinutes(this)"></label><p class="muted compact">'+(d.plannedWeightsMinutes?"Planned weights time "+d.plannedWeightsMinutes+" min. ":"")+'Time runs from starting weights to the last logged working set. Edit out interruptions or clear the field.</p>':"")+reviewQuestion("timeFit",f.strength?"How did the weights time suit you?":"How did the session length suit you?",["Had more time","About right","Too long"])+'</section>'+(Object.keys(r).length?'<section class="card"><div class="eyebrow">Coach feedback</div><p>'+esc(E.sessionReviewAdvice(r))+'</p></section>':"")+'<section class="card"><button class="primary" onclick="finish(true)">Save workout</button><button class="alternative" style="width:100%;margin-top:8px" onclick="skipReview()">Skip feedback & save</button><button style="width:100%;margin-top:8px" onclick="backFromReview()">‹ Back to workout</button></section>';
+ return '<div class="eyebrow">Session review · '+esc(d.date)+'</div><h1>How did it go?</h1><p class="muted compact">Quick optional feedback. Your coach uses this alongside your logged performance.</p><section class="card">'+reviewQuestion("feeling","How do you feel now?",["Energised","Good / normal","Tired","Exhausted"])+(f.strength?reviewQuestion("effort","Could you have gone harder with weights?",["Could do more","About right","Too demanding"]):"")+(f.cardio?reviewQuestion("cardioCapacity","How manageable was the cardio?",["Could do more","About right","Too demanding"]):"")+(f.strength?'<label>Actual weights time (minutes, optional)<input id="weightsActual" type="number" min="1" max="600" step="1" inputmode="numeric" value="'+esc(actualWeightsMinutes(d)??"")+'" onchange="setActualWeightsMinutes(this)"></label><p class="muted compact">'+(d.plannedWeightsMinutes?"Planned weights time "+d.plannedWeightsMinutes+" min. ":"")+'Weights time ends at the last logged working set and excludes clock pauses. You can edit the minutes or clear the field.</p>':"")+reviewQuestion("timeFit",f.strength?"How did the weights time suit you?":"How did the session length suit you?",["Had more time","About right","Too long"])+'</section>'+(Object.keys(r).length?'<section class="card"><div class="eyebrow">Coach feedback</div><p>'+esc(E.sessionReviewAdvice(r))+'</p></section>':"")+'<section class="card"><button class="primary" onclick="finish(true)">Save workout</button><button class="alternative" style="width:100%;margin-top:8px" onclick="skipReview()">Skip feedback & save</button><button style="width:100%;margin-top:8px" onclick="backFromReview()">‹ Back to workout</button></section>';
 }
 function skipReview(){if(!state.draft?.reviewOpen)return;const old=state.draft.review;delete state.draft.review;finish(true);if(state.draft&&old)state.draft.review=old}
 function finish(reviewed=false){let d=state.draft;if(!d)return;if(!reviewed){beginReview();return}const field=document.getElementById("weightsActual");if(field&&!field.reportValidity())return;let c=d.cardio;if(cardioOutstanding(d)&&!confirm("Cardio not completed. Save the workout without cardio?"))return;if(c?.status!=="completed"&&!(d.replaced||[]).length&&!d.entries.some(x=>x.pain||x.sets.some(s=>s.done))){toast("Complete a set or cardio before saving.");return}if(!d.reviewOpen&&!confirm("Save completed sets and end this workout?"))return;let next=JSON.parse(JSON.stringify(state));let records=[...(d.replaced||[]),...d.entries.map(x=>({id:x.id,sets:x.sets}))],stats=E.recordTotals(records),minutes=c?.status==="completed"&&c.actual?Number(c.actual.minutes):0;const facts=reviewFacts(d),review={...(d.review||{})};if(!facts.strength)delete review.effort;if(!facts.cardio)delete review.cardioCapacity;const savedReview=Object.keys(review).length?review:undefined;
+const logSessionId=newLogId();
 const dosePolicy=E.periodisation(state.history,state.checkins||[],d.date,state.sessions||[],coachingProfile(),gymId());
 const originalSets=(d.resetTemplate?.entries||[]).reduce((n,x)=>n+x.sets,0);
 const plannedWorkingSets=Math.max(originalSets,E.sessionSummary(d.entries,d.cardio,d.replaced||[]).planned);
-const strengthComplete=d.entries.every(x=>!x.pain&&x.sets.filter(s=>!s.warm).every(s=>s.done))&&stats.sets>0&&stats.sets>=plannedWorkingSets;const exerciseIds=[...new Set([...d.entries,...(d.replaced||[])].filter(x=>x.sets.some(s=>s.done&&!s.warm)).map(x=>x.id))];if(stats.sets||minutes)(next.sessions??=[]).push({exerciseIds,plannedWorkingSets:stats.sets?plannedWorkingSets:undefined,routineId:d.routineId,partnerSession:d.partnerSession,weightsTimeReview:facts.strength||undefined,actualWeightsMinutes:facts.strength?actualWeightsMinutes(d)??undefined:undefined,plannedWeightsMinutes:d.plannedWeightsMinutes,timeSetOffset:d.entries.reduce((n,x)=>n+(x.timeSetChange||0),0)||undefined,timeLimitMinutes:d.timeLimitMinutes,date:d.date,day:d.day,sets:stats.sets,reps:stats.reps,volume:stats.volume,cardioMinutes:minutes,cardioType:minutes?c.actual.type:null,gymId:gymId(),review:savedReview,kind:d.kind||undefined,name:d.name||undefined,ownSlotId:d.ownSlotId,complete:strengthComplete,doseAnchor:E.doseAnchor(coachingProfile(),d.date,dosePolicy.targets,dosePolicy)});next.history.push(...(d.replaced||[]).map(h=>({...h,gymId:gymId(),sessionComplete:strengthComplete})));for(let x of d.entries)if(x.pain||x.sets.some(s=>s.done))next.history.push({id:x.id,routineSetChange:x.routineSetChange&&(x.routineSetChange>0?x.sets.filter(s=>s.done&&!s.warm).length>x.routineBaseSets:exerciseFinished(x)&&x.sets.filter(s=>!s.warm).length<x.routineBaseSets)?x.routineSetChange:undefined,date:d.date,gymId:gymId(),adaptiveOrigin:x.adaptiveOrigin,adaptiveBonus:x.adaptiveBonus===true||undefined,cycleSlot:!x.adaptiveMoved&&x.cycleReview?x.cycleSlot:undefined,loading:E.loadMode(x),sets:x.sets.filter(s=>s.done),prescribedSets:x.sets.filter(s=>!s.warm).length,sessionComplete:strengthComplete,complete:exerciseFinished(x),pain:x.pain,support:!!x.support,adapted:!!x.adapted,feedback:x.feedback||undefined,restFeedback:x.restFeedback||undefined,pump:x.pump,burn:x.burn});if(c?.status==="completed"&&c.actual)next.cardio.push({...c.actual,date:d.date,gymId:c.plan.onDay&&outdoorCardioTypes.includes(c.actual.type)?"outdoor":gymId(),reviewCapacity:savedReview?.cardioCapacity});next.cardio.sort((a,b)=>a.date.localeCompare(b.date));
+const strengthComplete=d.entries.every(x=>!x.pain&&x.sets.filter(s=>!s.warm).every(s=>s.done))&&stats.sets>0&&stats.sets>=plannedWorkingSets;const exerciseIds=[...new Set([...d.entries,...(d.replaced||[])].filter(x=>x.sets.some(s=>s.done&&!s.warm)).map(x=>x.id))];if(stats.sets||minutes)(next.sessions??=[]).push({logSessionId,exerciseIds,plannedWorkingSets:stats.sets?plannedWorkingSets:undefined,routineId:d.routineId,partnerSession:d.partnerSession,weightsTimeReview:facts.strength||undefined,actualWeightsMinutes:facts.strength?actualWeightsMinutes(d)??undefined:undefined,plannedWeightsMinutes:d.plannedWeightsMinutes,timeSetOffset:d.entries.reduce((n,x)=>n+(x.timeSetChange||0),0)||undefined,timeLimitMinutes:d.timeLimitMinutes,date:d.date,day:d.day,sets:stats.sets,reps:stats.reps,volume:stats.volume,cardioMinutes:minutes,cardioType:minutes?c.actual.type:null,gymId:gymId(),review:savedReview,kind:d.kind||undefined,name:d.name||undefined,ownSlotId:d.ownSlotId,complete:strengthComplete,doseAnchor:E.doseAnchor(coachingProfile(),d.date,dosePolicy.targets,dosePolicy)});next.history.push(...(d.replaced||[]).map(h=>({...h,gymId:gymId(),sessionComplete:strengthComplete})));for(let x of d.entries)if(x.pain||x.sets.some(s=>s.done))next.history.push({id:x.id,routineSetChange:x.routineSetChange&&(x.routineSetChange>0?x.sets.filter(s=>s.done&&!s.warm).length>x.routineBaseSets:exerciseFinished(x)&&x.sets.filter(s=>!s.warm).length<x.routineBaseSets)?x.routineSetChange:undefined,date:d.date,gymId:gymId(),adaptiveOrigin:x.adaptiveOrigin,adaptiveBonus:x.adaptiveBonus===true||undefined,cycleSlot:!x.adaptiveMoved&&x.cycleReview?x.cycleSlot:undefined,loading:E.loadMode(x),sets:x.sets.filter(s=>s.done),prescribedSets:x.sets.filter(s=>!s.warm).length,sessionComplete:strengthComplete,complete:exerciseFinished(x),pain:x.pain,support:!!x.support,adapted:!!x.adapted,feedback:x.feedback||undefined,restFeedback:x.restFeedback||undefined,pump:x.pump,burn:x.burn});if(c?.status==="completed"&&c.actual)next.cardio.push({...c.actual,logSessionId,date:d.date,gymId:c.plan.onDay&&outdoorCardioTypes.includes(c.actual.type)?"outdoor":gymId(),reviewCapacity:savedReview?.cardioCapacity});next.cardio.sort((a,b)=>a.date.localeCompare(b.date));
  if(stats.sets){
   const session=next.sessions.at(-1);
-  session.logSessionId=newLogId();session.weightsBudgetMinutes=d.weightsBudgetMinutes??weightsBudget(d.date);
+  session.weightsBudgetMinutes=d.weightsBudgetMinutes??weightsBudget(d.date);
   session.plannedMuscleSets=directTargets(d.resetTemplate?.entries||d.entries);
   for(let i=state.history.length;i<next.history.length;i++)next.history[i].logSessionId=session.logSessionId;
   if(d.ownSlotId){
@@ -2042,7 +2104,7 @@ function resetSession(){
  let kept=(d.replaced||[]).concat(d.entries).filter(e=>e.pain&&!entries.some(x=>x.id===e.id)).map(e=>({id:e.id,date:d.date,sets:[],pain:true}));
  kept=kept.filter((e,i)=>kept.findIndex(x=>x.id===e.id)===i);
  let plan=original.cardio||cardioDraft(d.day).plan;if(plan.type&&!plan.onDay&&!cardioAvailable().includes(plan.type))plan=cardioDraft(d.day).plan;
- const draft={date:d.date,day:d.day,kind:d.kind,name:d.name,ownSlotId:d.ownSlotId,routineId:d.routineId,partnerSession:d.partnerSession,partnerSkipped:d.partnerSkipped,weightsStartedAt:entries.length?Date.now():undefined,plannedWeightsMinutes:d.plannedWeightsMinutes,entries,replaced:kept,cardio:{plan:{...plan},status:"pending",actual:null},resetTemplate:original};
+ const draft={date:d.date,day:d.day,kind:d.kind,name:d.name,ownSlotId:d.ownSlotId,routineId:d.routineId,partnerSession:d.partnerSession,partnerSkipped:d.partnerSkipped,weightsStartedAt:entries.length?Date.now():undefined,weightsBudgetMinutes:d.weightsBudgetMinutes,plannedWeightsMinutes:d.plannedWeightsMinutes,entries,replaced:kept,cardio:{plan:{...plan},status:"pending",actual:null},resetTemplate:original};
  const next={...state,draft};
  if(!storageOK)return;
  try{writeState(next)}catch{toast("Could not restart the session. Your workout is still open.");return}
@@ -2066,11 +2128,20 @@ function stopRest(){timerPaused=0;timerEnd=0;timerExercise="";timerOpen=false;pe
 function adjustRest(delta){if(!state.draft||!timerExercise)return;let remaining=Math.max(0,Math.min(600,secondsLeft()+delta));if(timerPaused>0){timerPaused=remaining;timerEnd=0}else timerEnd=remaining?Date.now()+remaining*1000:0;timerDuration=Math.max(timerDuration,remaining);persistTimer();showTimer()}
 function toggleRestPause(){if(!state.draft||!timerExercise)return;if(timerPaused>0){timerEnd=Date.now()+timerPaused*1000;timerPaused=0}else{let n=secondsLeft();if(!n)return;timerPaused=n;timerEnd=0}persistTimer();showTimer()}
 function restartRest(){let i=state.draft?.entries.findIndex(x=>x.id===timerExercise);if(i>=0)rest(timerDuration,i)}
+function updateRestLabel(label,id,remaining){
+ const value=id===timerExercise&&remaining>0?timerText(remaining)+(timerPaused?" paused":" remaining"):label.dataset.seconds+" sec recommended";
+ if(label.textContent!==value)label.textContent=value;
+}
 function showTimer(){
  let d=state.draft,n=secondsLeft(),overlay=document.getElementById("restOverlay");
  if(!d||!timerExercise||!d.entries.some(x=>x.id===timerExercise)){timerOpen=false;timerEnd=0;timerExercise="";timerPaused=0}
  if(overlay)overlay.hidden=!timerOpen;
- if(d){for(let [i,x] of d.entries.entries()){let el=document.getElementById("restLabel"+i);if(el)el.textContent=x.id===timerExercise&&n>0?timerText(n)+(timerPaused?" paused":" remaining"):safeLive(x,state.loadSteps?.[x.id]).rest+" sec recommended"}}
+ if(d){for(let [i,x] of d.entries.entries()){let el=document.getElementById("restLabel"+i);if(el)updateRestLabel(el,x.id,n)}}
+ const clock=document.getElementById("weightsClockTime");
+ if(clock&&d){
+  const value=weightsElapsedText(d);
+  if(value!==clock.textContent)clock.textContent=value;
+ }
  if(!timerOpen)return;
  let x=d.entries.find(x=>x.id===timerExercise);document.getElementById("restTitle").textContent=x?.name||"Rest timer";document.getElementById("restDigits").textContent=n?timerText(n):"READY";document.getElementById("restMessage").textContent=timerPaused?"Countdown paused. Resume when ready.":n?"Recover fully before your next set.":"Timer finished. Continue when you feel ready.";let pb=document.getElementById("pauseRestButton");if(pb){pb.textContent=timerPaused?"Resume":"Pause";pb.disabled=!n;}let fraction=n?Math.min(100,100*n/timerDuration):0;document.getElementById("restProgress").style.background="conic-gradient(#ff3a58 "+fraction+"%,#ffffff16 "+fraction+"%)";document.getElementById("restTotal").textContent="of "+timerText(timerDuration);document.getElementById("restDigits").className="timer-digits"+(n?"":" ready");
 }
@@ -2086,11 +2157,11 @@ function manualSettingHTML(type){
 }
 function manualCardioHTML(c={}){return '<section class="card manual-cardio"><details><summary>Log completed cardio manually</summary><p class="muted compact">Enter activity already completed, including previous days. This does not schedule exercise on a rest day.</p>'+(!E.cardioRecoveryGuard(todayCheck()).allowed?'<p class="muted compact">'+esc(E.cardioRecoveryGuard(todayCheck()).note)+'</p>':'')+'<div class="stack"><label>Activity date<input id="cdate" type="date" max="'+today()+'" value="'+today()+'"></label><label>Activity<select id="ct" onchange="document.getElementById(&quot;manualSettingRow&quot;).innerHTML=manualSettingHTML(this.value)">'+opts(cardioTypes,c.type||"Outdoor running")+'</select></label><div class="grid"><label>Duration (min)<input id="cm" type="number" min="1" max="600" placeholder="30"></label><label>Distance (km, optional)<input id="cd" type="number" min="0" max="300" step=".01"></label><label>Average heart rate (optional)<input id="ch" type="number" min="30" max="230"></label><label>Effort<select id="ce">'+opts(["easy","moderate","hard"],"moderate")+'</select></label></div><div id="manualSettingRow">'+manualSettingHTML(c.type||"Outdoor running")+'</div><label>Session type<select id="cf">'+Object.entries({unclassified:"Not specified",steady:"Steady aerobic",recovery:"Easy recovery",interval:"Intervals",hiit:"HIIT"}).map(([v,label])=>'<option value="'+v+'">'+label+'</option>').join("")+'</select></label><button class="primary" onclick="logCardio()">Save completed cardio</button></div></details></section>'}
 const outdoorCardioTypes=["Outdoor walking","Outdoor running","Outdoor cycling"];
-function manualCardioRecord(v){const field=E.cardioSettingField(v.type),hasSetting=field&&v.setting!=null&&v.setting!=="";
+function manualCardioRecord(v,indoorGym=gymId()){const field=E.cardioSettingField(v.type),hasSetting=field&&v.setting!=null&&v.setting!=="";
  if(hasSetting&&!num(v.setting,0,field==="incline"?50:1000))throw Error("Check the machine setting.");
- if(!E.validDate(v.date)||v.date>today()||!cardioTypes.includes(v.type)||!num(v.minutes,1,600)||v.distance!==""&&!num(v.distance,0,300)||v.hr!==""&&!num(v.hr,30,230)||!["easy","moderate","hard"].includes(v.effort)||!["unclassified","steady","recovery","interval","hiit"].includes(v.format))throw Error("Check the date, activity and cardio values. Future dates are not allowed.");return {date:v.date,gymId:outdoorCardioTypes.includes(v.type)?"outdoor":gymId(),type:v.type,minutes:Number(v.minutes),distance:v.distance,hr:v.hr,effort:v.effort,format:v.format,manual:true,...(hasSetting?{[field]:Number(v.setting)}:{})}}
+ if(!E.validDate(v.date)||v.date>today()||!cardioTypes.includes(v.type)||!num(v.minutes,1,600)||v.distance!==""&&!num(v.distance,0,300)||v.hr!==""&&!num(v.hr,30,230)||!["easy","moderate","hard"].includes(v.effort)||!["unclassified","steady","recovery","interval","hiit"].includes(v.format))throw Error("Check the date, activity and cardio values. Future dates are not allowed.");return {date:v.date,gymId:outdoorCardioTypes.includes(v.type)?"outdoor":indoorGym,type:v.type,minutes:Number(v.minutes),distance:v.distance,hr:v.hr,effort:v.effort,format:v.format,manual:true,...(hasSetting?{[field]:Number(v.setting)}:{})}}
 function logCardio(){let get=id=>document.getElementById(id).value,r;try{r=manualCardioRecord({date:get("cdate"),type:get("ct"),minutes:get("cm"),distance:get("cd"),hr:get("ch"),effort:get("ce"),format:get("cf"),setting:document.getElementById("manualSetting")?.value})}catch(e){toast(e.message);return}if(state.draft?.date===r.date){toast("Finish the open workout for this date before logging extra cardio.");return}if(r.date===today()){const guard=E.cardioRecoveryGuard(todayCheck(),r.type);if(!guard.allowed&&!confirm(guard.note+" Log this activity only if you have already completed it?"))return}if(state.cardio.some(x=>x.date===r.date&&x.type===r.type&&Number(x.minutes)===r.minutes&&String(x.distance??"")===String(r.distance??""))&&!confirm("A similar cardio session is already logged for this date. Add another actual session?"))return;const old=state.cardio;state.cardio=old.concat(r).sort((a,b)=>a.date.localeCompare(b.date));if(!save()){state.cardio=old;return}toast("Cardio saved for "+ownLabel(r.date));render()}
-function cardio(){if(missedDay())return '<div class="eyebrow">Aerobic fitness</div><h1>Cardio</h1><section class="card hero"><h2>Rest day</h2><p>'+(awayOn(today())?'Planned time away.':'Your workout was marked as missed.')+' No cardio is scheduled today.</p></section>'+manualCardioHTML()+cardioInsights();let c=onDayCardioMode()&&state.draft?.cardio?.plan?state.draft.cardio.plan:state.draft?.cardio?.plan||((routineOmitsCardio(today())||state.cardio.some(x=>x.date===today())||readiness().level==="rest")?plannedCardio():coachCardio(new Date().getDay(),[]));return '<div class="eyebrow">Aerobic fitness</div><h1>Cardio</h1><section class="card hero"><h2>'+esc(c.type||(c.onDay?'Cardio planned':'Recovery'))+'</h2>'+cardioDetails(c)+'<p>'+esc(c.note)+'</p>'+cardioLearningHTML()+'<p class="muted">Fat loss depends on sustained energy balance, not a magical heart rate zone.</p></section><section class="card"><button class="primary" onclick="startCardioOnly()" '+(!hasCardioPlan(c)?"disabled":"")+'>'+(c.onDay?"Choose today’s cardio":"Start cardio-only session")+'</button>'+(c.type&&!c.onDay?'<button class="alternative" style="width:100%;margin:10px 0" onclick="showCardioAlternatives(true)">⇄ Change cardio exercise</button><details class="cardio-switch"><summary>Machine busy? Choose another cardio option</summary><p class="muted compact">For this session only. Your gym settings stay unchanged.</p><div id="cardioAlternatives">'+cardioOptionsHTML(cardioOptions(c,new Date().getDay(),[]),true)+'</div></details>':"")+'</section>'+manualCardioHTML(c)+cardioInsights()+'<section class="card"><h2>Recent cardio</h2>'+state.cardio.slice(-10).reverse().map(x=>'<div class="list"><b>'+esc(x.type)+'</b><p class="muted">'+esc(x.date)+' · '+x.minutes+' min · '+esc(x.format==="unclassified"?"Unclassified":cardioFormatLabel(x))+' · '+esc(x.effort)+(x.hr?' · '+esc(x.hr)+' bpm':'')+'</p><p class="muted compact">'+[x.distance!==undefined&&x.distance!==''?esc(x.distance)+' km':'',x.speed!==undefined&&x.speed!==''?esc(x.speed)+' km/h':'',x.incline!==undefined&&x.incline!==''?esc(x.incline)+'% incline':'',x.resistance!==undefined&&x.resistance!==''?'Level '+esc(x.resistance):''].filter(Boolean).join(' · ')+'</p></div>').join("")+'</section>'}
+function cardio(){if(missedDay())return '<div class="eyebrow">Aerobic fitness</div><h1>Cardio</h1><section class="card hero"><h2>Rest day</h2><p>'+(awayOn(today())?'Planned time away.':'Your workout was marked as missed.')+' No cardio is scheduled today.</p></section>'+manualCardioHTML()+cardioInsights();let c=onDayCardioMode()&&state.draft?.cardio?.plan?state.draft.cardio.plan:state.draft?.cardio?.plan||((routineOmitsCardio(today())||state.cardio.some(x=>x.date===today())||readiness().level==="rest")?plannedCardio():coachCardio(new Date().getDay(),[]));return '<div class="eyebrow">Aerobic fitness</div><h1>Cardio</h1><section class="card hero"><h2>'+esc(c.type||(c.onDay?'Cardio planned':'Recovery'))+'</h2>'+cardioDetails(c)+'<p>'+esc(c.note)+'</p>'+cardioLearningHTML()+'<p class="muted">Fat loss depends on sustained energy balance, not a magical heart rate zone.</p></section><section class="card"><button class="primary" onclick="startCardioOnly()" '+(!hasCardioPlan(c)?"disabled":"")+'>'+(c.onDay?"Choose today’s cardio":"Start cardio-only session")+'</button>'+(c.type&&!c.onDay?'<button class="alternative" style="width:100%;margin:10px 0" onclick="showCardioAlternatives(true)">⇄ Change cardio exercise</button><details class="cardio-switch"><summary>Machine busy? Choose another cardio option</summary><p class="muted compact">For this session only. Your gym settings stay unchanged.</p><div id="cardioAlternatives">'+cardioOptionsHTML(cardioOptions(c,new Date().getDay(),[]),true)+'</div></details>':"")+'</section>'+manualCardioHTML(c)+cardioInsights()+'<section class="card"><h2>Recent cardio</h2>'+state.cardio.slice(-10).reverse().map(x=>'<div class="list"><b>'+esc(x.type)+'</b><p class="muted">'+esc(x.date)+' · '+x.minutes+' min · '+esc(x.format==="unclassified"?"Unclassified":cardioFormatLabel(x))+' · '+esc(x.effort)+(x.hr?' · '+esc(x.hr)+' bpm':'')+'</p><p class="muted compact">'+[x.distance!==undefined&&x.distance!==''?esc(x.distance)+' km':'',x.speed!==undefined&&x.speed!==''?esc(x.speed)+' km/h':'',x.incline!==undefined&&x.incline!==''?esc(x.incline)+'% incline':'',x.resistance!==undefined&&x.resistance!==''?'Level '+esc(x.resistance):''].filter(Boolean).join(' · ')+'</p><button onclick="cardioEditor('+state.cardio.indexOf(x)+')">Edit cardio log</button></div>').join("")+'</section>'}
 function sparkline(values,label){
  let v=values.filter(Number.isFinite);if(v.length<2)return '<p class="muted compact">More sessions needed for a trend.</p>';
  let lo=Math.min(...v),hi=Math.max(...v),span=Math.max(hi-lo,1),pts=v.map((n,i)=>(12+i*276/(v.length-1)).toFixed(1)+','+(76-64*(n-lo)/span).toFixed(1)).join(" ");
@@ -2141,10 +2212,44 @@ function journalGroups(date){
  }
  return groups;
 }
+function recordDialog(id,title){
+ let dialog=document.getElementById(id);
+ if(!dialog){dialog=document.createElement("dialog");dialog.id=id;dialog.className="card";dialog.style.cssText="width:min(94vw,36rem);max-height:90dvh;overflow:auto";document.body.append(dialog)}
+ dialog.setAttribute("aria-label",title);return dialog;
+}
+function routineFromLog(date,index){
+ const group=journalGroups(date)[index];if(!group||!storageOK)return;
+ const totals=new Map();
+ for(const i of group.indices){
+  const r=state.history[i],x=E.library.find(v=>v.id===r.id);
+  if(!x||r.pain||E.retiredExercise(x))continue;
+  const working=r.sets.filter(s=>s.done&&!s.warm&&validSet(s));if(!working.length)continue;
+  const reps=totals.get(r.id)||[];reps.push(...working.map(s=>Number(s.reps)));totals.set(r.id,reps);
+ }
+ if(!totals.size){toast("This session has no working sets available to copy.");return}
+ const options=[...totals].map(([id,reps])=>({id,sets:Math.min(6,reps.length),min:Math.max(...reps)<=50?Math.min(...reps):null,max:Math.max(...reps)<=50?Math.max(...reps):null,weight:null,rest:null}));
+ const snap=lastStoredRaw,dlg=recordDialog("routineFromLog","Save session as routine"),linked=group.session==null?null:state.sessions[group.session];
+ const name=(linked?.name||"Workout")+" · "+ownLabel(date);
+ dlg.innerHTML='<h2>Save session as routine</h2><form><label>Routine name<input name="routineName" required maxlength="60" value="'+esc(name.slice(0,60))+'"></label><p class="muted compact">Choose up to 12 exercises. Working sets and rep ranges become starting targets, up to six sets per exercise. Coach sets the loads.</p>'+options.map((r,i)=>'<label class="check"><input type="checkbox" name="item" value="'+i+'" '+(i<12?'checked':'')+'>'+esc(E.library.find(x=>x.id===r.id).name)+' · '+r.sets+' sets · '+(r.min===null?'Coach reps':r.min===r.max?r.min+' reps':r.min+'–'+r.max+' reps')+'</label>').join("")+'<label>Cardio<select name="cardio"><option value="none">None</option><option value="auto" '+(linked?.cardioMinutes?'selected':'')+'>Use my cardio plan</option></select></label><p role="alert"></p><button class="primary">Save to My Workouts</button><button type="button" onclick="this.closest(\'dialog\').close()">Cancel</button></form>';
+ const form=dlg.querySelector("form");
+ form.onsubmit=e=>{
+  e.preventDefault();
+  const error=form.querySelector('[role="alert"]'),list=state.customRoutines||[];
+  if(lastStoredRaw!==snap){error.textContent="Records changed. Reopen the session to copy the latest version.";return}
+  if(list.length>=50){error.textContent="Your 50 saved workout slots are full.";return}
+  let id="routine-"+Date.now();while(list.some(r=>r.id===id))id+="x";
+  const items=[...form.querySelectorAll('[name="item"]:checked')].map(input=>options[Number(input.value)]);
+  const routine={id,name:form.elements.routineName.value.trim(),items,cardio:form.elements.cardio.value};
+  if(!validCustom(routine,true)){error.textContent="Enter a name and choose one to twelve exercises.";return}
+  if(saveTrainingSettings({customRoutines:[...list,routine]})){dlg.close();toast("Routine saved in Train → My Workouts.")}
+ };
+ dlg.showModal();
+}
+
 function journalActions(date){
  if(date>today())return "";
  const groups=journalGroups(date);
- return groups.map((g,i)=>'<button class="alternative" onclick="openJournal(\''+date+'\','+i+')">Edit '+esc(g.name+' · '+displayGym(g.gym))+(groups.length>1?' ('+(i+1)+')':'')+'</button>').join("")+'<button onclick="openJournal(\''+date+'\')">Log a weights workout</button>';
+ return groups.map((g,i)=>'<button class="alternative" onclick="openJournal(\''+date+'\','+i+')">Edit '+esc(g.name+' · '+displayGym(g.gym))+(groups.length>1?' ('+(i+1)+')':'')+'</button><button onclick="routineFromLog(\''+date+'\','+i+')">Save '+(groups.length>1?'session '+(i+1):'session')+' as routine</button>').join("")+'<button onclick="openJournal(\''+date+'\')">Log a weights workout</button>';
 }
 function openJournal(date,index=null){
  if(!E.validDate(date)||date>today()||!storageOK)return;
@@ -2234,14 +2339,155 @@ function commitJournal(){
  state=next;calendarDay=date;calendarMonth=date.slice(0,7);document.getElementById("weightsJournal").close();render();toast("Weights log saved. Progress and Coach updated.");
 }
 
+function cardioOwners(record){
+ if(record.manual)return [];
+ const sessions=state.sessions||[];
+ if(record.logSessionId)return sessions.flatMap((s,i)=>(s.cardioLogId||s.logSessionId)===record.logSessionId?[i]:[]);
+ return sessions.flatMap((s,i)=>{
+  const match=s.cardioMinutes>0&&s.date===record.date&&s.cardioType===record.type&&Number(s.cardioMinutes)===Number(record.minutes)&&
+   (record.gymId==="outdoor"||(s.gymId||"main")===(record.gymId||"main"))&&
+   !((s.cardioLogId||s.logSessionId)&&state.cardio.some(c=>c.logSessionId===(s.cardioLogId||s.logSessionId)));
+  return match?[i]:[];
+ });
+}
+function cardioEditor(index){
+ const record=state.cardio[index];if(!record)return;
+ const owners=cardioOwners(record),snap=lastStoredRaw;
+ const sameDay=state.cardio.filter(r=>!r.manual&&!r.logSessionId&&r.date===record.date&&r.type===record.type&&(r.gymId||"main")===(record.gymId||"main")&&Number(r.minutes)===Number(record.minutes));
+ const ambiguous=owners.length>1||owners.length===1&&!record.logSessionId&&sameDay.length>1;
+ const dlg=recordDialog("editCardioLog","Edit cardio log");
+ const input=(name,label,value,lo,hi,step="any")=>'<label>'+label+'<input name="'+name+'" type="number" min="'+lo+'" max="'+hi+'" step="'+step+'" value="'+esc(value??"")+'" '+(name==="minutes"?'required':'')+'></label>';
+ const format=record.format||"unclassified";
+ dlg.innerHTML='<h2>Edit cardio log</h2><form><label>Activity date<input name="date" type="date" max="'+today()+'" value="'+record.date+'" '+(record.manual?'required':'readonly')+'></label><label>Activity<select name="type">'+opts([...new Set([...cardioTypes,record.type])],record.type)+'</select></label>'+input("minutes","Minutes",record.minutes,1,600)+input("distance","Distance (km)",record.distance,0,300)+input("hr","Average heart rate (bpm)",record.hr,30,230)+input("speed","Speed (km/h)",record.speed,0,100)+'<div id="editCardioSetting"></div><label>Effort<select name="effort">'+opts(["easy","moderate","hard"],record.effort||"moderate")+'</select></label><label>Session type<select name="format">'+Object.entries({unclassified:"Not specified",steady:"Steady aerobic",recovery:"Easy recovery",interval:"Intervals",hiit:"HIIT"}).map(([v,l])=>'<option value="'+v+'" '+(format===v?'selected':'')+'>'+l+'</option>').join("")+'</select></label>'+(ambiguous?'<label>Original session<select name="owner" required><option value="">Choose the session this cardio belongs to</option>'+owners.map(i=>{const s=state.sessions[i];return '<option value="'+i+'">'+esc((s.name||"Workout")+" · "+displayGym(s.gymId)+" · "+s.sets+" working sets · entry "+(i+1))+'</option>'}).join("")+'<option value="none">Standalone cardio entry</option></select></label>':'')+'<p role="alert"></p><button type="submit" class="primary">Save cardio changes</button><button type="button" data-remove>Remove cardio entry</button><button type="button" onclick="this.closest(\'dialog\').close()">Cancel</button></form>';
+ const form=dlg.querySelector("form"),f=form.elements,setting=dlg.querySelector("#editCardioSetting");
+ function machineFields(){
+  const field=E.cardioSettingField(f.type.value);
+  setting.innerHTML=field?input("setting",field==="incline"?"Incline (%)":"Resistance / level",f.type.value===record.type?record[field]:"",0,field==="incline"?50:1000):"";
+ }
+ machineFields();f.type.onchange=machineFields;
+ function commit(remove){
+  const error=form.querySelector('[role="alert"]');
+  if(snap!==lastStoredRaw||state.cardio[index]!==record){error.textContent="Records changed. Reopen the entry before saving.";return}
+  if(ambiguous&&!f.owner.value){error.textContent="Choose the original session or standalone entry.";return}
+  const owner=ambiguous?(f.owner.value==="none"?null:Number(f.owner.value)):owners[0];
+  const original=state.sessions?.[owner];
+  const next={...state,sessions:[...(state.sessions||[])],cardio:state.cardio.slice()};
+  if(remove){
+   if(!confirm("Remove this cardio entry from the log?"))return;
+   next.cardio.splice(index,1);
+   if(original){
+    if(!original.sets)next.sessions.splice(owner,1);
+    else{
+     const review={...original.review};delete review.cardioCapacity;
+     next.sessions[owner]={...original,cardioMinutes:0,cardioType:null,review:Object.keys(review).length?review:undefined};
+    }
+   }
+  }else{
+   let edited;
+   try{
+    if(record.manual&&state.draft?.date===f.date.value&&f.date.value!==record.date)throw Error("Finish the open workout before moving cardio to its date.");
+    const location=original?.gymId||(record.gymId==="outdoor"?gymId():record.gymId||"main");
+    const v=manualCardioRecord({date:record.manual?f.date.value:record.date,type:f.type.value,minutes:f.minutes.value,distance:f.distance.value,hr:f.hr.value,effort:f.effort.value,format:f.format.value,setting:f.setting?.value},location);
+    if(f.speed.value!==""&&!num(f.speed.value,0,100))throw Error("Check the speed.");
+    edited={...record,...v,speed:f.speed.value};
+    if(!record.manual)delete edited.manual;
+    if(v.type!==record.type){delete edited.incline;delete edited.resistance}
+    if(f.setting){const field=E.cardioSettingField(v.type);if(f.setting.value==="")delete edited[field];else edited[field]=Number(f.setting.value)}
+    if(original){
+     const id=original.cardioLogId||original.logSessionId||newLogId();edited.logSessionId=id;
+     next.sessions[owner]={...original,...(!original.logSessionId?{cardioLogId:id}:{}),cardioMinutes:v.minutes,cardioType:v.type};
+    }
+   }catch(e){error.textContent=e.message;return}
+   next.cardio[index]=edited;next.cardio.sort((a,b)=>a.date.localeCompare(b.date));
+  }
+  try{writeState(next)}catch{error.textContent="Could not save the change. Your original entry is still available.";return}
+  state=next;calendarDay=remove?record.date:record.manual?f.date.value:record.date;calendarMonth=calendarDay.slice(0,7);dlg.close();render();toast(remove?"Cardio entry removed.":"Cardio log updated.");
+ }
+ form.onsubmit=e=>{e.preventDefault();commit(false)};form.querySelector("[data-remove]").onclick=()=>commit(true);dlg.showModal();
+}
+
 function calendarHTML(){
  let first=new Date(calendarMonth+"-01T12:00:00Z"),offset=(first.getUTCDay()+6)%7,daysInMonth=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
  const strength=new Set(state.history.filter(h=>h.sets.some(s=>s.done&&!s.warm)).map(h=>h.date)),cardio=new Set(state.cardio.map(h=>h.date));
  let cells=Array(offset).fill('<span></span>');
  for(let n=1;n<=daysInMonth;n++){let date=calendarMonth+"-"+String(n).padStart(2,"0");cells.push('<button class="calday '+(date===calendarDay?"active":"")+'" onclick="chooseCalendarDate(\''+date+'\')" aria-label="'+date+'">'+n+'<small>'+(strength.has(date)?"●":"")+(cardio.has(date)?"○":"")+'</small></button>')}
  let h=state.history.filter(h=>h.date===calendarDay),c=state.cardio.filter(h=>h.date===calendarDay);
- return '<section class="card"><h2>Workout calendar</h2><div class="row"><button onclick="monthMove(-1)">‹</button><b>'+esc(first.toLocaleDateString("en-GB",{month:"long",year:"numeric",timeZone:"UTC"}))+'</b><button onclick="monthMove(1)">›</button></div><div class="calgrid">'+["M","T","W","T","F","S","S"].map(d=>'<small style="text-align:center">'+d+'</small>').join("")+cells.join("")+'</div><p class="muted compact">● Weights · ○ Cardio</p><h3>'+esc(calendarDay)+'</h3>'+journalActions(calendarDay)+(h.length||c.length?h.map(r=>'<div class="list"><b>'+esc(E.library.find(x=>x.id===r.id)?.name||r.id)+'</b><p class="muted compact">'+esc(loggedSets(E.library.find(x=>x.id===r.id),r.sets.filter(s=>s.done&&!s.warm)))+(r.pain?" · Pain reported":"")+'</p></div>').join("")+c.map(r=>'<div class="list"><b>'+esc(r.type)+'</b><p class="muted compact">'+fmt(r.minutes)+' min · '+esc(r.effort||"")+'</p></div>').join(""):'<p class="muted compact">No activity recorded.</p>')+'</section>';
+ return '<section class="card"><h2>Workout calendar</h2><div class="row"><button onclick="monthMove(-1)">‹</button><b>'+esc(first.toLocaleDateString("en-GB",{month:"long",year:"numeric",timeZone:"UTC"}))+'</b><button onclick="monthMove(1)">›</button></div><div class="calgrid">'+["M","T","W","T","F","S","S"].map(d=>'<small style="text-align:center">'+d+'</small>').join("")+cells.join("")+'</div><p class="muted compact">● Weights · ○ Cardio</p><h3>'+esc(calendarDay)+'</h3>'+journalActions(calendarDay)+(h.length||c.length?h.map(r=>'<div class="list"><b>'+esc(E.library.find(x=>x.id===r.id)?.name||r.id)+'</b><p class="muted compact">'+esc(loggedSets(E.library.find(x=>x.id===r.id),r.sets.filter(s=>s.done&&!s.warm)))+(r.pain?" · Pain reported":"")+'</p></div>').join("")+c.map(r=>'<div class="list"><b>'+esc(r.type)+'</b><p class="muted compact">'+fmt(r.minutes)+' min · '+esc(r.effort||"")+'</p><button onclick="cardioEditor('+state.cardio.indexOf(r)+')">Edit cardio log</button></div>').join(""):'<p class="muted compact">No activity recorded.</p>')+'</section>';
 }
+function validLiftGoals(goals){
+ if(goals===undefined)return true;
+ if(!Array.isArray(goals)||goals.length>1000)return false;
+ const seen=new Set();
+ return goals.every(g=>{
+  if(!g||!E.library.some(x=>x.id===g.id)||!/^(main|gym-\d+x*)$/.test(g.gym)||!Number.isInteger(g.reps)||!num(g.reps,1,200)||typeof g.weight!=="number"||!num(g.weight,0,1000))return false;
+  const key=g.gym+"|"+g.id;if(seen.has(key))return false;seen.add(key);return true;
+ });
+}
+function liftGoalResult(goal){
+ const x=E.library.find(v=>v.id===goal.id),mode=E.loadMode(x);
+ let best=null;
+ for(const h of state.history){
+  if(h.id!==goal.id||(h.gymId||"main")!==goal.gym||h.date>today()||h.pain||h.cleared)continue;
+  for(const set of h.sets){
+   if(!set.done||set.warm||!validSet(set))continue;
+   const weight=Number(set.weight),reps=Number(set.reps);
+   if(mode!=="bodyweight"&&(mode==="assistance"?weight>goal.weight:weight<goal.weight))continue;
+   if(!best||reps>best.reps||reps===best.reps&&h.date>best.date)best={weight,reps,date:h.date};
+  }
+ }
+ return {best,met:!!best&&best.reps>=goal.reps};
+}
+function liftGoalText(g,x){return loggedLoad(x,g.weight)+" × "+g.reps}
+function workoutGoal(x){
+ const g=state.liftGoals?.find(g=>g.id===x.id&&g.gym===gymId());
+ return g?'<p class="muted compact">Personal goal · '+esc(liftGoalText(g,x))+'</p>':"";
+}
+function liftGoalRows(){
+ const goals=(state.liftGoals||[]).filter(g=>g.gym===gymId());
+ return goals.length?goals.map(g=>{
+  const x=E.library.find(v=>v.id===g.id),{best,met}=liftGoalResult(g);
+  return '<div class="list"><b>'+esc(x.name)+'</b><p>'+esc(liftGoalText(g,x))+' · '+(met?'Reached':'In progress')+'</p><p class="muted compact">'+(best?'Best qualifying set · '+esc(loggedLoad(x,best.weight)+' × '+best.reps+' · '+ownLabel(best.date)):'No working set logged at the target load yet.')+'</p><div class="grid"><button data-id="'+esc(g.id)+'" onclick="chooseLiftGoal(this.dataset.id)">Edit goal</button><button data-id="'+esc(g.id)+'" onclick="removeLiftGoal(this.dataset.id)">Remove goal</button></div></div>';
+ }).join(""):'<p class="muted">No lift goals at this gym yet.</p>';
+}
+function liftGoalsPanel(){
+ return '<details class="card" id="liftGoals" ontoggle="if(this.open)renderLiftGoals()"><summary>Lift goals · '+esc(gymName())+'</summary><div></div></details>';
+}
+function renderLiftGoals(){
+ const panel=document.getElementById("liftGoals");if(!panel?.open)return;
+ panel.querySelector("div").innerHTML=liftGoalRows()+'<p class="muted compact">Set a target for one working set at this gym. Coach continues to use your training and recovery to prescribe the session.</p><label>Find an exercise<input id="goalSearch" type="search" oninput="filterGoalLifts()"></label><label>Exercise<select id="goalExercise" onchange="goalFields()"></select></label><div id="goalFields"></div>';
+ filterGoalLifts();
+}
+function filterGoalLifts(){
+ const q=document.getElementById("goalSearch").value.trim().toLowerCase(),select=document.getElementById("goalExercise"),previous=select.value;
+ const list=E.library.filter(x=>(!x.customGym||x.customGym===gymId())&&!E.retiredExercise(x)&&(x.name+" "+x.muscle).toLowerCase().includes(q));
+ select.innerHTML=list.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join("");
+ if(list.some(x=>x.id===previous))select.value=previous;
+ goalFields();
+}
+function chooseLiftGoal(id){
+ document.getElementById("goalSearch").value="";filterGoalLifts();
+ document.getElementById("goalExercise").value=id;goalFields();document.getElementById("goalReps")?.focus();
+}
+function goalFields(){
+ const x=E.library.find(v=>v.id===document.getElementById("goalExercise").value),host=document.getElementById("goalFields");
+ if(!x){host.innerHTML='<p>No matching exercise.</p>';return}
+ const mode=E.loadMode(x),g=(state.liftGoals||[]).find(g=>g.id===x.id&&g.gym===gymId());
+ const weightLabel=mode==="assistance"?"Maximum assistance (kg)":mode==="added"?"Added load (kg)":x.equipment==="Dumbbells"?"Load per hand (kg)":"Target load (kg)";
+ host.innerHTML='<form onsubmit="event.preventDefault();saveLiftGoal()"><div class="grid">'+(mode==="bodyweight"?'':'<label>'+weightLabel+'<input type="number" id="goalWeight" required min="0" max="1000" step="any" value="'+esc(g?.weight??"")+'"></label>')+'<label>Target reps<input id="goalReps" type="number" required min="1" max="200" step="1" value="'+esc(g?.reps??"")+'"></label></div><button type="submit">Save lift goal</button></form>';
+}
+function writeGoals(goals){
+ if(!validLiftGoals(goals)){toast("Check the goal load and repetitions.");return}
+ const next={...state,liftGoals:goals};
+ try{writeState(next)}catch{toast("Could not save your lift goals.");return}
+ state=next;renderLiftGoals();
+}
+function saveLiftGoal(){
+ const id=document.getElementById("goalExercise").value,weight=document.getElementById("goalWeight")?.value??"0",reps=document.getElementById("goalReps").value;
+ if(!E.library.some(x=>x.id===id)||weight===""||reps==="")return;
+ writeGoals([...(state.liftGoals||[]).filter(g=>g.gym!==gymId()||g.id!==id),{id,gym:gymId(),weight:Number(weight),reps:Number(reps)}]);
+}
+function removeLiftGoal(id){writeGoals((state.liftGoals||[]).filter(g=>g.gym!==gymId()||g.id!==id))}
+
 function exerciseStatsRows(gym){
  const byId=new Map();
  for(const r of state.history){
@@ -2273,7 +2519,7 @@ function saveMeasurements(){let values={...((state.measurements||[]).find(x=>x.d
  if(!Object.keys(values).length){toast("Enter at least one measurement.");return}
  let next={...state,measurements:[...(state.measurements||[]).filter(x=>x.date!==today()),{date:today(),values}]};try{if(!storageOK)throw Error();writeState(next)}catch(e){toast("Measurements could not be saved.");return}state=next;render();toast("Measurements saved.");
 }
-function progress(){let t=E.recordTotals(state.history),week=new Date();week.setDate(week.getDate()-6);let since=dateKey(week),mins=state.cardio.filter(x=>x.date>=since).reduce((a,x)=>a+x.minutes,0);return '<div class="eyebrow">Performance history</div><h1>Progress</h1><div class="grid">'+metric("Working sets",t.sets)+metric("Total reps",t.reps)+metric("Load volume",fmt(t.volume)+" kg")+metric("7-day cardio",mins+" min")+'</div>'+'<section class="card">'+shoulderReport(since,today())+'</section>'+calendarHTML()+'<section class="card"><h2>Recent sessions</h2>'+sessionRows()+'</section><section class="card"><h2>Body weight</h2><div class="row"><input id="bw" type="number" step=".1" placeholder="kg" aria-label="Body weight"><button onclick="weigh()">Log</button></div>'+weightTrend()+weightReviewHTML()+state.weigh.slice(-7).reverse().map(x=>'<div class="list row"><small>'+esc(x.date)+'</small><b>'+x.kg+' kg</b></div>').join("")+'</section>'+measurementHTML()+bodyCompositionHTML()+exerciseStatsHTML()+'<section class="card"><h2>Muscle workload · last 7 days</h2><p class="muted compact">Direct sets plus estimated half-credit for secondary muscles. Not a measurement of muscle growth.</p>'+E.muscles.map(m=>{let load=E.muscleLoad(state.history.filter(h=>h.date>=since))[m],v=load.equivalent;return '<div class="list"><div class="row"><span>'+m+'</span><small>'+load.direct+' direct + '+fmt(load.indirect*.5)+' indirect · '+p().muscles[m]+'</small></div><div class="bar"><i style="width:'+Math.min(100,v/12*100)+'%"></i></div></div>'}).join("")+'</section>'}
+function progress(){let t=E.recordTotals(state.history),week=new Date();week.setDate(week.getDate()-6);let since=dateKey(week),mins=state.cardio.filter(x=>x.date>=since).reduce((a,x)=>a+x.minutes,0);return '<div class="eyebrow">Performance history</div><h1>Progress</h1><div class="grid">'+metric("Working sets",t.sets)+metric("Total reps",t.reps)+metric("Load volume",fmt(t.volume)+" kg")+metric("7-day cardio",mins+" min")+'</div>'+'<section class="card">'+shoulderReport(since,today())+'</section>'+calendarHTML()+'<section class="card"><h2>Recent sessions</h2>'+sessionRows()+'</section><section class="card"><h2>Body weight</h2><div class="row"><input id="bw" type="number" step=".1" placeholder="kg" aria-label="Body weight"><button onclick="weigh()">Log</button></div>'+weightTrend()+weightReviewHTML()+state.weigh.slice(-7).reverse().map(x=>'<div class="list row"><small>'+esc(x.date)+'</small><b>'+x.kg+' kg</b></div>').join("")+'</section>'+measurementHTML()+bodyCompositionHTML()+liftGoalsPanel()+exerciseStatsHTML()+'<section class="card"><h2>Muscle workload · last 7 days</h2><p class="muted compact">Direct sets plus estimated half-credit for secondary muscles. Not a measurement of muscle growth.</p>'+E.muscles.map(m=>{let load=E.muscleLoad(state.history.filter(h=>h.date>=since))[m],v=load.equivalent;return '<div class="list"><div class="row"><span>'+m+'</span><small>'+load.direct+' direct + '+fmt(load.indirect*.5)+' indirect · '+p().muscles[m]+'</small></div><div class="bar"><i style="width:'+Math.min(100,v/12*100)+'%"></i></div></div>'}).join("")+'</section>'}
 function weigh(){let v=document.getElementById("bw").value;if(!num(v,30,350)){toast("Enter a valid weight.");return}state.weigh=state.weigh.filter(x=>x.date!==today());state.weigh.push({date:today(),kg:+v});p().weight=v;save();render()}
 function weeklyReviewHTML(){
  const r=E.coachingReport(coachingProfile(),state.history,state.sessions||[],state.checkins||[],state.cardio,today(),gymId(),policyFrame),items=Object.entries(r.review.adjustments);
@@ -2496,7 +2742,7 @@ function acceptPartnerUpdate(){
 }
 function exportData(){let b=new Blob([unreadableSnapshot??JSON.stringify(state,null,2)],{type:"application/json"}),u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download="forge-backup-"+today()+".json";a.click();setTimeout(()=>URL.revokeObjectURL(u),2000)}
 function validFeedback(h){return (h.sessionComplete===undefined||typeof h.sessionComplete==="boolean")&&(h.cycleSlot===undefined||typeof h.cycleSlot==="string"&&h.cycleSlot.length<=160&&/^[0-6]:[a-z0-9-]+$/.test(h.cycleSlot))&&(h.adaptiveOrigin===undefined||typeof h.adaptiveOrigin==="string"&&h.adaptiveOrigin.length<=160&&/^\d{4}-\d{2}-\d{2}:(?:[0-6]|bonus):[A-Za-z0-9 -]+$/.test(h.adaptiveOrigin))&&(h.adaptiveBonus===undefined||typeof h.adaptiveBonus==="boolean")&&(h.adaptiveMoved===undefined||typeof h.adaptiveMoved==="boolean")&&(h.adaptiveSourceDay===undefined||Number.isInteger(h.adaptiveSourceDay)&&h.adaptiveSourceDay>=0&&h.adaptiveSourceDay<=6)&&(h.adaptiveSourceDate===undefined||E.validDate(h.adaptiveSourceDate))&&(h.sorenessAdjusted===undefined||typeof h.sorenessAdjusted==="boolean")&&(h.sorenessBaseSets===undefined||Number.isInteger(h.sorenessBaseSets)&&h.sorenessBaseSets>=1&&h.sorenessBaseSets<=15)&&(h.pump===undefined||E.sensationOptions.includes(h.pump))&&(h.burn===undefined||E.sensationOptions.includes(h.burn))&&(h.feedbackPending===undefined||typeof h.feedbackPending==="boolean")&&(h.feedbackReviewed===undefined||typeof h.feedbackReviewed==="boolean")&&(h.feedback===undefined||E.feedbackOptions.includes(h.feedback))&&(h.restFeedback===undefined||["short","right","long"].includes(h.restFeedback))}
-function validSet(s){return s&&typeof s.done==="boolean"&&typeof s.warm==="boolean"&&(!s.done||(num(s.weight,0,1000)&&num(s.reps,1,200)&&Number.isInteger(Number(s.reps))))}
+function validSet(s){return s&&(s.pausedMsAtLog===undefined||Number.isSafeInteger(s.pausedMsAtLog)&&s.pausedMsAtLog>=0)&&typeof s.done==="boolean"&&typeof s.warm==="boolean"&&(!s.done||(num(s.weight,0,1000)&&num(s.reps,1,200)&&Number.isInteger(Number(s.reps))))}
 function validGyms(s){
  if(!s||s.activeGym!==undefined&&typeof s.activeGym!=="string")return false;
  if(s.gyms===undefined)return !s.activeGym||s.activeGym==="main";

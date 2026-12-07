@@ -1,4 +1,6 @@
-# FORGE 1.31.0
+# FORGE 1.32.0
+
+Pause and resume the weights clock from an active session. In Progress, set lift goals for your gym, edit a saved cardio entry, or copy a logged weights session into My Workouts. Coach plans now have a weekly muscle balance table alongside the training week.
 
 In Progress, choose a calendar date to add a weights workout or correct its sets, reps and loads. The four-week training calendar accepts a recurring weekday weights target, a one-date override and planned time away. My Workouts shows planned, completed and remaining direct sets by muscle for the selected week.
 
