@@ -15,13 +15,11 @@ for(const minutes of [40,45,70])for(const legs of [true,false]){
  assert(all.every(x=>!x.support&&(x.sets===3||((x.coverageStarter||x.coverageTradeoff)&&x.sets>=1&&x.sets<3))),"Only explicit coverage repair can change the normal three-set starting block");
  assert(sets(all,'Chest')>=12&&sets(all,'Back')>=12);
  assert(sets(all,'Forearms')<=3,'Standard wrist volume is one accessory block');
- for(const m of ['Chest','Back'])assert.equal(plans.filter(xs=>xs.some(x=>x.muscle===m)).length,2);
- assert(plans.every(xs=>!(sets(xs,'Chest')&&sets(xs,'Back'))),'Direct chest and back stay on separate days');
+ for(const m of ['Chest','Back'])assert.equal(plans.filter(xs=>xs.some(x=>x.muscle===m)).length,legs?3:2);
+ if(!legs)assert(plans.every(xs=>!(sets(xs,'Chest')&&sets(xs,'Back'))),'Direct chest and back stay on separate days');
  if(legs){
-  assert(plans[2].some(x=>x.muscle==='Quadriceps'));
-  assert(plans[2].every(x=>legMuscles.includes(x.muscle)||x.muscle==='Core'));
-  assert(plans[0].some(x=>x.muscle==='Quadriceps'));
-  assert(plans[4].some(x=>x.muscle==='Hamstrings'));
+  for(const i of [1,3])assert(plans[i].some(x=>x.pattern==='lower')&&plans[i].every(x=>legMuscles.includes(x.muscle)||x.muscle==='Core'));
+  for(const i of [0,2,4])assert(plans[i].every(x=>x.pattern!=='lower'));
  }
 
  for(const movement of ['horizontal-pull','vertical-pull'])assert(all.some(x=>x.muscle==='Back'&&x.movement===movement));
@@ -60,7 +58,7 @@ assert.equal(fullTargets(oldLayoutTwo).Hamstrings,E.programmeCoverage(full).Hams
 assert.equal(fullTargets({...oldLayoutTwo,targets:{...oldLayoutTwo.targets,Back:6}}).Back,6);
 const spacing={spacing:{min:3,tolerated:[3,4],reviewSpacing:true},exposureDays:[1,4]};
 const adapted=E.allocateDose(full,fullTargets(oldLayoutTwo),{Chest:spacing,Back:spacing,Hamstrings:spacing});
-for(const {items} of adapted)assert(!(sets(items,'Chest')&&sets(items,'Back')),'Frequency review cannot combine chest and back');
+for(const {items,day} of adapted)assert(items.every(x=>x.muscle==='Core'||([2,4].includes(day)?x.pattern==='lower':x.pattern!=='lower')),'Frequency review preserves upper and lower days');
 const adaptedIds=adapted.flatMap(row=>row.items.map(x=>x.id));
 assert.equal(new Set(adaptedIds).size,adaptedIds.length,'Frequency adjustments preserve weekly variety');
 const reduced={...old,targets:{...old.targets,Chest:6}};
@@ -69,7 +67,7 @@ const severe={muscleSoreness:{Chest:8}};
 assert(E.adaptedPlan(p,1,history,severe,[],'2026-12-07').every(x=>E.exerciseSoreness(x,severe)<7));
 console.log('PASS separate push and pull, leg spacing, main lift coverage, accessory order, priorities, time, recovery and saved weekly doses');
 
-const example=E.plan(full,4).filter(x=>x.muscle==='Chest');
+const example=E.plan(p,4).filter(x=>x.muscle==='Chest');
 assert(example.some(x=>x.equipment==='Dumbbells'));
 assert(example.some(x=>x.movement==='chest-fly'));
 for(const days of [[1,5],[1,3,5],[1,2,4,5],[1,2,3,4,5]]){

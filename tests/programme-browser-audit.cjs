@@ -52,5 +52,17 @@ const root=path.resolve(__dirname,'..'),server=http.createServer((req,res)=>{try
  await page.getByRole('button',{name:'Complete cardio',exact:true}).click();
  await page.getByRole('button',{name:'Save workout',exact:true}).click();
  assert(await page.evaluate(()=>state.cardio.at(-1).gymId==='outdoor'&&state.cardio.at(-1).type==='Outdoor cycling'&&state.history.every(x=>x.date==='2026-12-07')));
+ await page.evaluate(()=>{go('Settings');openProgrammeSetup()});
+ for(let d=0;d<7;d++)await page.locator('#programmeDay'+d).setChecked(d!==0);
+ await page.getByRole('button',{name:'Save programme',exact:true}).click();
+ const savedRoutines=await page.evaluate(()=>JSON.stringify(state.customRoutines));
+ await page.reload();
+ assert(await page.evaluate(()=>p().days.length===6&&validBackup(state)&&E.validWeekSchedule(weekSchedule())));
+ await page.evaluate(()=>{go('Train');selectTrainingMode('coach')});
+ await page.getByRole('button',{name:'My workouts',exact:true}).click();
+ assert.equal(await page.evaluate(()=>JSON.stringify(state.customRoutines)),savedRoutines);
+ await page.getByRole('button',{name:'Coach plan',exact:true}).click();
+ assert(await page.evaluate(()=>trainingMode()==='coach'&&E.coachSplit(p()).length===6));
+ console.log('PASS six-day setup, reload and backup, and switching back from personal routines');
  assert.deepEqual(errors,[]);console.log('PASS introduction threshold, popup, custom validation, machine durations, persistence, actual stats, narrow layout, coach switch, failed-save rollback, on-day cardio selection and completed records from weights and cardio-only sessions');
  }finally{await browser.close();server.close()}})().catch(e=>{console.error(e);process.exitCode=1;server.close()});

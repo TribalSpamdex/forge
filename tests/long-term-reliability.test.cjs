@@ -12,7 +12,7 @@ ok(E.coverageReport({...p,equipment:[]}).filter(g=>g.mode!=="exclude").every(g=>
 ok(E.weeklyPlan(p).every(r=>E.sessionDuration(r.items).strength<=p.minutes),"Coverage fits available time");
 const short={...p,days:[1,2,3,4,5],minutes:40,goal:"muscle"};
 ok(E.coverageReport(short).filter(g=>g.mode==="develop").every(g=>g.equivalent>0),"40-minute full-body selection avoids zero stimulus");
-const date="2026-12-07",armP={...p,days:[1,3,5],minutes:55};
+const date="2026-12-07",armP={...p,days:[1,3,5],minutes:68};
 const arm=E.library.find(x=>x.muscle==="Triceps"&&E.isAccessoryIsolation(x));
 const prior=["2026-11-18","2026-11-27","2026-12-02"].map(date=>({date,id:arm.id,gymId:"main",complete:true,feedback:"easy",restFeedback:"right",pump:"mild",burn:"mild",sets:[{done:true,warm:false,weight:10,reps:12,rir:3}]}));
 let h=prior.slice(),checks=Array.from({length:19},(_,i)=>check(shift("2026-11-18",i))),sessions=[];
