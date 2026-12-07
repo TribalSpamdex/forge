@@ -269,7 +269,7 @@ const server=http.createServer((req,res)=>{
   assert.match(await page.locator(".hero").innerText(),/No cardio scheduled/);
   await page.evaluate(()=>{go("Train");calendarSelect("2026-12-08")});
   const preview=page.locator(".calendar-preview");
-  assert.match(await preview.innerText(),/Seated chest press.*2 sets.*8–12 reps/s);
+  assert.match(await preview.innerText(),/Seated chest press.*4 sets.*8–12 reps/s);
   await page.evaluate(()=>{
    state.checkins[0].muscleSoreness.Chest=8;save();go("Train");customOpen("routine-128");
   });
@@ -304,6 +304,94 @@ const server=http.createServer((req,res)=>{
    return next.some(x=>x?.timeSetChange===-1&&x.timeSetReason.includes("previous weights time"));
   }));
   console.log("PASS five-day weights estimates "+planTimes.week.join(", ")+", active timer prescription, future routine sets and reps, suppressed cardio, partial workout and editable weights clock");
+  await page.clock.setFixedTime(new Date("2026-12-07T12:00:00Z"));
+  const installWeekFixture=()=>{
+   window.weekFixture=()=>{
+    state=initial();p().name="Weekly workflows";p().minutes=70;p().days=[1,2,3,4,5];
+    for(const m of ["Quadriceps","Hamstrings","Glutes","Calves"])p().muscles[m]="exclude";
+    state.walkthroughOnLaunch=false;state.trainingMode="own";
+    state.checkins=[{date:today(),detailed:true,sleep:8,fatigue:"normal",workload:"normal",ill:false,level:"normal",muscleSoreness:Object.fromEntries(E.muscles.map(m=>[m,0]))}];
+    state.customRoutines=["seated-chest-press","seated-row-machine","rope-pushdown"].map((id,i)=>({
+     id:"routine-"+(900+i),name:["Chest","Back","Arms"][i],cardio:"none",items:[{id,sets:3,min:8,max:12,weight:null,rest:90}]
+    }));
+    state.ownTemplate=state.customRoutines.map((r,i)=>({day:2*i,routineId:r.id}));
+    calendarOpen=false;save();go("Train");document.querySelectorAll("dialog[open]").forEach(d=>d.close());
+   };
+  };
+  await page.addInitScript(installWeekFixture);await page.evaluate(installWeekFixture);
+  await page.evaluate(()=>{weekFixture();selectTrainingMode("coach")});
+  const mirrored=await page.evaluate(()=>{
+   const rows=currentPlan(1),weights=estimateDuration(rows,null).strength;
+   state.customRoutines=[{id:"routine-999",name:"Same Monday",cardio:"none",items:programmeItems(rows)}];
+   selectTrainingMode("own");customOpen("routine-999");customStart();
+   return {weights,actual:draftDuration().strength,coach:rows.map(x=>x.sets),custom:state.draft.entries.map(x=>x.sets.length)};
+  });
+  assert(mirrored.weights>=65);assert.equal(mirrored.actual,mirrored.weights);assert.deepEqual(mirrored.custom,mirrored.coach);
+  const preset=await page.evaluate(()=>{
+   weekFixture();go("Train");previewProgramme("5");
+   const preview=document.querySelector("#programmePreview p").textContent;
+   applyProgramme(5);const slot=ownTodaySlot();ownStartSlot(slot.id,slot.date);
+   const builder=estimateDuration(coachedRoutineEntries(state.customBuilder),null).strength;
+   customStart();return {preview,builder,actual:draftDuration().strength};
+  });
+  assert(preset.preview.includes(preset.actual+" min weights"));assert.equal(preset.builder,preset.actual);
+  const switched=await page.evaluate(()=>{
+   weekFixture();applyProgramme(0);ownEnsure(ownWeek(today())); // Previously opened weeks from older releases.
+   const slot=ownTodaySlot();ownStartSlot(slot.id,slot.date);customClose();
+   ownAssign("2026-12-10","routine-902",false);ownAssign("2026-12-18","",false);
+   const later="2026-12-24";calendarSelect(later);const chosen=candidateList(later,0)[0];chooseAlternative(later,0,chosen.id);
+   applyProgramme(1);
+   const dates=ownWeekRows(ownWeek(today())).map(r=>[r.date,ownRoutine(r.routineId).name]);
+   return {dates,next:ownWeekRows("2026-12-14").map(r=>r.date),later:calendarPreview(later).entries[0]?.id===chosen.id,valid:validBackup(state)};
+  });
+  assert.deepEqual(switched.dates,[["2026-12-07","Full body · three days · 1"],["2026-12-09","Full body · three days · 2"],["2026-12-10","Arms"],["2026-12-11","Full body · three days · 3"]]);
+  assert.deepEqual(switched.next,["2026-12-14","2026-12-16"]);assert(switched.valid&&switched.later);
+  const moved=await page.evaluate(()=>{
+   weekFixture();
+   const wed="2026-12-09",fri="2026-12-11";
+   const picks=[wed,fri].map(d=>{calendarSelect(d);const x=candidateList(d,0)[0];chooseAlternative(d,0,x.id);return x.id});
+   const id=ownWeekRows(ownWeek(wed)).find(r=>r.date===wed).id;
+   ownMove(id,wed,fri);const after=[fri,wed].map(d=>calendarPreview(d).entries[0].id);
+   ownMove(id,fri,"2026-12-15");return {picks,after,cross:calendarPreview("2026-12-15").entries[0].id,valid:validBackup(state)};
+  });
+  assert.deepEqual(moved.picks,moved.after);assert.equal(moved.cross,moved.picks[0]);assert(moved.valid);
+  await page.evaluate(()=>{
+   weekFixture();state.customRoutines[0].items[0].weight=42.5;go("Settings");document.getElementById("newGym").value="Work gym";createGym();
+   saveWeightList("lift:seated-chest-press","20,30,40,50");customOpen("routine-900");customStart();
+  });
+  assert.equal(await page.getByRole("spinbutton",{name:"weight set 1",exact:true}).inputValue(),"");
+  await page.getByLabel("Available weight at Work gym").selectOption("40");
+  assert(await page.evaluate(()=>state.draft.entries[0].sets.every(s=>s.weight===40)&&state.customRoutines[0].items[0].weight===42.5));
+  await page.reload();assert(await page.evaluate(()=>validBackup(state)&&state.draft.entries[0].sets[0].weight===40));
+  const sided=await page.evaluate(()=>{
+   weekFixture();const r=state.customRoutines[0];r.items=[{id:"single-arm-cable-row",sets:2,min:10,max:12,rest:90,weight:null}];
+   customOpen(r.id);const builder=estimateDuration(coachedRoutineEntries(state.customBuilder),null).strength;customStart();
+   return {builder,active:draftDuration().strength,text:document.querySelector("#workoutExercise0").innerText};
+  });
+  assert.equal(sided.active,11);assert.equal(sided.builder,11);assert.match(sided.text,/Reps per side/);
+  const missed=await page.evaluate(()=>{
+   weekFixture();const source=ownTodaySlot();ownMiss(source.id,today(),"work","fixed");
+   const slot=ownWeekRows(ownWeek(today())).find(r=>r.carry);
+   return {rest:missedDay(),date:slot?.date,src:slot?.carry.source,note:missPlanNote(ownRow(source.id)),valid:validBackup(state),
+    effective:slot&&calendarPreview(slot.date).entries.map(x=>x.id),repeat:ownWeekRows("2026-12-14").some(x=>x.carry)};
+  });
+  assert(missed.valid&&missed.rest&&!missed.repeat);assert.equal(missed.src,"2026-12-07:routine-900");
+  assert(missed.effective.includes("seated-chest-press"));assert.match(missed.note,/chest press moves to/i);
+  await page.clock.setFixedTime(new Date(missed.date+"T12:00:00Z"));await page.reload();
+  assert(await page.evaluate(()=>{
+   saveCheckin({sleep:8,detailed:true,fatigue:"normal",workload:"normal",ill:false,muscleSoreness:Object.fromEntries(E.muscles.map(m=>[m,0]))});
+   const slot=ownTodaySlot(),before=ownRoutine(slot.routineId).items.map(i=>i.id).join();
+   ownStartSlot(slot.id,today());customSave();
+   const preserved=ownRoutine(slot.routineId).items.map(i=>i.id).join()===before;
+   ownStartSlot(slot.id,today());customStart();
+   return preserved&&state.draft.entries.some(x=>x.id==="seated-chest-press"&&x.sets.length<=2)&&validBackup(state);
+  }));
+  await page.clock.setFixedTime(new Date("2026-12-07T12:00:00Z"));
+  assert(await page.evaluate(()=>{
+   weekFixture();const slot=ownTodaySlot();ownMiss(slot.id,today(),"sore","fixed");
+   return missedDay()&&ownWeekRows(ownWeek(today())).every(r=>!r.carry)&&missPlanNote(ownRow(slot.id)).includes("recovery");
+  }));
+  console.log("PASS first-week preview and start, programme switching with edits, moved alternatives, gym weights, unilateral timing and fixed-week recovery");
   assert.deepEqual(errors,[]);console.log("PASS custom lift, inventory, all seven programmes, recurring swaps and expiry, three rest gates, immediate draft save, Fuel return, offline media ranges, cold reopen, independent partner custom-lift loads, full-set history, gym-specific records, deferred lifts, reset identity, partner order and previous-day saves ("+(useWebKit?"WebKit":"Chromium with freeze/resume")+")");
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1;server.close()});

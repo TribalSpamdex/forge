@@ -32,7 +32,7 @@ const root=path.resolve(__dirname,'..'),server=http.createServer((req,res)=>{try
   const preview=calendarPreview(date).entries[0];
   customOpen(routine.id,date);
   const item=state.customBuilder.items[0];
-  return !!preview&&preview.id!==id&&E.eligible(p(),preview)&&preview.savedSets===4&&preview.sets===2&&item.sets===4&&item.id===preview.id&&item.weight===null&&routine.items[0].id===id&&validBackup(state);
+  return !!preview&&preview.id!==id&&E.eligible(p(),preview)&&preview.savedSets===4&&preview.sets===4&&item.sets===4&&item.id===preview.id&&item.weight===null&&routine.items[0].id===id&&validBackup(state);
  },custom.date);
  assert(legacy);
  await page.clock.setFixedTime(new Date('2026-12-28T12:00:00Z'));assert(await page.evaluate(()=>calendarDates().includes('2027-01-01')&&new Set(calendarDates()).size===28));

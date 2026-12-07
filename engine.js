@@ -1,5 +1,5 @@
-/* FORGE v1.28.0 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="1.28.0";
+/* FORGE v1.29.0 – independent local coaching rules */
+const FORGE_ENGINE_VERSION="1.29.0";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -1981,7 +1981,7 @@ function applyWeightsFeedback(items,sessions,p,date,gym,day,routineId,allowMore)
  const more=target>0,adjusted=items.slice(),count=x=>Array.isArray(x.sets)?x.sets.length:x.sets;
  for(let step=0;step<Math.abs(target);step++){
   const options=adjusted.map((x,i)=>({x,i})).filter(({x})=>x&&!x.adapted&&!x.pain&&!x.support&&!x.volumeTrial&&!x.routineSetChange&&
-   (more?!isMainLift(x)&&["develop","priority"].includes(p.muscles[x.muscle])&&count(x)<knowledge.volume.maxAutoSets:count(x)>(isMainLift(x)?2:1)));
+   (more?!x.carryFrom&&!isMainLift(x)&&["develop","priority"].includes(p.muscles[x.muscle])&&count(x)<knowledge.volume.maxAutoSets:count(x)>(isMainLift(x)?2:1)));
   options.sort((a,b)=>Number(isMainLift(a.x))-Number(isMainLift(b.x))||count(b.x)-count(a.x)||b.i-a.i);
   let changed=false;
   for(const {x,i} of options){
@@ -2219,14 +2219,17 @@ function coachingQuestion(question,ctx){
 
 
 /* Time planning is separate from workload prescription. All figures are estimates. */
-function singleSide(x){return /(?:single|one)[ -](?:arm|leg)\b/i.test(x.name||"")}
+function singleSide(x){
+ const name=x.name||"",base=x.baseLift&&originalExercises.get(x.baseLift);
+ return x.eachSide===true||/(?:single|one)[ -](?:arm|leg|hand)\b|split squat|step[ -]up|\blunge\b|alternating|concentration curl/i.test(name)||!!base&&singleSide(base);
+}
 function sessionDuration(entries=[],cardio=null){
  const finite=(v,lo,hi,fallback)=>v!==null&&v!==undefined&&v!==""&&Number.isFinite(Number(v))?Math.max(lo,Math.min(hi,Number(v))):fallback;
  let seconds=0,exercises=0;
  for(const x of entries){
   if(!x)continue;
   const low=finite(x.min,1,200,10),high=finite(x.max,low,200,Math.max(low,15));
-  const target=(low+high)/2,rest=finite(x.rest,15,600,90),liveRest=finite(x.estimatedRest,15,600,rest);
+  const bothSides=singleSide(x),target=(low+high)/2,rest=finite(x.rest,15,600,90),liveRest=finite(x.estimatedRest,15,600,rest);
   const sets=Array.isArray(x.sets)?x.sets.filter(s=>!x.pain||s.done):Array.from({length:Math.floor(finite(x.sets,0,30,0))},()=>({}));
   if(!sets.length)continue;
   exercises++;seconds+=120;
@@ -2234,7 +2237,7 @@ function sessionDuration(entries=[],cardio=null){
   seconds+=unlogged*120;
   sets.forEach((s,i)=>{
    const reps=finite(s.reps,1,200,s.warm?Math.min(10,target):target);
-   seconds+=reps*3*(x.eachSide?2:1)+10+(x.eachSide?10:0);
+   seconds+=reps*3*(bothSides?2:1)+10+(bothSides?10:0);
    if(i<sets.length-1)seconds+=(s.warm?Math.min(rest,60):s.done&&sets[i+1].done?rest:liveRest);
   });
  }
@@ -2245,5 +2248,5 @@ function sessionDuration(entries=[],cardio=null){
  return {strength,cardio:aerobic,total:strength+aerobic};
 }
 
-return {applyWeightsFeedback,fitWeightsTime,splitChoices,selectedSplit,cardioSettingField,coachSplit,loadMode,loadDelta,validCustomLifts,setCustomLifts,weightsFor,recordTotals,shoulderCoverage,coverageReport,cardioRecoveryGuard,adaptiveWeek,retiredExercise,isMainLift,isAccessoryIsolation,compatibleTrial,exerciseSlotChoice,validExerciseChoices,recordExerciseTrial,sorenessPrescription,blockOutcome,trainingAssessment,redistributeFrequency,familiarisation,mesocycleLength,validCycleSettings,periodisation,spacingEvidence,effortPolicy,doseAnchor,validDoseAnchor,compactDoseAnchors,doseRecords,version:FORGE_ENGINE_VERSION,missedTrainingDay,missedDayCardio,validDate,replanMissedWeek,missedReasons,missedFlex,validWeekSchedule,effectiveWeek,completedTemplateDays,missedWorkoutPlan,missedRecovery,knowledge,decisionGuard,guardedLoad,guardedLive,bodyComposition,muscleDevelopment,coachPrompt,promptCheck,promptAnswers,plateauEvidence,cardioTrend,longTermProfile,profileSummary,cardioBaseline,cardioFormats,sorenessTrends,sessionDuration,customReviewSignal,muscleInsight,coachingQuestion,library,muscles,validSorenessRatings,sorenessRating,sorenessPeak,exerciseSoreness,equipment,defaults,eligible,plan,weeklyPlan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,allocateDose,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,sensationOptions,exerciseSensation,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,recentSessionFeedback,catchUp,coachingReport,coachAnswer};
+return {singleSide,applyWeightsFeedback,fitWeightsTime,splitChoices,selectedSplit,cardioSettingField,coachSplit,loadMode,loadDelta,validCustomLifts,setCustomLifts,weightsFor,recordTotals,shoulderCoverage,coverageReport,cardioRecoveryGuard,adaptiveWeek,retiredExercise,isMainLift,isAccessoryIsolation,compatibleTrial,exerciseSlotChoice,validExerciseChoices,recordExerciseTrial,sorenessPrescription,blockOutcome,trainingAssessment,redistributeFrequency,familiarisation,mesocycleLength,validCycleSettings,periodisation,spacingEvidence,effortPolicy,doseAnchor,validDoseAnchor,compactDoseAnchors,doseRecords,version:FORGE_ENGINE_VERSION,missedTrainingDay,missedDayCardio,validDate,replanMissedWeek,missedReasons,missedFlex,validWeekSchedule,effectiveWeek,completedTemplateDays,missedWorkoutPlan,missedRecovery,knowledge,decisionGuard,guardedLoad,guardedLive,bodyComposition,muscleDevelopment,coachPrompt,promptCheck,promptAnswers,plateauEvidence,cardioTrend,longTermProfile,profileSummary,cardioBaseline,cardioFormats,sorenessTrends,sessionDuration,customReviewSignal,muscleInsight,coachingQuestion,library,muscles,validSorenessRatings,sorenessRating,sorenessPeak,exerciseSoreness,equipment,defaults,eligible,plan,weeklyPlan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,allocateDose,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,sensationOptions,exerciseSensation,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,recentSessionFeedback,catchUp,coachingReport,coachAnswer};
 })();

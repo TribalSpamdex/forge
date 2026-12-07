@@ -1,4 +1,6 @@
-# FORGE 1.28.0
+# FORGE 1.29.0
+
+The first week uses the same starting set targets across Coach and My workouts. Changing programme refreshes upcoming calendar entries while preserving individual edits and completed sessions. Day-specific alternatives move with their workout. Saved manual weights are checked against the active gym. When a fixed week is full, the Coach can move up to two short blocks of missed work into remaining sessions and explains what waits. Single-sided lifts include time for both sides and show how to log reps.
 
 Weights planning balances compatible accessory work across the week, with visible ramp-up sets, per-side repetitions and prescribed rests where these fit the selected time. Saved workouts can start with the eligible exercises. Their cardio choice and provisional sets and reps appear in the calendar. The session review records editable weights minutes from workout start to the last logged working set. Comparable weights-time feedback can trim, retain or restore sets, or add one accessory set when time and recovery allow. Progress shows actual and planned weights time.
 
