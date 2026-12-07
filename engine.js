@@ -1,5 +1,5 @@
-/* FORGE v1.30.0 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="1.30.0";
+/* FORGE v1.31.0 – independent local coaching rules */
+const FORGE_ENGINE_VERSION="1.31.0";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -1349,7 +1349,8 @@ function adaptedPlan(p,day,history=[],check={},recent=[],date=null,checks=[],gym
  const down=repeatedLocal||r.level==="reduced"||t.status==="decline"||["recovery","reentry"].includes(block.phase)||plateau.status==="declining"&&plateau.reason==="recovery"||muscle?.level==="caution"||early.delta<0||review.reduce;
  return sorenessPrescription({...x,rest:date?Math.max(restRecommendation(x,history,date,gymId||"main"),plateau.reason==="rest"?Math.min(300,(x.rest||90)+30):0):x.rest,sets:down?Math.min(x.sets,Math.max(1,Math.ceil((x.sets-(x.volumeAdjustment||0))*(block.phase==="reentry"?.75:.65)))):Math.max(1,x.sets-(x.volumeAdjustment>0&&profile?.groups[x.muscle]?.caution?1:0)),rir:effortPolicy(p,block,{...x,adapted:down}).min,adapted:down,recoveryReason:muscle?.level==="caution"?muscle.note:review.reduce?review.note:stalled?plateau.note:repeatedLocal?"Repeated local soreness: reduce affected primary and secondary loading.":early.delta<0?early.note:effortPolicy(p,block,{...x,adapted:down}).note},check,x.sets);
  });
- return applyWeightsFeedback(items,sessions,p,date,gymId||"main",day,null,!block.learning&&block.phase==="build"&&r.level==="normal");
+ const budget=p.dateMinutes?.[date]??p.weekdayMinutes?.[scheduledDay(date)];
+ return applyWeightsFeedback(items,sessions,budget?{...p,minutes:budget}:p,date,gymId||"main",day,null,!block.learning&&block.phase==="build"&&r.level==="normal");
 }
 // Recompute outstanding exercise slots from logged origin identity and current recovery.
 // Forecasts never constitute recovery clearance.
@@ -1960,7 +1961,7 @@ function applyWeightsFeedback(items,sessions,p,date,gym,day,routineId,allowMore)
  if(!sessions?.length||!validDate(date)||!items.some(Boolean))return items;
  const ids=new Set(items.filter(Boolean).map(x=>day===null?x.id:x.baseId||x.weeklyTemplateId||x.id));
  const previous=sessions.filter(s=>{
-  if(!s||!s.sets||s.date>=date||s.date<shiftDate(date,-28)||(s.gymId||"main")!==gym||s.timeLimitMinutes)return false;
+  if(!s||!s.sets||s.date>=date||s.date<shiftDate(date,-28)||(s.gymId||"main")!==gym||s.timeLimitMinutes||s.weightsBudgetMinutes!=null&&s.weightsBudgetMinutes!==Number(p.minutes))return false;
   if(day===null){
    if(s.kind!=="custom"||s.partnerSession)return false;
    if(routineId&&s.routineId&&routineId!==s.routineId)return false;

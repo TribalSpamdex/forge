@@ -1,4 +1,6 @@
-# FORGE 1.30.0
+# FORGE 1.31.0
+
+In Progress, choose a calendar date to add a weights workout or correct its sets, reps and loads. The four-week training calendar accepts a recurring weekday weights target, a one-date override and planned time away. My Workouts shows planned, completed and remaining direct sets by muscle for the selected week.
 
 Saving a routine preserves its original exercises after a scheduled substitution. Weights-time feedback checks the exercises in the session before adjusting a revised routine. The calendar shows saved partial workouts and their set counts. Short on time can trim untouched sets within an exercise while keeping logged and entered work.
 
