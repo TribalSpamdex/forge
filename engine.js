@@ -1,5 +1,5 @@
-/* FORGE v1.24.0 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="1.24.0";
+/* FORGE v1.24.1 – independent local coaching rules */
+const FORGE_ENGINE_VERSION="1.24.1";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -481,6 +481,24 @@ function coverageRepair(p,schedules){
      if(placed)break;
     }
     if(placed)break;
+   }
+  }
+ }
+ // Spread repeat work across matching days while retaining each muscle's training frequency.
+ if(p.days.length===5){
+  const days=[...p.days].sort((a,b)=>(a+6)%7-(b+6)%7),labels=coachSplit(p);
+  const totals=rows.map(r=>r.items.reduce((n,x)=>n+x.sets,0));
+  for(const [i,source] of rows.entries()){
+   for(const [j,dest] of rows.entries()){
+    if(labels[days.indexOf(source.day)]!==labels[days.indexOf(dest.day)])continue;
+    while(totals[i]-totals[j]>3){
+     const index=source.items.findLastIndex(x=>x.sets<totals[i]-totals[j]&&
+      source.items.some(y=>x!==y&&y.muscle===x.muscle)&&dest.items.some(y=>y.muscle===x.muscle)&&
+      !dest.items.some(y=>y.movement===x.movement&&y.muscle===x.muscle)&&fitting([...dest.items,x]));
+     if(index<0)break;
+     const [move]=source.items.splice(index,1);dest.items.push(move);
+     totals[i]-=move.sets;totals[j]+=move.sets;
+    }
    }
   }
  }

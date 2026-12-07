@@ -102,3 +102,7 @@ assert.equal(replay(historical).Quadriceps,newSingle.Quadriceps.sets);
 const intentionalCut=E.doseAnchor(once,'2026-11-30',{Quadriceps:0});
 assert.equal(replay(intentionalCut).Quadriceps,0);
 assert(E.validDoseAnchor(intentionalCut));
+
+const balanced=E.weeklyPlan({...E.defaults(),days:[1,2,3,4,5],minutes:70});
+assert.deepEqual(balanced.map(r=>r.items.reduce((n,x)=>n+x.sets,0)),[18,18,15,15,18]);
+assert.deepEqual(legMuscles.map(m=>sets(balanced.flatMap(r=>r.items),m)),[9,9,9,6]);
