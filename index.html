@@ -100,9 +100,9 @@ body:has(#exerciseFeedbackDialog[open]){overflow:hidden;overscroll-behavior:none
 <div class="fuel-bar"><form method="dialog"><button class="subtle" autofocus>‹ Back to FORGE</button></form></div>
 <div id="fuelStatus" class="fuel-status"><p id="fuelMessage" role="status">Loading Fuel…</p><button id="fuelRetry" class="subtle" onclick="loadFuel()" hidden>Try again</button></div>
 <iframe id="fuelFrame" class="fuel-frame" title="Fuel meal planner" hidden></iframe>
-</dialog><script src="engine.js?forge_asset=1.23.4"></script><script src="stretches.js?forge_asset=1.23.4"></script><script>
+</dialog><script src="engine.js?forge_asset=1.23.5"></script><script src="stretches.js?forge_asset=1.23.5"></script><script>
 "use strict";
-const VERSION="1.23.4",KEY="forge.local.v1",E=Forge,app=document.getElementById("app"),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],modes=["develop","priority","maintain","exclude"],cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"];
+const VERSION="1.23.5",KEY="forge.local.v1",E=Forge,app=document.getElementById("app"),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],modes=["develop","priority","maintain","exclude"],cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"];
 const initial=()=>({schema:1,profile:E.defaults(),history:[],cardio:[],weigh:[],draft:null,recovery:"good",recoveryDate:"",machineNotes:{},sessions:[],checkins:[],loadSteps:{},walkthroughSeen:false,walkthroughOnLaunch:true,activeGym:"main",gyms:{},measurements:[],habits:[],coachMemory:[],coachResponses:[],weekSchedules:[],customRoutines:[],customBuilder:null,ownTemplate:[],ownWeeks:[],ownRestDates:[],ownScheduleMode:"scheduled",trainingMode:"coach",cardioTargetVersion:1});
 let unreadableSnapshot=null;
 let lastStoredRaw=null;
@@ -574,9 +574,13 @@ function previewExerciseHTML(x,i,date,editable){
  return '<div class="list"><p class="compact"><b>'+esc(x.name||'Workout')+'</b> '+muscleLabelHTML(x)+(x.sets?' · '+(Array.isArray(x.sets)?x.sets.length:x.sets)+' sets':'')+(x.min?' · '+x.min+'–'+x.max+' reps':'')+(x.rir?' · '+x.rir+' RIR':'')+'</p>'+controls+'</div>';
 }
 function loggedStrength(date){
- return state.history.filter(h=>h.date===date&&h.sets.some(s=>s.done&&!s.warm)).map(h=>({
-  ...E.library.find(x=>x.id===h.id),sets:h.sets.filter(s=>s.done&&!s.warm).length,min:null,max:null
- }));
+ const counts=new Map();
+ for(const record of state.history){
+  if(record.date!==date)continue;
+  const sets=record.sets.filter(s=>s.done&&!s.warm).length;
+  if(sets)counts.set(record.id,(counts.get(record.id)||0)+sets);
+ }
+ return Array.from(counts,([id,sets])=>({id,name:id,...E.library.find(x=>x.id===id),sets,min:null,max:null}));
 }
 function loggedCardioText(date){
  return state.cardio.filter(c=>c.date===date&&Number(c.minutes)>0).map(c=>c.type+" · "+c.minutes+" min").join(", ");
@@ -622,7 +626,7 @@ function home(){
  let r=state.draft?.entries.map(x=>({...x,sets:x.sets.filter(s=>!s.warm).length}))||currentPlan(),c=state.draft?.cardio?.plan||plannedCardio(),week=weeklySummary(),logged=week.strength.has(today()),hour=new Date().getHours(),greeting=hour<12?"Good morning":hour<18?"Good afternoon":"Good evening";
  let heading=state.draft?"Resume your workout":missedDay()?"Workout missed · Rest day":trainingMode()==="own"?(ownTodaySlot()?ownRoutine(ownTodaySlot().routineId)?.name||"Choose your workout":"Choose your workout"):logged&&hasCardioPlan(c)?"Cardio remaining":logged?"Training logged":r.length?r.some(x=>x.support)?"Light support":workoutFocus(r):hasCardioPlan(c)?"Cardio day":"Recovery day";
  const savedLifts=logged&&(!state.draft||state.draft.date===today()&&!state.draft.entries.length)?loggedStrength(today()):[],actualCardio=loggedCardioText(today());
- const savedCount=new Set(savedLifts.map(x=>x.id)).size,savedSets=savedLifts.reduce((n,x)=>n+x.sets,0);
+ const savedCount=savedLifts.length,savedSets=savedLifts.reduce((n,x)=>n+x.sets,0);
  const finished=!state.draft&&trainingMode()==="coach"&&(logged||!r.length)&&!hasCardioPlan(c)&&(logged||!!actualCardio);
  if(finished)heading=logged?"Training logged":"Cardio logged";
  let duration=state.draft?draftDuration():estimateDuration(logged?[]:r,c);

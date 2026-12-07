@@ -1,5 +1,5 @@
-/* FORGE v1.23.4 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="1.23.4";
+/* FORGE v1.23.5 – independent local coaching rules */
+const FORGE_ENGINE_VERSION="1.23.5";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
