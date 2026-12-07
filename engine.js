@@ -1,5 +1,5 @@
-/* FORGE v1.24.1 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="1.24.1";
+/* FORGE v1.25.0 – independent local coaching rules */
+const FORGE_ENGINE_VERSION="1.25.0";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -875,7 +875,7 @@ function loadRecommendation(x,history,step,recovery="good",weights=null){
 
 /* Versioned deterministic replay. Inputs are the durable ledger: no render writes,
    counters or inferred hypertrophy. Numeric gates below are FORGE policies. */
-function doseSignature(p){return JSON.stringify([p.days,p.minutes,p.experience,p.goal,p.work,p.muscles,p.equipment,p.excluded,p.unavailable||[]])}
+function doseSignature(p){return JSON.stringify([p.days,p.minutes,p.experience,p.goal,p.work,p.muscles,p.equipment,p.excluded,p.unavailable||[],...(p.routineDose?[p.routineDose]:[])])}
 function blockOutcome(p,number,from,end,records,checks,reason){
  const stop=shiftDate(end,7),rows=records.filter(h=>h.date>=from&&h.date<stop),rated=checks.filter(c=>c.date>=from&&c.date<stop),days=new Set(rows.map(h=>h.date)).size;
  const groups=Object.fromEntries(muscles.map(m=>{
@@ -913,7 +913,7 @@ function familiarisation(history=[],date,sessions=[]){
 function mesocycleLength(p){return Number.isInteger(p?.blockLength)&&p.blockLength>=4&&p.blockLength<=8?p.blockLength:p?.experience==="new"?6:5}
 function validPhaseState(v){return v===undefined||!!v&&["baseline","build","hold","recovery","reentry"].includes(v.phase)&&Number.isInteger(v.number)&&v.number>=1&&v.number<=10000&&Number.isInteger(v.week)&&v.week>=1&&v.week<=10000&&validDate(v.phaseStart)&&Number.isInteger(v.activeWeeks)&&v.activeWeeks>=0&&v.activeWeeks<=10000&&(v.lastWeek===null||validDate(v.lastWeek))&&Number.isInteger(v.lastPoor)&&v.lastPoor>=0&&v.lastPoor<=7&&validPhaseEvents(v)&&validCycleFields(v)&&(v.mainLiftStart===undefined||validDate(v.mainLiftStart)&&v.mainLiftStart<=v.cycleStart)}
 function validDoseAnchor(a){return !!a&&a.version===1&&(a.layout===undefined||[2,3,4,5,6,7].includes(a.layout))&&(a.setBaseline===undefined||a.setBaseline===3)&&validDate(a.from)&&typeof a.signature==="string"&&a.signature.length<=10000&&a.targets&&muscles.every(m=>Number.isInteger(a.targets[m])&&a.targets[m]>=0&&a.targets[m]<=80)&&validPhaseState(a.phaseState)&&(a.volumeTrials===undefined||a.volumeTrials&&validDate(a.volumeTrials.week)&&Array.isArray(a.volumeTrials.muscles)&&a.volumeTrials.muscles.every(m=>muscles.includes(m)))}
-function doseAnchor(p,date,targets=null,policy=null){const c=programmeCoverage(p),anchor={version:1,from:weekStart(date),signature:doseSignature(p),setBaseline:3,layout:7,targets:Object.fromEntries(muscles.map(m=>[m,targets?.[m]??c[m].sets]))};if(policy)anchor.volumeTrials={week:weekStart(date),muscles:policy.trialMuscles||[]};if(policy)anchor.phaseState={cycleVersion:2,cycleStart:policy.cycleStart,mainLiftStart:policy.mainLiftStart,buildWeeks:policy.buildWeeks,recoveryKind:policy.recoveryKind,recoveryWeeks:policy.recoveryWeeks,phase:policy.phase,number:policy.number,week:policy.week,phaseStart:policy.phaseStart,activeWeeks:policy.activeWeeks,lastWeek:policy.lastWeek,lastPoor:policy.lastPoor,outcomes:policy.outcomes.slice(-12),transitions:policy.transitions.slice(-12)};return anchor}
+function doseAnchor(p,date,targets=null,policy=null){const c=p.routineDose?null:programmeCoverage(p),anchor={version:1,from:weekStart(date),signature:doseSignature(p),setBaseline:3,layout:7,targets:Object.fromEntries(muscles.map(m=>[m,targets?.[m]??p.routineDose?.[m]??c[m].sets]))};if(policy)anchor.volumeTrials={week:weekStart(date),muscles:policy.trialMuscles||[]};if(policy)anchor.phaseState={cycleVersion:2,cycleStart:policy.cycleStart,mainLiftStart:policy.mainLiftStart,buildWeeks:policy.buildWeeks,recoveryKind:policy.recoveryKind,recoveryWeeks:policy.recoveryWeeks,phase:policy.phase,number:policy.number,week:policy.week,phaseStart:policy.phaseStart,activeWeeks:policy.activeWeeks,lastWeek:policy.lastWeek,lastPoor:policy.lastPoor,outcomes:policy.outcomes.slice(-12),transitions:policy.transitions.slice(-12)};return anchor}
 function compactDoseAnchors(sessions){
  if(!Array.isArray(sessions))return sessions;
  const anchors=sessions.flatMap((s,i)=>s?.doseAnchor&&validDate(s.date)&&validDate(s.doseAnchor.from)?[{i,date:s.date,anchor:s.doseAnchor,gym:s.gymId||"main"}]:[]);
@@ -1061,14 +1061,14 @@ function periodisation(history=[],checks=[],date,sessions=[],p=null,gym="main",d
       return following.length>=2&&following.every(c=>c.level==="normal"&&[m,...secondary(h.x)].every(g=>c.muscleSoreness[g]<=2));
      });
      const proposed={...targets,[m]:targets[m]+1};
-     if(tolerated&&dose+secondarySets<=Math.max(8,(baseline.targets[m]||0)+4)&&allocateDose(p,proposed).flatMap(r=>r.items).filter(x=>x.muscle===m).reduce((n,x)=>n+x.sets,0)>=proposed[m]){
+     if(tolerated&&dose+secondarySets<=Math.max(8,(baseline.targets[m]||0)+4)&&(p.routineDose||allocateDose(p,proposed).flatMap(r=>r.items).filter(x=>x.muscle===m).reduce((n,x)=>n+x.sets,0)>=proposed[m])){
       changes[m]=1;targets[m]++;budget--;reasons[m]="Completed extra-set trial followed by good recovery: retain the tolerated direct set in the weekly programme.";
      }
     }
     else if(afterBaseline&&phase==="build"&&before!=="recovery"&&before!=="reentry"&&p.muscles[m]!=="maintain"&&p.goal!=="fitness"&&budget>0&&adequate&&local&&sore===0&&prior.sore===0&&exposures>=2&&prior.exposures>=2&&pairs>=2&&down===0&&(pairs>=2&&(p.muscles[m]==="priority"?(spareCapacity&&prior.spareCapacity&&(up>0||flat>=2)||priorityCapacity&&prior.priorityCapacity):(spareCapacity&&prior.spareCapacity&&flat>=2&&up===0||steadyCapacity&&prior.steadyCapacity)))&&effort&&(feedback||spareCapacity)&&dose>=targets[m]&&dose+secondarySets<Math.max(12,(baseline.targets[m]||0)+4)&&targets[m]<(baseline.targets[m]||0)+4){
      const observedDays=[...new Set(comparable.map(h=>new Date(h.date+"T12:00:00Z").getUTCDay()))],spacing={...spacingEvidence(rows.filter(h=>h.date<shiftDate(w.week,7)&&h.date>=shiftDate(w.week,-49)),[...checkDays.values()],m),min:1};
-     if(allocateDose(p,targets,{[m]:{spacing,exposureDays:observedDays}}).some(r=>r.items.some(x=>x.muscle===m&&x.frequencyTrial)))continue;
-     const proposed={...targets,[m]:targets[m]+1},allocated=allocateDose(p,proposed).flatMap(r=>r.items).filter(x=>x.muscle===m).reduce((n,x)=>n+x.sets,0);
+     if(!p.routineDose&&allocateDose(p,targets,{[m]:{spacing,exposureDays:observedDays}}).some(r=>r.items.some(x=>x.muscle===m&&x.frequencyTrial)))continue;
+     const proposed={...targets,[m]:targets[m]+1},allocated=p.routineDose?proposed[m]:allocateDose(p,proposed).flatMap(r=>r.items).filter(x=>x.muscle===m).reduce((n,x)=>n+x.sets,0);
      if(allocated<proposed[m])continue;
      changes[m]=1;targets[m]++;budget--;reasons[m]="Repeated spare capacity or stable performance, good recovery and adequate feedback support a one-set trial within time and set caps.";
     }

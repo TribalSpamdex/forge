@@ -180,6 +180,27 @@ const server=http.createServer((req,res)=>{
    return [run(false),run(true)];
   },firstId);
   assert.deepEqual(targets,[[13,13,false,true,true],[12,12,true,false,true]]);
+  const autoDose=await page.evaluate(()=>{
+   state=initial();state.trainingMode="own";p().name="Dose check";p().experience="experienced";p().minutes=90;
+   state.checkins=[{date:today(),detailed:true,sleep:8,fatigue:"normal",workload:"normal",ill:false,level:"normal",muscleSoreness:Object.fromEntries(E.muscles.map(m=>[m,0]))}];
+   const item={id:"seated-chest-press",sets:3,min:8,max:12,weight:40,rest:null};
+   const b={id:"routine-246",name:"Push",items:[item],cardio:"none"};state.customRoutines=[b];state.customBuilder=b;
+   state.ownTemplate=[{day:1,routineId:b.id},{day:4,routineId:b.id}];
+   const base=E.doseAnchor(coachingProfile(),today()).targets.Chest;
+   const policy={...block(),learning:false,first:ownDay(today(),-40),phase:"build",ledger:[{changes:{Chest:1},reasons:{Chest:"Good recovery."}}],groups:{Chest:{target:base+1}}};
+   policyFrame=policy;
+   const entries=coachedRoutineEntries(b);
+   const raised=entries[0].sets.length,why=entries[0].routineSetReason;
+   customStart();const started=state.draft.entries[0].sets.length;
+   for(const set of state.draft.entries[0].sets)Object.assign(set,{weight:"40",reps:"12",rir:"3",done:true});
+   state.draft.reviewOpen=true;finish(true);
+   policyFrame=policy;
+   const repeated=coachedRoutineEntries(b)[0].sets.length;
+   state.history=[];policy.groups.Chest.target=base-1;policy.ledger=[{changes:{Chest:-1},reasons:{Chest:"Repeated soreness."}}];
+   const reduced=coachedRoutineEntries(b)[0];policyFrame=null;
+   return [base,raised,why,started,repeated,reduced.sets.length,reduced.routineSetReason,item.sets];
+  });
+  assert.deepEqual(autoDose,[6,4,"Coach changed Seated chest press from 3 to 4 sets. Good recovery.",4,3,2,"Coach changed Seated chest press from 3 to 2 sets. Repeated soreness.",3]);
   assert.deepEqual(errors,[]);console.log("PASS custom lift, inventory, all seven programmes, recurring swaps and expiry, three rest gates, immediate draft save, Fuel return, offline media ranges, cold reopen, independent partner custom-lift loads, full-set history, gym-specific records, deferred lifts, reset identity, partner order and previous-day saves ("+(useWebKit?"WebKit":"Chromium with freeze/resume")+")");
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1;server.close()});
