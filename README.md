@@ -1,4 +1,4 @@
-# FORGE 1.23.6
+# FORGE 1.23.7
 
 Independent, local fitness coaching app. Open `index.html` through a web server; GitHub Pages serves the installable app at https://tribalspamdex.github.io/forge/.
 
