@@ -226,6 +226,18 @@ const server=http.createServer((req,res)=>{
   assert(await page.locator(".calendar-preview").getByRole("heading",{name:"Calendar workout"}).isVisible());
   assert.equal(await page.locator(".calendar-preview .exercise-muscle").count(),1);
   console.log("PASS coach split selection and persistence, custom creation, calendar round trip and recurring assignments");
+  const minutes=await page.evaluate(()=>{
+   state=initial();p().name="Duration check";p().minutes=70;p().days=[1,2,3,4,5];p().splitPreference="ppl";
+   const week=E.weeklyPlan(p()).map(r=>E.sessionDuration(r.items).strength);
+   const named=programmeTemplates.map(t=>templateSessions(t).map(items=>E.sessionDuration(items).strength));
+   const base=templateSessions(programmeTemplates[6]);applyProgramme(6);
+   const saved=state.ownTemplate.map(slot=>ownRoutine(slot.routineId));
+   const same=saved.every((r,i)=>r.items.every((item,j)=>item.sets===base[i][j].sets));
+   return {week,named,same};
+  });
+  assert(minutes.week.every(m=>m>=63&&m<=70));
+  assert(minutes.named.flat().every(m=>m>0&&m<=70));assert(minutes.same);
+  console.log("PASS starting weights minutes",JSON.stringify(minutes));
   assert.deepEqual(errors,[]);console.log("PASS custom lift, inventory, all seven programmes, recurring swaps and expiry, three rest gates, immediate draft save, Fuel return, offline media ranges, cold reopen, independent partner custom-lift loads, full-set history, gym-specific records, deferred lifts, reset identity, partner order and previous-day saves ("+(useWebKit?"WebKit":"Chromium with freeze/resume")+")");
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1;server.close()});
