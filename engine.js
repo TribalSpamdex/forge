@@ -1,5 +1,5 @@
-/* FORGE v1.23.2 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="1.23.2";
+/* FORGE v1.23.3 – independent local coaching rules */
+const FORGE_ENGINE_VERSION="1.23.3";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -888,7 +888,7 @@ function familiarisation(history=[],date,sessions=[]){
   if(!dates.has(h.date))dates.set(h.date,[]);dates.get(h.date).push(h);
  }
  const savedByDate=new Map();for(const session of sessions)if(session&&validDate(session.date)&&Number(session.sets)>0){if(!savedByDate.has(session.date))savedByDate.set(session.date,[]);savedByDate.get(session.date).push(session)}
- const completed=[...dates].filter(([day,rows])=>{const saved=savedByDate.get(day)||[];return saved.length?saved.some(s=>s.kind!=="quick"&&s.complete===true)||saved.every(s=>s.kind!=="quick"&&s.complete===undefined)&&rows.every(h=>h.complete!==false):rows.every(h=>h.complete!==false)}).map(([d])=>d).sort();
+ const completed=[...dates].filter(([day,rows])=>{const saved=savedByDate.get(day)||[];return saved.length?saved.some(s=>s.kind!=="quick"&&s.complete===true)||saved.every(s=>s.kind!=="quick"&&s.complete===undefined)&&rows.every(h=>h.complete!==false&&h.sessionComplete!==false):rows.every(h=>h.complete!==false&&h.sessionComplete!==false)}).map(([d])=>d).sort();
  const first=completed[0]||null,earliestEnd=first?shiftDate(first,7):null,elapsed=first?Math.max(0,Math.floor((Date.parse(date)-Date.parse(first))/86400000)):0,end=earliestEnd;
  return {first,end,earliestEnd,completed:completed.length,required:0,remainingSessions:0,elapsed,learning:!end||date<end,day:first?Math.min(7,elapsed+1):0,remaining:first?Math.max(0,7-elapsed):7,note:"One calendar week from your first completed strength session. Practise technique, feedback and pacing; recovery still takes priority."};
 }
@@ -946,8 +946,8 @@ function periodisation(history=[],checks=[],date,sessions=[],p=null,gym="main",d
  const start=weekStart(date),all=doseRecords(history,date),rows=gym===null?all:all.filter(h=>(h.gymId||"main")===gym);
  const induction=familiarisation(history,date,sessions),{first,learning}=induction;
  const weeks=new Map(),ensure=w=>{if(!weeks.has(w))weeks.set(w,{week:w,rows:[],phaseRows:[],checks:[],sessions:[]});return weeks.get(w)};
- for(const h of all)if(h.date<start&&!h.support&&h.complete!==false)ensure(weekStart(h.date)).phaseRows.push(h);
- for(const h of rows)if(h.date<start&&!h.support&&h.complete!==false)ensure(weekStart(h.date)).rows.push(h);
+ for(const h of all)if(h.date<start&&!h.support&&h.complete!==false&&h.sessionComplete!==false)ensure(weekStart(h.date)).phaseRows.push(h);
+ for(const h of rows)if(h.date<start&&!h.support&&h.complete!==false)weeks.get(weekStart(h.date))?.rows.push(h);
  const checkDays=new Map();for(const c of checks)if(c&&validDate(c.date)&&c.date<start&&["normal","reduced","rest"].includes(c.level))checkDays.set(c.date,c);
  for(const c of checkDays.values())if(weeks.has(weekStart(c.date)))ensure(weekStart(c.date)).checks.push(c);
  const sessionDays=new Map();for(const s of sessions)if(s&&validDate(s.date)&&s.date<start&&Number(s.sets)>0)sessionDays.set(s.date,s);
