@@ -1,4 +1,4 @@
-# FORGE 1.20.0
+# FORGE 1.21.0
 
 Independent, local fitness coaching app. Open `index.html` through a web server; GitHub Pages serves the installable app at https://tribalspamdex.github.io/forge/.
 
@@ -75,3 +75,5 @@ V1.18.0 adds adaptive weekly recovery: safely move or substitute exercises when 
 V1.19.0 improves long-term coaching reliability: coverage-aware weekly programming, retained successful extra-set trials, persistent local-soreness dose review, safe cardio in every prescribed mode, stable compound lifts with selective isolation review at block boundaries, and global athlete periodisation across equipment and gym changes. Existing records and deliberate dose reductions remain compatible. [Release checks](docs/RELEASE_1.19.0.md).
 
 V1.20.0 adds gym-specific weight lists and custom exercises, block-long substitutions, shoulder coverage, seven ready-made programmes and 25 exercise videos. It corrects assisted-load coaching and Quick Workout recovery restrictions, and saves valid set entries as you type. [Release details](docs/RELEASE_1.20.0.md).
+
+V1.21.0 compares all working sets when reviewing progress. Exercise records are grouped by gym, the active workout shows the last sets logged there, and Do later moves a busy machine to the end of today’s workout. [Release details](docs/RELEASE_1.21.0.md).

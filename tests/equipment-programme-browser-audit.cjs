@@ -95,6 +95,61 @@ const server=http.createServer((req,res)=>{
    const valid=state.draft?.entries[0]?.id===id&&state.draft.entries[0].sets[0].weight===""&&validBackup(state)&&state.partnerData.weightInventory.main["equipment:Machine"].length===3;
    return valid&&validBackup(JSON.parse(JSON.stringify(state)));
   },id));
-  assert.deepEqual(errors,[]);console.log("PASS custom lift, inventory, all seven programmes, recurring swaps and expiry, three rest gates, immediate draft save, Fuel return, offline media ranges, cold reopen and independent partner custom-lift loads ("+(useWebKit?"WebKit":"Chromium with freeze/resume")+")");
+  assert(await page.evaluate(()=>{resetSession();return state.draft.partnerSession===true&&Array.isArray(state.draft.partnerSkipped)}));
+  const firstId="seated-chest-press",secondId="seated-cable-row",lastId="dumbbell-lateral-raise";
+  await page.evaluate(ids=>{
+   const check={...state.checkins[0]};state=initial();state.walkthroughOnLaunch=false;
+   state.profile.name="Two gyms";state.profile.minutes=70;state.checkins=[check];state.trainingMode="own";
+   const setup=gymSnapshot();state.gyms={main:{...setup,name:"Home gym"},"gym-2":{...setup,name:"Away gym"}};
+   const sets=(weight,reps)=>reps.map(n=>({weight,reps:n,rir:2,done:true,warm:false}));
+   state.history=[
+    {id:ids[0],date:"2026-12-05",sets:sets(90,[5]),gymId:"gym-2"},
+    {id:ids[0],date:"2026-12-02",sets:sets(40,[12,10,9])},
+    {id:ids[0],date:"2026-11-30",sets:sets(32,[8]),gymId:"main"}
+   ];
+   const routine={id:"routine-121",name:"Gym floor",cardio:"none",items:ids.map(id=>({id,sets:3,min:null,max:null,weight:null,rest:null}))};
+   state.customRoutines=[routine];state.customBuilder=structuredClone(routine);save();go("Train");
+  },[firstId,secondId,lastId]);
+  const review=page.locator("#programmeDialog[open]");
+  if(await review.count())await review.getByRole("button",{name:"Later",exact:true}).click();
+  await page.getByRole("button",{name:"Start workout",exact:true}).click();
+  const former=page.locator("#workoutExercise0");
+  await former.getByText("Last here · 40 kg · 12 / 10 / 9 reps",{exact:true}).click();
+  assert.match(await former.innerText(),/Reps in reserve by set · 2 \/ 2 \/ 2/);
+  await page.getByRole("button",{name:"Focus mode",exact:true}).click();
+  await page.evaluate(()=>{const s=state.draft.entries[0].sets[0];Object.assign(s,{weight:"40",reps:"12",rir:"2",done:true});save();render()});
+  await page.getByRole("button",{name:"Do Seated chest press later",exact:true}).click();
+  assert.equal(await page.locator(".workout-anchor h2").first().innerText(),"Seated cable row");
+  await page.reload();
+  const draft=await page.evaluate(()=>state.draft);
+  assert.deepEqual(draft.entries.map(x=>x.id),[secondId,lastId,firstId]);
+  assert.equal(draft.entries[2].sets[0].done,true);
+  assert.deepEqual(draft.resetTemplate.entries.map(x=>x.id),[firstId,secondId,lastId]);
+  assert(await page.evaluate(()=>{
+   const original=localStorage.getItem(KEY),before=JSON.stringify(state.draft);
+   localStorage.setItem(KEY,original+" ");deferExercise(0);resetSession();
+   const intact=before===JSON.stringify(state.draft)&&localStorage.getItem(KEY)===original+" ";
+   localStorage.setItem(KEY,original);return intact;
+  }));
+  await page.evaluate(()=>go("Progress"));
+  const records=page.locator("#exerciseStatsRows");
+  await records.locator("summary").first().click();
+  assert.match(await records.innerText(),/40 kg × 12/);assert.doesNotMatch(await records.innerText(),/90 kg/);
+  await page.getByLabel("Gym for exercise records").selectOption("gym-2");
+  await records.locator("summary").first().click();
+  assert.match(await records.innerText(),/90 kg × 5/);assert.doesNotMatch(await records.innerText(),/40 kg/);
+  assert.equal(await page.evaluate(()=>gymId()),"main");
+  await page.evaluate(()=>{go("Train");resetSession()});
+  assert.deepEqual(await page.evaluate(()=>[state.draft.routineId,...state.draft.entries.map(x=>x.id)]),["routine-121",firstId,secondId,lastId]);
+  await page.evaluate(()=>{for(const x of state.draft.entries)Object.assign(x.sets[0],{weight:"40",reps:"12",rir:"2",done:true});save()});
+  await page.clock.setFixedTime(new Date("2026-12-08T12:00:00Z"));
+  await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+  assert.match(await page.locator("#draftDayNotice").innerText(),/save to 2026-12-07/);
+  await page.getByRole("button",{name:"Review logged work",exact:true}).click();
+  assert.match(await page.locator("#app").innerText(),/Session review · 2026-12-07/i);
+  await page.getByRole("button",{name:/Skip feedback .* save/i}).click();
+  assert(await page.evaluate(()=>state.draft===null&&state.sessions.at(-1).date==="2026-12-07"&&recoveryDue()));
+  assert.deepEqual(await page.evaluate(()=>state.sessions.at(-1).exerciseIds),[firstId,secondId,lastId]);
+  assert.deepEqual(errors,[]);console.log("PASS custom lift, inventory, all seven programmes, recurring swaps and expiry, three rest gates, immediate draft save, Fuel return, offline media ranges, cold reopen, independent partner custom-lift loads, full-set history, gym-specific records, deferred lifts, reset identity, partner order and previous-day saves ("+(useWebKit?"WebKit":"Chromium with freeze/resume")+")");
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1;server.close()});

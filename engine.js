@@ -1,5 +1,5 @@
-/* FORGE v1.20.0 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="1.20.0";
+/* FORGE v1.21.0 – independent local coaching rules */
+const FORGE_ENGINE_VERSION="1.21.0";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -800,7 +800,8 @@ function blockOutcome(p,number,from,end,records,checks,reason){
  const groups=Object.fromEntries(muscles.map(m=>{
   const direct=rows.filter(h=>h.x.muscle===m&&!h.adapted&&!h.support&&!h.pain&&h.complete!==false),weeks=new Map(),last=new Map();let up=0,down=0,pairs=0;
   for(const h of direct){const key=(h.gymId||"main")+":"+h.id,old=last.get(key);last.set(key,h);const w=weekStart(h.date);if(!weeks.has(w))weeks.set(w,{sets:0,dates:new Set()});weeks.get(w).sets+=h.sets.length;weeks.get(w).dates.add(h.date);
-   if(!old)continue;const a=old.sets[0],b=h.sets[0];if(!knownRir(a)||!knownRir(b)||Math.abs(Number(a.rir)-Number(b.rir))>1)continue;const dw=loadDelta(h.x,b.weight,a.weight),dr=Number(b.reps)-Number(a.reps);if(dw!==0&&dr!==0)continue;pairs++;if((dw||dr)>0)up++;if((dw||dr)<0)down++;
+   if(!old)continue;const change=compareWorkSets(h.x,old,h);if(!change||change==="mixed")continue;
+   pairs++;if(change==="up")up++;if(change==="down")down++;
   }
   const tolerated=[...weeks].filter(([w,v])=>v.dates.size>=1&&rated.filter(c=>c.date>=w&&c.date<shiftDate(w,7)&&c.level==='normal'&&validSorenessRatings(c.muscleSoreness)&&c.muscleSoreness[m]<=3).length>=2).map(([,v])=>v.sets),sustainableDose=tolerated.length>=2&&down<=up?Math.min(...tolerated.slice(-2)):null;
   return [m,{pairs,up,down,sustainableDose,recommendation:down>=2&&down>up?"Review recovery and reduce demanding work before another build.":up>=2&&up>down?"Keep the successful exercise structure and progress conservatively.":"Keep collecting comparable evidence; a change is not required."}];
@@ -870,7 +871,7 @@ function spacingEvidence(records,checks,muscle){
  const dates=[...new Set(records.filter(h=>h.x?.muscle===muscle&&!h.adapted&&!h.support&&!h.pain&&h.complete!==false).map(h=>h.date))].sort(),byDate=new Map(checks.map(c=>[c.date,c])),observations=[];
  for(let i=1;i<dates.length;i++){
   const previous=dates[i-1],date=dates[i],check=byDate.get(date);if(!validSorenessRatings(check?.muscleSoreness))continue;
-  const pairs=records.filter(h=>h.date===date&&h.x?.muscle===muscle).flatMap(h=>{const prev=records.find(r=>r.date===previous&&r.id===h.id&&(r.gymId||"main")===(h.gymId||"main"));if(!prev)return [];const a=prev.sets[0],b=h.sets[0];if(!knownRir(a)||!knownRir(b)||Math.abs(Number(a.rir)-Number(b.rir))>1||Number(a.weight)!==Number(b.weight))return [];return [{declined:Number(b.reps)<Number(a.reps)}]});
+  const pairs=records.filter(h=>h.date===date&&h.x?.muscle===muscle).flatMap(h=>{const prev=records.find(r=>r.date===previous&&r.id===h.id&&(r.gymId||"main")===(h.gymId||"main"));if(!prev)return [];const change=compareWorkSets(h.x,prev,h,true);return change&&change!=="mixed"?[{declined:change==="down"}]:[]});
   if(!pairs.length)continue;
   observations.push({gap:(Date.parse(date)-Date.parse(previous))/864e5,recovered:check.level==="normal"&&check.muscleSoreness[muscle]<=3&&!pairs.some(p=>p.declined),concern:check.muscleSoreness[muscle]>=4&&pairs.some(p=>p.declined)});
  }
@@ -956,8 +957,8 @@ function periodisation(history=[],checks=[],date,sessions=[],p=null,gym="main",d
    const local=w.checks.filter(c=>validSorenessRatings(c.muscleSoreness)).length>=3;
    let up=0,down=0,flat=0,pairs=0;
    for(const h of comparable){const key=(h.gymId||"main")+":"+h.id,prev=previousExercise.get(key);previousExercise.set(key,h);if(!prev)continue;
-    const a=prev.sets[0],b=h.sets[0];if(!knownRir(a)||!knownRir(b)||Math.abs(Number(a.rir)-Number(b.rir))>1)continue;
-    const dw=loadDelta(h.x,b.weight,a.weight),dr=Number(b.reps)-Number(a.reps);if(dw!==0&&dr!==0)continue;pairs++;const v=dw||dr;if(v>0)up++;else if(v<0)down++;else flat++;
+    const change=compareWorkSets(h.x,prev,h);if(!change||change==="mixed")continue;
+    pairs++;if(change==="up")up++;else if(change==="down")down++;else flat++;
    }
    const effort=comparable.length>0&&comparable.every(h=>h.sets.every(s=>knownRir(s)&&Number(s.rir)>=1&&Number(s.rir)<=4)),feedback=comparable.length>0&&comparable.every(h=>h.feedback==="right"&&h.restFeedback==="right");
    const rated=comparable.filter(h=>sensationOptions.includes(h.pump)&&sensationOptions.includes(h.burn)),ratedDays=new Set(rated.map(h=>h.date)).size;
@@ -1322,7 +1323,7 @@ function earlyFeedback(x,history,date){
  const work=last.sets.filter(s=>s.done&&!s.warm);
  if(work.length&&work.every(s=>s.rir!==""&&s.rir!=null&&Number(s.rir)<=1&&Number(s.reps)<x.min))return {delta:-1,note:"Last workout was below the rep target at high effort. Reduce workload."};
  const prior=records.slice(0,-1).reverse().find(h=>h.date!==last.date);
- const easy=h=>h&&!h.pain&&!h.adapted&&h.feedback==="easy"&&h.sets.filter(s=>s.done&&!s.warm).length>=x.sets&&h.sets.filter(s=>s.done&&!s.warm).every(s=>s.rir!==""&&s.rir!=null&&Number(s.rir)>=3&&Number(s.reps)>=x.min);
+ const easy=h=>h&&h.complete!==false&&!h.pain&&!h.adapted&&h.feedback==="easy"&&h.sets.filter(s=>s.done&&!s.warm).length>=x.sets&&h.sets.filter(s=>s.done&&!s.warm).every(s=>s.rir!==""&&s.rir!=null&&Number(s.rir)>=3&&Number(s.reps)>=x.min);
  if(prior&&Date.parse(last.date)-Date.parse(prior.date)<=21*86400000&&easy(last)&&easy(prior))return {delta:1,note:"Two recent workouts felt easy with adequate reserve. A small volume increase may be appropriate."};
  return {delta:0,note:last.feedback==="easy"?"Last workload felt easy. Confirm with performance before adding volume.":last.feedback==="right"?"Last workload felt appropriate. Build on that baseline.":""};
 }
@@ -1359,11 +1360,8 @@ function longTermProfile(history=[],sessions=[],checks=[],cardio=[],date,gym="ma
   for(const h of records){dates[x.muscle].add(h.date);if(within(h,28)&&h.feedback==="too-hard")hard[x.muscle].add(h.date)}
   const daily=[...new Map(records.filter(h=>workSets(h).some(valid)).map(h=>[h.date,h])).values()];
   for(let j=1;j<daily.length;j++){
-   const a=workSets(daily[j-1]).find(valid),b=workSets(daily[j]).find(valid);
-   if(Math.abs(Number(a.rir)-Number(b.rir))>1)continue;
-   const dw=loadDelta(x,b.weight,a.weight),dr=Number(b.reps)-Number(a.reps);
-   if(dw!==0&&dr!==0)continue;
-   g.comparisons++;const delta=dw||dr;if(delta>0)g.up++;else if(delta<0)g.down++;else g.flat++;
+   const change=compareWorkSets(x,daily[j-1],daily[j]);if(!change||change==="mixed")continue;
+   g.comparisons++;g[change]++;
   }
  }
  for(const m of muscles){const g=groups[m];g.days=dates[m].size;g.hardDays=hard[m].size;g.confidence=g.comparisons>=4&&g.days>=5?"established":g.days?"learning":"unobserved";g.caution=g.hardDays>=2;}
@@ -1382,30 +1380,52 @@ function profileSummary(p){
 
 
 /* Comparable evidence, not a diagnosis. Never prescribe more work merely because progress stalls. */
+// Compare each corresponding working set. An unknown effort, changed set count
+// or weight/rep trade-off leaves the exposure unclassified.
+function compareWorkSets(x,older,newer,sameLoads=false){
+ const before=workSets(older),after=workSets(newer);
+ if(!before.length||before.length!==after.length||older.complete===false||newer.complete===false)return null;
+ let up=false,down=false;
+ for(let i=0;i<before.length;i++){
+  const a=before[i],b=after[i];
+  for(const set of [a,b]){
+   if(set.weight===""||set.weight==null||!Number.isFinite(+set.weight)||+set.weight<0||+set.weight>1000||
+      !Number.isInteger(+set.reps)||+set.reps<1||+set.reps>200||!knownRir(set)||+set.rir<0||+set.rir>10)return null;
+  }
+  if(Math.abs(Number(a.rir)-Number(b.rir))>1)return null;
+  const load=loadDelta(x,b.weight,a.weight),reps=Number(b.reps)-Number(a.reps);
+  if(sameLoads&&load!==0||load*reps<0)return null;
+  if(load>0||reps>0)up=true;
+  if(load<0||reps<0)down=true;
+ }
+ return up&&down?"mixed":up?"up":down?"down":"flat";
+}
 function plateauEvidence(x,history=[],date,gym="main",checks=[]){
  const all=history.filter(h=>h.id===x.id&&validDate(h.date)&&h.date<=date).sort((a,b)=>a.date.localeCompare(b.date));
  const clear=all.filter(h=>h.cleared).at(-1)?.date;
  if(all.at(-1)?.pain)return {status:"pain",days:0,note:"Stop the painful movement; seek assessment if persistent."};
  const local=all.filter(h=>(h.gymId||"main")===gym&&h.date>=shiftDate(date,-56)&&h.complete!==false&&(!clear||h.date>clear)&&!h.pain&&!h.adapted&&!h.support&&workSets(h).length);
  const days=[...new Map(local.map(h=>[h.date,h])).values()].slice(-6);
- const last=days.at(-1),first=last&&workSets(last)[0];
- const unknown={status:"learning",days:days.length,note:"More comparable sessions at the same load, repetitions and effort are needed."};
- if(!first||!knownRir(first)||first.weight===""||first.weight==null)return unknown;
- const matched=days.filter(h=>{const s=workSets(h)[0];return knownRir(s)&&s.weight!==""&&s.weight!=null&&Number(s.weight)===Number(first.weight)&&Math.abs(Number(s.rir)-Number(first.rir))<=1&&workSets(h).length===workSets(last).length});
- if(matched.length<4||matched[0].date>shiftDate(last.date,-14)||last.date<shiftDate(date,-14))return unknown;
- const tail=matched.slice(-4);
- if(tail[0].date>shiftDate(last.date,-14))return unknown;
- const reps=tail.map(h=>Number(workSets(h)[0].reps));
- if(reps.some(v=>!Number.isFinite(v)||v<=0))return unknown;
- const trend=reps.at(-1)-reps[0],decline=trend<0&&reps.slice(1).every((v,i)=>v<=reps[i]),stable=reps.every(v=>v===reps[0]);
- if(!stable&&!decline)return {status:trend>0?"progressing":"mixed",days:matched.length,note:"Performance is changing; keep the current approach while improvement continues."};
+ const tail=days.slice(-4),last=tail.at(-1);
+ const unknown={status:"learning",days:days.length,note:"More comparable sessions with recorded effort are needed."};
+ if(tail.length<4||tail[0].date>shiftDate(last.date,-14)||last.date<shiftDate(date,-14))return unknown;
+ const changes=tail.slice(1).map((h,i)=>compareWorkSets(x,tail[i],h));
+ if(changes.includes(null))return unknown;
+ const baseline=compareWorkSets(x,tail[0],last);
+ if(baseline===null)return unknown;
+ const decline=baseline==="down"&&changes.every(v=>v==="down"||v==="flat");
+ const stable=changes.every(v=>v==="flat")&&baseline==="flat";
+ if(!stable&&!decline){
+  const progressing=baseline==="up"&&changes.every(v=>v==="up"||v==="flat");
+  return {status:progressing?"progressing":"mixed",days:tail.length,note:progressing?"Working sets are improving at comparable effort. Keep the movement.":"Working sets show mixed changes. More comparable sessions will clarify the trend."};
+ }
  const poor=new Set(checks.filter(c=>c.date>=shiftDate(date,-14)&&c.date<=date&&["reduced","rest"].includes(c.level)).map(c=>c.date)).size;
  const hard=tail.filter(h=>h.feedback==="too-hard"||workSets(h).filter(knownRir).some(s=>Number(s.rir)<=1)).length;
  const short=tail.filter(h=>h.restFeedback==="short").length;
  const status=decline?"declining":"plateau";
- const reason=poor>=3||hard>=2?"recovery":short>=2?"rest":tail.every(h=>Number(workSets(h)[0].rir)>=3)?"reserve":"unclear";
+ const reason=poor>=3||hard>=2?"recovery":short>=2?"rest":tail.every(h=>workSets(h).every(s=>Number(s.rir)>=3))?"reserve":"unclear";
  const note={recovery:"Repeated difficult sessions or poor recovery: hold progression and consider a lighter workload.",rest:"Repeated reports of insufficient rest: try 30 seconds more rest before changing load or volume.",reserve:"Reserve is consistently available: aim for one more controlled repetition within the prescribed range, not extra sets.",unclear:"Review technique, setup and rest; keep workload stable before changing the programme."}[reason];
- return {status,days:matched.length,reason,note};
+ return {status,days:tail.length,reason,note};
 }
 function cardioTrend(history=[],type,date,gym="main"){
  const rows=history.filter(h=>h.type===type&&(h.gymId||"main")===gym&&h.date<=date&&h.date>=shiftDate(date,-84)&&Number(h.minutes)>=10&&["easy","moderate"].includes(h.effort)&&(!h.format||["steady","recovery"].includes(h.format))).sort((a,b)=>a.date.localeCompare(b.date));
@@ -1521,7 +1541,7 @@ function decisionGuard(x,ctx={}){
  const rows=[...new Map(valid.map(h=>[h.date,h])).values()].slice(-knowledge.load.minimumDays);
  const count=Math.max(1,Number(Array.isArray(x.sets)?x.sets.filter(s=>!s.warm).length:x.sets)||2);
  const last=rows.at(-1),weight=last?Number(workSets(last)[0].weight):null;
- const ready=rows.length>=knowledge.load.minimumDays&&weight>0&&rows.every(h=>{const sets=workSets(h);return sets.length>=count&&sets.every(s=>s.weight!==""&&s.weight!=null&&Number(s.weight)===weight&&knownRir(s)&&Number(s.rir)>=Math.max(1,Number(x.rir)||knowledge.effort.minReserve)&&Number(s.rir)<=10&&Number.isInteger(Number(s.reps))&&Number(s.reps)<=100&&Number(s.reps)>=x.max&&Number.isFinite(Number(s.weight))&&Number(s.weight)<=1000)&&h.feedback!=="too-hard"});
+ const ready=rows.length>=knowledge.load.minimumDays&&weight>0&&rows.every(h=>{const sets=workSets(h);return h.complete!==false&&sets.length>=count&&sets.every(s=>s.weight!==""&&s.weight!=null&&Number(s.weight)===weight&&knownRir(s)&&Number(s.rir)>=Math.max(1,Number(x.rir)||knowledge.effort.minReserve)&&Number(s.rir)<=10&&Number.isInteger(Number(s.reps))&&Number(s.reps)<=100&&Number(s.reps)>=x.max&&Number.isFinite(Number(s.weight))&&Number(s.weight)<=1000)&&h.feedback!=="too-hard"});
  if(ready)return {allowIncrease:true,confidence:"corroborated",reason:"Two recent comparable sessions reached the rep target with reserve.",rule:"load"};
  if(block.phase!=="build"||block.learning||rows.length<2)return base;
  const reserve=Math.max(1,Number(x.rir)||knowledge.effort.minReserve);
@@ -1669,9 +1689,12 @@ function exerciseEvidence(x,history=[],date,gym="main",first=undefined,introduct
  const a=[...byDay.values()].slice(-4),last=a.at(-1),prev=a.at(-2);
  let score=0,change=null,rest=x.rest||90;
  if(last&&prev){
-  const l=workSets(last)[0],p=workSets(prev)[0];
-  if(Number(l.weight)===Number(p.weight)&&knownRir(l)&&knownRir(p)&&Math.abs(Number(l.rir)-Number(p.rir))<=1)change=Number(l.reps)-Number(p.reps);
-  if(change>0)score+=3;if(change<0)score-=2;
+  const trend=compareWorkSets(x,prev,last);
+  if(trend&&trend!=="mixed"){
+   const before=workSets(prev),after=workSets(last);
+   if(after.every((s,i)=>Number(s.weight)===Number(before[i].weight)))change=after.reduce((n,s,i)=>n+Number(s.reps)-Number(before[i].reps),0);
+   if(trend==="up")score+=3;if(trend==="down")score-=2;
+  }
   if(a.slice(-2).every(h=>h.feedback==="right"))score+=2;
   if(a.slice(-2).every(h=>h.feedback==="too-hard"))score-=5;
  }
@@ -1869,10 +1892,8 @@ function muscleInsight(p,history,date,gym,muscle){
   if(!recent.length)continue;
   let pairs=0,up=0,down=0,flat=0;
   for(let i=1;i<recent.length;i++){
-   const a=workSets(recent[i-1])[0],b=workSets(recent[i])[0];
-   if(!knownRir(a)||!knownRir(b)||Math.abs(Number(a.rir)-Number(b.rir))>1||a.weight===""||b.weight===""||a.weight==null||b.weight==null)continue;
-   const dw=loadDelta(x,b.weight,a.weight),dr=Number(b.reps)-Number(a.reps);if(!Number.isFinite(dw)||!Number.isFinite(dr)||dw!==0&&dr!==0)continue;
-   pairs++;let delta=dw||dr;if(delta>0)up++;else if(delta<0)down++;else flat++;
+   const change=compareWorkSets(x,recent[i-1],recent[i]);if(!change||change==="mixed")continue;
+   pairs++;if(change==="up")up++;else if(change==="down")down++;else flat++;
   }
   rows.push({id:x.id,name:x.name,days:recent.length,pairs,up,down,flat,hard:recent.filter(h=>h.feedback==="too-hard").length,short:recent.filter(h=>h.restFeedback==="short").length,last:recent.at(-1).date});
  }
