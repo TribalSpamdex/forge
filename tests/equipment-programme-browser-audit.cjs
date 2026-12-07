@@ -392,6 +392,65 @@ const server=http.createServer((req,res)=>{
    return missedDay()&&ownWeekRows(ownWeek(today())).every(r=>!r.carry)&&missPlanNote(ownRow(slot.id)).includes("recovery");
   }));
   console.log("PASS first-week preview and start, programme switching with edits, moved alternatives, gym weights, unilateral timing and fixed-week recovery");
+  const substitution=await page.evaluate(()=>{
+   weekFixture();
+   const routine=state.customRoutines[0],original={...routine.items[0],weight:27.5,rest:150};
+   routine.items=[original,{...state.customRoutines[2].items[0]}];calendarSelect(today());
+   const choice=candidateList(today(),0)[0];chooseAlternative(today(),0,choice.id);
+   ownStartSlot(ownTodaySlot().id,today());customName("Monday push");customEdit(1,"sets","4");
+   delete state.customBuilder.scheduledDate;save(); // Builders saved by 1.29 had no date.
+   return {id:routine.id,original,choice:choice.id};
+  });
+  await page.reload();await page.evaluate(()=>{go("Train");customSave()});
+  const savedSwap=await page.evaluate(id=>{
+   const r=ownRoutine(id);const data={name:r.name,first:r.items[0],otherSets:r.items[1].sets,
+    today:calendarPreview(today()).entries[0].id,next:calendarPreview(ownDay(today(),7)).entries[0].id};
+   customOpen(id);customSave(true);
+   const copy=state.customRoutines.at(-1);
+   return {...data,copy:copy.items[0].id,copyDetached:!copy.items[0].baseId&&copy.id!==id,valid:validBackup(state)};
+  },substitution.id);
+  assert.deepEqual(savedSwap,{name:"Monday push",first:substitution.original,otherSets:4,today:substitution.choice,
+   next:substitution.original.id,copy:substitution.choice,copyDetached:true,valid:true});
+  const setsAfterEdit=await page.evaluate(()=>{
+   weekFixture();const r=state.customRoutines[0];
+   state.sessions=[{kind:"custom",gymId:"main",routineId:r.id,exerciseIds:[r.items[0].id],sets:3,date:ownDay(today(),-7),review:{timeFit:"long"}}];
+   customOpen(r.id);const previous=coachedRoutineEntries(state.customBuilder)[0].sets.length;
+   customRemove(0);customAdd("seated-row-machine");customEdit(0,"sets","3");customSave();
+   customOpen(r.id);customStart();return [previous,state.draft.entries[0].sets.length];
+  });
+  assert.deepEqual(setsAfterEdit,[2,3]);
+  await page.evaluate(()=>{
+   weekFixture();ownStartSlot(ownTodaySlot().id,today());customStart();
+   editSet(0,0,"weight","30");editSet(0,0,"reps","10");completeSet(0,0,true);closeRest();beginReview();finish(true);
+  });
+  await page.reload();
+  const partial=await page.evaluate(()=>{
+   go("Train");const s=state.sessions.at(-1),slot=ownRow(s.ownSlotId);
+   const label=calendarPreview(today()).label,progress=sessionRows(),planner=ownScheduleHTML();
+   ownRoutine(slot.routineId).items[0].sets=6;
+   return {completed:s.sets,planned:s.plannedWorkingSets,locked:ownDone(slot.id),label,
+    progress:progress.includes("Partial · 1 of 3 sets"),planner:planner.includes("Partial · 1 of 3 sets"),
+    legacy:ownSessionLabel({...s,plannedWorkingSets:undefined}),valid:validBackup(state)};
+  });
+  assert.deepEqual(partial,{completed:1,planned:3,locked:true,label:"Partial · 1 of 3 sets",progress:true,planner:true,legacy:"Partial · 1 set logged",valid:true});
+  await page.evaluate(()=>{
+   weekFixture();const r=state.customRoutines[0];Object.assign(r.items[0],{sets:4,rest:120});
+   customOpen(r.id);customStart();
+   editSet(0,0,"weight","30");editSet(0,0,"reps","10");completeSet(0,0,true);stopRest();
+   // Leave a later set partly typed. A time cut must preserve this row even out of order.
+   editSet(0,3,"weight","27.5");editSet(0,3,"reps","8");
+  });
+  await page.getByText("Short on time?",{exact:true}).click();
+  await page.getByLabel("Minutes left").fill("8");await page.getByRole("button",{name:"Preview shorter workout"}).click();
+  assert.match(await page.locator("#timeLeftPreview").innerText(),/keep 1 set, drop 2 sets/);
+  assert.equal(await page.evaluate(()=>state.draft.entries[0].sets.length),4);
+  await page.getByRole("button",{name:"Apply to this workout"}).click();await page.reload();
+  const keptSets=await page.evaluate(()=>{
+   const d=state.draft,x=d.entries[0],rows=x.sets.map(s=>[s.done,s.weight,s.reps]),saved=ownRoutine(d.routineId).items[0].sets;
+   resetSession();return {rows,saved,reset:state.draft.entries[0].sets.length,valid:validBackup(state)};
+  });
+  assert.deepEqual(keptSets,{rows:[[true,"30","10"],[false,"27.5","8"]],saved:4,reset:4,valid:true});
+  console.log("PASS temporary swaps across a saved edit, time feedback after rebuilding a routine, historical partial set counts and shortening a started lift");
   assert.deepEqual(errors,[]);console.log("PASS custom lift, inventory, all seven programmes, recurring swaps and expiry, three rest gates, immediate draft save, Fuel return, offline media ranges, cold reopen, independent partner custom-lift loads, full-set history, gym-specific records, deferred lifts, reset identity, partner order and previous-day saves ("+(useWebKit?"WebKit":"Chromium with freeze/resume")+")");
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1;server.close()});

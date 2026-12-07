@@ -1,4 +1,6 @@
-# FORGE 1.29.0
+# FORGE 1.30.0
+
+Saving a routine preserves its original exercises after a scheduled substitution. Weights-time feedback checks the exercises in the session before adjusting a revised routine. The calendar shows saved partial workouts and their set counts. Short on time can trim untouched sets within an exercise while keeping logged and entered work.
 
 The first week uses the same starting set targets across Coach and My workouts. Changing programme refreshes upcoming calendar entries while preserving individual edits and completed sessions. Day-specific alternatives move with their workout. Saved manual weights are checked against the active gym. When a fixed week is full, the Coach can move up to two short blocks of missed work into remaining sessions and explains what waits. Single-sided lifts include time for both sides and show how to log reps.
 

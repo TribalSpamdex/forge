@@ -1,5 +1,5 @@
-/* FORGE v1.29.0 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="1.29.0";
+/* FORGE v1.30.0 – independent local coaching rules */
+const FORGE_ENGINE_VERSION="1.30.0";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -1958,15 +1958,17 @@ function learnedPreferences(p,history,date,gym,sessions=[]){
 function restRecommendation(x,history,date,gym){return exerciseEvidence(x,history,date,gym).rest}
 function applyWeightsFeedback(items,sessions,p,date,gym,day,routineId,allowMore){
  if(!sessions?.length||!validDate(date)||!items.some(Boolean))return items;
- const ids=new Set(items.filter(Boolean).map(x=>x.baseId||x.weeklyTemplateId||x.id));
+ const ids=new Set(items.filter(Boolean).map(x=>day===null?x.id:x.baseId||x.weeklyTemplateId||x.id));
  const previous=sessions.filter(s=>{
   if(!s||!s.sets||s.date>=date||s.date<shiftDate(date,-28)||(s.gymId||"main")!==gym||s.timeLimitMinutes)return false;
   if(day===null){
    if(s.kind!=="custom"||s.partnerSession)return false;
-   if(routineId&&s.routineId)return routineId===s.routineId;
+   if(routineId&&s.routineId&&routineId!==s.routineId)return false;
   }else if(s.kind!=="planned"||s.day!==day)return false;
-  const common=s.exerciseIds?.filter(id=>ids.has(id)).length||0;
-  return common>0&&common>=Math.ceil(Math.max(ids.size,s.exerciseIds.length)/2);
+  if(!Array.isArray(s.exerciseIds))return false;
+  const logged=new Set(s.exerciseIds);
+  const common=[...logged].filter(id=>ids.has(id)).length;
+  return common>0&&common>=Math.ceil(Math.max(ids.size,logged.size)/2);
  }).sort((a,b)=>b.date.localeCompare(a.date))[0];
  if(!previous)return items;
  const feedback=previous.review?.timeFit,actual=previous.actualWeightsMinutes;

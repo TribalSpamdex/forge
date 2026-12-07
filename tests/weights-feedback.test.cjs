@@ -30,5 +30,10 @@ assert.deepEqual(fit([more],lifts,1,null,true,{...profile,minutes:E.sessionDurat
 const custom={...session,kind:'custom',routineId:'routine-1',review:{timeFit:'long'}};
 assert.deepEqual(fit([custom],lifts,null,'routine-1'),[3,2]);
 assert.deepEqual(fit([custom],lifts,null,'routine-2'),[3,3]);
+assert.deepEqual(fit([{...custom,exerciseIds:['seated-row-machine']}],lifts,null,'routine-1'),[3,3]);
+assert.deepEqual(fit([{...custom,exerciseIds:undefined}],lifts,null,'routine-1'),[3,3]);
+const different=lifts.map((x,i)=>({...x,baseId:x.id,id:['seated-row-machine','hammer-curl'][i]}));
+assert.deepEqual(fit([custom],different,null,'routine-1'),[3,3]);
+assert.deepEqual(fit([{...custom,exerciseIds:different.map(x=>x.id)}],different,null,'routine-1'),[3,2]);
 assert.deepEqual(lifts.map(x=>x.sets),[3,3]);
 console.log('PASS upper-only weights budgets, stable weekly variety and comparable weights-time feedback');
