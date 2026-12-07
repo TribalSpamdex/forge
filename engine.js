@@ -1,5 +1,5 @@
-/* FORGE v1.25.0 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="1.25.0";
+/* FORGE v1.26.0 – independent local coaching rules */
+const FORGE_ENGINE_VERSION="1.26.0";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -206,7 +206,7 @@ function orderProgramme(p,entries){
 }
 
 function fiveDayPools(p,available,days){
- if(days.length!==5||!available.some(x=>x.muscle==="Chest")||!available.some(x=>x.muscle==="Back"))return null;
+ if(selectedSplit(p,available)||days.length!==5||!available.some(x=>x.muscle==="Chest")||!available.some(x=>x.muscle==="Back"))return null;
  const push=available.filter(x=>x.pattern==="push"||x.muscle==="Core");
  const pull=available.filter(x=>x.pattern==="pull"||x.muscle==="Core");
  const lower=available.filter(x=>x.pattern==="lower");
@@ -226,9 +226,24 @@ const splitPatterns={
  "Full body":["push","pull","lower","core"],Upper:["push","pull","core"],Lower:["lower","core"],
  Push:["push","core"],Pull:["pull","core"],"Delts & core":["push","pull","core"],Core:["core"],"No eligible exercises":[]
 };
+const splitChoices={
+ auto:"Coach picks", full:"Full body", upperLower:"Upper / lower", ppl:"Push / pull / legs", pushPull:"Upper push / pull"
+};
+function selectedSplit(p,available){
+ const patterns=new Set(available.map(x=>x.pattern)),upper=patterns.has("push")||patterns.has("pull");
+ switch(p.splitPreference){
+ case "full":return ["Full body"];
+ case "upperLower":return p.days.length>=2&&upper&&patterns.has("lower")?["Upper","Lower"]:null;
+ case "ppl":return p.days.length>=3&&["push","pull","lower"].every(x=>patterns.has(x))?["Push","Pull","Lower"]:null;
+ case "pushPull":return p.days.length>=2&&patterns.has("push")&&patterns.has("pull")?["Push","Pull"]:null;
+ default:return null;
+ }
+}
 function coachSplit(p,available=library.filter(x=>eligible(p,x))){
  const count=p.days.length,upper=available.some(x=>["push","pull"].includes(x.pattern)),lower=available.some(x=>x.pattern==="lower");
  if(!available.length)return Array(count).fill("No eligible exercises");
+ const chosen=selectedSplit(p,available);
+ if(chosen)return Array.from({length:count},(_,i)=>chosen[i%chosen.length]);
  const both=available.some(x=>x.pattern==="push")&&available.some(x=>x.pattern==="pull");
  if(upper&&lower){
   if(count<=3)return Array(count).fill("Full body");
@@ -875,7 +890,7 @@ function loadRecommendation(x,history,step,recovery="good",weights=null){
 
 /* Versioned deterministic replay. Inputs are the durable ledger: no render writes,
    counters or inferred hypertrophy. Numeric gates below are FORGE policies. */
-function doseSignature(p){return JSON.stringify([p.days,p.minutes,p.experience,p.goal,p.work,p.muscles,p.equipment,p.excluded,p.unavailable||[],...(p.routineDose?[p.routineDose]:[])])}
+function doseSignature(p){return JSON.stringify([p.days,p.minutes,p.experience,p.goal,p.work,p.muscles,p.equipment,p.excluded,p.unavailable||[],...(p.splitPreference&&p.splitPreference!=="auto"&&!p.routineDose?[p.splitPreference]:[]),...(p.routineDose?[p.routineDose]:[])])}
 function blockOutcome(p,number,from,end,records,checks,reason){
  const stop=shiftDate(end,7),rows=records.filter(h=>h.date>=from&&h.date<stop),rated=checks.filter(c=>c.date>=from&&c.date<stop),days=new Set(rows.map(h=>h.date)).size;
  const groups=Object.fromEntries(muscles.map(m=>{
@@ -2042,5 +2057,5 @@ function sessionDuration(entries=[],cardio=null){
  return {strength,cardio:aerobic,total:strength+aerobic};
 }
 
-return {cardioSettingField,coachSplit,loadMode,loadDelta,validCustomLifts,setCustomLifts,weightsFor,recordTotals,shoulderCoverage,coverageReport,cardioRecoveryGuard,adaptiveWeek,retiredExercise,isMainLift,isAccessoryIsolation,compatibleTrial,exerciseSlotChoice,validExerciseChoices,recordExerciseTrial,sorenessPrescription,blockOutcome,trainingAssessment,redistributeFrequency,familiarisation,mesocycleLength,validCycleSettings,periodisation,spacingEvidence,effortPolicy,doseAnchor,validDoseAnchor,compactDoseAnchors,doseRecords,version:FORGE_ENGINE_VERSION,missedTrainingDay,missedDayCardio,validDate,replanMissedWeek,missedReasons,missedFlex,validWeekSchedule,effectiveWeek,completedTemplateDays,missedWorkoutPlan,missedRecovery,knowledge,decisionGuard,guardedLoad,guardedLive,bodyComposition,muscleDevelopment,coachPrompt,promptCheck,promptAnswers,plateauEvidence,cardioTrend,longTermProfile,profileSummary,cardioBaseline,cardioFormats,sorenessTrends,sessionDuration,customReviewSignal,muscleInsight,coachingQuestion,library,muscles,validSorenessRatings,sorenessRating,sorenessPeak,exerciseSoreness,equipment,defaults,eligible,plan,weeklyPlan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,allocateDose,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,sensationOptions,exerciseSensation,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,recentSessionFeedback,catchUp,coachingReport,coachAnswer};
+return {splitChoices,selectedSplit,cardioSettingField,coachSplit,loadMode,loadDelta,validCustomLifts,setCustomLifts,weightsFor,recordTotals,shoulderCoverage,coverageReport,cardioRecoveryGuard,adaptiveWeek,retiredExercise,isMainLift,isAccessoryIsolation,compatibleTrial,exerciseSlotChoice,validExerciseChoices,recordExerciseTrial,sorenessPrescription,blockOutcome,trainingAssessment,redistributeFrequency,familiarisation,mesocycleLength,validCycleSettings,periodisation,spacingEvidence,effortPolicy,doseAnchor,validDoseAnchor,compactDoseAnchors,doseRecords,version:FORGE_ENGINE_VERSION,missedTrainingDay,missedDayCardio,validDate,replanMissedWeek,missedReasons,missedFlex,validWeekSchedule,effectiveWeek,completedTemplateDays,missedWorkoutPlan,missedRecovery,knowledge,decisionGuard,guardedLoad,guardedLive,bodyComposition,muscleDevelopment,coachPrompt,promptCheck,promptAnswers,plateauEvidence,cardioTrend,longTermProfile,profileSummary,cardioBaseline,cardioFormats,sorenessTrends,sessionDuration,customReviewSignal,muscleInsight,coachingQuestion,library,muscles,validSorenessRatings,sorenessRating,sorenessPeak,exerciseSoreness,equipment,defaults,eligible,plan,weeklyPlan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,allocateDose,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,sensationOptions,exerciseSensation,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,recentSessionFeedback,catchUp,coachingReport,coachAnswer};
 })();

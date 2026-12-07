@@ -26,6 +26,21 @@ const p={...E.defaults(),days:weekdays.slice(0,5),minutes:60};
 p.muscles.Quadriceps="priority";
 assert.deepEqual(E.coachSplit(p),["Lower","Upper","Lower","Upper","Lower"]);
 assert(E.plan(p,1).some(x=>x.muscle==="Quadriceps"));
+for(const [splitPreference,sequence] of Object.entries({
+ full:["Full body"],upperLower:["Upper","Lower"],ppl:["Push","Pull","Lower"],pushPull:["Push","Pull"]
+})){
+ const profile={...E.defaults(),days:weekdays.slice(0,5),minutes:70,splitPreference};
+ const labels=E.coachSplit(profile);
+ for(const [i,row] of E.weeklyPlan(profile).entries()){
+  const label=sequence[i%sequence.length],patterns=new Set(row.items.map(x=>x.pattern));
+  assert.equal(labels[i],label);
+  const expected={"Full body":["push","pull","lower"],Upper:["push","pull"],Lower:["lower"],Push:["push"],Pull:["pull"]}[label];
+  assert(expected.every(pattern=>patterns.has(pattern)));
+  assert([...patterns].every(pattern=>pattern==="core"||expected.includes(pattern)));
+ }
+}
+const tooFew={...E.defaults(),days:[1,4],splitPreference:"ppl"};
+assert.deepEqual(E.coachSplit(tooFew),["Full body","Full body"]);
 const previous={...p,previousSplit:true};
 const coverage=E.programmeCoverage(previous);
 const old={...E.doseAnchor(p,"2026-11-30"),layout:5,targets:Object.fromEntries(E.muscles.map(m=>[m,coverage[m].sets]))};
