@@ -1,4 +1,4 @@
-const VERSION="1.19.0",CACHE="forge-"+VERSION,ASSETS=["./","./index.html","./engine.js","./stretches.js","./manifest.webmanifest","./icon.svg"];
+const VERSION="1.20.0",CACHE="forge-"+VERSION,ASSETS=["./","./index.html","./engine.js","./stretches.js","./manifest.webmanifest","./icon.svg"];
 // Publish a complete, matching shell before activating. Runtime requests never
 // overwrite its individual files with a different release.
 self.addEventListener("install",e=>e.waitUntil((async()=>{
@@ -24,6 +24,9 @@ self.addEventListener("fetch",e=>{
  if(e.request.method!=="GET"||u.origin!==base.origin||!u.pathname.startsWith(base.pathname))return;
  const canonical=new URL(u.pathname,u.origin).href,known=ASSETS.some(a=>new URL(a,base).href===canonical);
  if(u.searchParams.has("forge_update")&&e.request.mode!=="navigate"){e.respondWith(fetch(e.request,{cache:"no-store"}));return}
+ if(u.pathname.startsWith(new URL("assets/technique/",base).pathname)&&u.pathname.endsWith(".mp4")){
+  e.respondWith(serveTechnique(e.request,canonical));return;
+ }
  if(!known&&e.request.mode!=="navigate")return;
  e.respondWith((async()=>{
   const assetVersion=u.searchParams.get("forge_asset");
@@ -35,3 +38,16 @@ self.addEventListener("fetch",e=>{
   return cached||fetch(e.request,{cache:"no-store"});
  })());
 });
+
+async function serveTechnique(request,url){
+ const cached=await caches.match(url,{cacheName:"forge-technique-v1"});
+ if(!cached)return fetch(request);
+ const range=request.headers.get("Range");
+ if(!range)return cached;
+ const body=await cached.arrayBuffer(),match=/^bytes=(\d*)-(\d*)$/.exec(range);
+ if(!match||(!match[1]&&!match[2]))return new Response(null,{status:416,headers:{"Content-Range":"bytes */"+body.byteLength}});
+ const start=match[1]?Number(match[1]):Math.max(0,body.byteLength-Number(match[2]));
+ const end=match[1]&&match[2]?Math.min(body.byteLength-1,Number(match[2])):body.byteLength-1;
+ if(start>end||start>=body.byteLength)return new Response(null,{status:416,headers:{"Content-Range":"bytes */"+body.byteLength}});
+ return new Response(body.slice(start,end+1),{status:206,headers:{"Content-Type":"video/mp4","Accept-Ranges":"bytes","Content-Length":String(end-start+1),"Content-Range":"bytes "+start+"-"+end+"/"+body.byteLength}});
+}

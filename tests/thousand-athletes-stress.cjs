@@ -126,7 +126,7 @@ function simulate(user, returnRecords=false) {
       if(useEngine&&plan.length){
         const x=plan[Math.floor(roll()*plan.length)],step=[.25,1,2.5,5][user%4];
         const load=E.guardedLoad(x,history,step,recovery.level==='normal'?'good':'poor',{p,history,checks,sessions,policy,gym,date,check:recovery,recent});
-        if(load.suggested!=null&&load.suggested>load.weight)check(load.decision.allowIncrease&&!x.adapted,'unsafe load increase',i);
+        if(load.suggested!=null&&E.loadDelta(x,load.suggested,load.weight)>0)check(load.decision.allowIncrease&&!x.adapted,'unsafe load increase',i);
         if(load.repTargets)check(load.repTargets.every(r=>Number.isInteger(r)&&r>=x.min&&r<=x.max),'rep increase outside the range',i);
         stats.loadChecks++;
         if(i%3===user%3){

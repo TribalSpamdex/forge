@@ -1,0 +1,100 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),http=require("node:http"),path=require("node:path");
+const {chromium,webkit}=require(process.env.FORGE_PLAYWRIGHT||(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES?path.join(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES,"playwright"):"playwright"));
+const root=path.resolve(__dirname,"..");
+const useWebKit=process.env.FORGE_BROWSER==="webkit";
+let disconnected=false;
+const server=http.createServer((req,res)=>{
+ if(disconnected){req.socket.destroy();return}
+ const pathname=new URL(req.url,"http://localhost").pathname;
+ if(pathname==="/FUEL/"){res.setHeader("Content-Type","text/html");return res.end('<h1>Fuel</h1><nav id="nav"><button>Recipes</button></nav>')}
+ const file=path.join(root,pathname==="/"?"/index.html":pathname);
+ try{res.setHeader("Content-Type",file.endsWith(".js")?"application/javascript":file.endsWith(".mp4")?"video/mp4":"text/html");res.end(fs.readFileSync(file))}catch{res.statusCode=404;res.end()}
+});
+(async()=>{
+ await new Promise(r=>server.listen(0,"127.0.0.1",r));
+ const browser=useWebKit?await webkit.launch({headless:true}):await chromium.launch({executablePath:process.env.FORGE_CHROME,headless:true,args:["--no-sandbox"]});
+ try{
+  const context=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true});
+  const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));page.on("dialog",d=>d.accept());
+  const origin="http://127.0.0.1:"+server.address().port;
+  await page.clock.setFixedTime(new Date("2026-12-07T12:00:00Z"));await page.goto(origin);
+  await page.evaluate(()=>{
+   state=initial();p().name="Equipment audit";p().minutes=70;p().days=[1,2,4,5];state.walkthroughOnLaunch=false;
+   state.checkins=[{date:today(),detailed:true,sleep:8,fatigue:"normal",workload:"normal",ill:false,level:"normal",muscleSoreness:Object.fromEntries(E.muscles.map(m=>[m,0]))}];
+   save();go("Library");
+  });
+  await page.getByText("Create a custom exercise",{exact:true}).click();await page.locator("#liftName").fill("Chest press by the window");
+  await page.locator("#liftBase").selectOption("seated-chest-press");await page.getByRole("button",{name:"Save exercise",exact:true}).click();
+  const id=await page.evaluate(()=>state.customLifts[0].id);assert(await page.evaluate(()=>validBackup(state)));
+  await page.reload();assert(await page.evaluate(id=>E.library.some(x=>x.id===id),id));
+  await page.evaluate(()=>go("Settings"));await page.getByText("Available weights at Main gym",{exact:true}).click();
+  const machine=page.locator("details").filter({has:page.locator("summary",{hasText:/^Machine$/})}).last();
+  await machine.locator("summary").click();await machine.locator("input").fill("20,22,26");await machine.getByRole("button",{name:"Save weight list"}).click();
+  assert.deepEqual(await page.evaluate(()=>gymInventory()["equipment:Machine"]),[20,22,26]);
+  await page.evaluate(()=>go("Train"));
+  const template=page.getByText("Ready-made programmes",{exact:true});await template.click();
+  const panel=template.locator("..");
+  for(let i=0;i<7;i++){await panel.locator("select").selectOption(String(i));assert(await panel.getByRole("button",{name:"Use this programme"}).isEnabled())}
+  await panel.locator("select").selectOption("4");await panel.getByRole("button",{name:"Use this programme"}).click();
+  assert(await page.evaluate(()=>state.ownTemplate.length===4&&state.customRoutines.length===4&&validBackup(state)));
+  await page.evaluate(()=>{selectTrainingMode("coach");go("Train");selectTrainDay(1)});
+  const base=await page.evaluate(()=>currentPlan()[0].id);
+  await page.getByRole("button",{name:/Alternative exercise for/}).first().click();
+  const chooser=page.locator(".altpanel").filter({has:page.locator("select.swap-duration")}).last();
+  await chooser.locator("select").selectOption("block");
+  const choiceName=await page.evaluate(()=>{const slot=swapSlot(1,currentPlan()[0]);return candidateList(1,0).find(x=>!reservedInOtherSlot(slot,x.id)).name});
+  await chooser.locator(".altchoice").getByText(choiceName,{exact:true}).click();
+  const kept=await page.evaluate(()=>state.blockSwaps[0].to);
+  assert.equal(await page.evaluate(()=>currentPlan()[0].id),kept);await page.reload();
+  assert(await page.evaluate(([base,kept])=>{
+   const slot=state.blockSwaps[0];const works=recurringChoice(ownDay(today(),7),"coach",slot.day,base)===kept;
+   const prior=policyFrame;policyFrame={learning:false,number:99,cycleStart:"2027-03-01"};const ended=recurringChoice("2027-03-02","coach",slot.day,base)===undefined;policyFrame=prior;
+   return works&&ended;
+  },[base,kept]));
+  for(const mode of ["coach","custom","on-day"]){
+   await page.evaluate(m=>{p().cardioMode=m;p().customCardio=[{type:"Exercise bike",minutes:30}];state.checkins[0].ill=true;state.checkins[0].level="rest";save();go("Train")},mode);
+   await page.getByText("Quick workout",{exact:true}).click();await page.locator("#quick").selectOption(id);await page.getByRole("button",{name:"Start exercise"}).click();
+   assert.equal(await page.evaluate(()=>state.draft),null);
+  }
+  await page.evaluate(()=>{p().cardioMode="coach";state.checkins[0].ill=false;state.checkins[0].level="normal";save();go("Train")});
+  await page.getByText("Quick workout",{exact:true}).click();await page.locator("#quick").selectOption(id);await page.getByRole("button",{name:"Start exercise"}).click();
+  const weight=page.getByRole("spinbutton",{name:"weight set 1",exact:true}).first();await weight.fill("22");
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem(KEY)).draft.entries[0].sets[0].weight),"22");
+  await page.getByRole("spinbutton",{name:"reps set 1",exact:true}).first().fill("12");
+  if(!useWebKit){
+   const session=await context.newCDPSession(page);
+   await session.send("Page.setWebLifecycleState",{state:"frozen"});
+   await session.send("Page.setWebLifecycleState",{state:"active"});
+  }
+  await page.evaluate(()=>openFuel());await page.locator("#fuelDialog form button").click();await page.reload();
+  assert.equal(await page.evaluate(()=>state.draft.entries[0].sets[0].reps),"12");
+  await page.evaluate(()=>{discard();go("Library")});
+  await page.evaluate(async()=>{await navigator.serviceWorker.register("./sw.js");await navigator.serviceWorker.ready});
+  await page.reload();await page.evaluate(()=>go("Library"));
+  await page.getByText("Technique videos · 25",{exact:true}).click();
+  await page.getByRole("button",{name:"Save videos offline"}).click();await page.getByRole("button",{name:"Videos saved offline"}).waitFor();
+  // Removing the origin tests the service worker even on WebKit, where Playwright's
+  // offline switch can reject a request before the worker receives it.
+  disconnected=true;server.closeAllConnections();
+  if(!useWebKit)await context.setOffline(true);
+  if(!useWebKit&&await page.evaluate(()=>!!document.createElement("video").canPlayType("video/mp4"))){
+   await page.getByText("Technique videos · 25",{exact:true}).locator("..").locator("select").selectOption("leg-press");
+   await page.locator("#demonstrationPlayer video").evaluate(v=>v.play());
+   await page.waitForFunction(()=>document.querySelector("#demonstrationPlayer video")?.currentTime>.25);
+  }
+  assert.deepEqual(await page.evaluate(async()=>{const r=await fetch("assets/technique/leg-press.mp4",{headers:{Range:"bytes=0-255"}});return [r.status,(await r.arrayBuffer()).byteLength]}),[206,256]);
+  await page.reload();assert(await page.evaluate(()=>validBackup(state)&&state.customLifts.length===1&&state.customRoutines.length===4&&state.blockSwaps.length===1));
+  disconnected=false;
+  if(!useWebKit)await context.setOffline(false);
+  assert(await page.evaluate(id=>{
+   p().cardioMode="coach";go("Settings");enablePartner();document.getElementById("partnerName").value="Partner audit";addPartner();
+   const second=state.partnerData;second.partnerNeedsSetup=false;second.checkins=JSON.parse(JSON.stringify(state.checkins));second.profile.equipment=[...E.equipment];
+   state.sessions.push({date:today(),sets:1,reps:10,volume:220,cardioMinutes:0,kind:"quick",day:1,exerciseIds:[id]});save();switchAthlete();
+   if(state.customLifts?.length||state.weightInventory)return false;
+   startPartnerWorkout();
+   const valid=state.draft?.entries[0]?.id===id&&state.draft.entries[0].sets[0].weight===""&&validBackup(state)&&state.partnerData.weightInventory.main["equipment:Machine"].length===3;
+   return valid&&validBackup(JSON.parse(JSON.stringify(state)));
+  },id));
+  assert.deepEqual(errors,[]);console.log("PASS custom lift, inventory, all seven programmes, recurring swaps and expiry, three rest gates, immediate draft save, Fuel return, offline media ranges, cold reopen and independent partner custom-lift loads ("+(useWebKit?"WebKit":"Chromium with freeze/resume")+")");
+ }finally{await browser.close();server.close()}
+})().catch(e=>{console.error(e);process.exitCode=1;server.close()});
