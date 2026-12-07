@@ -100,9 +100,9 @@ body:has(#exerciseFeedbackDialog[open]){overflow:hidden;overscroll-behavior:none
 <div class="fuel-bar"><form method="dialog"><button class="subtle" autofocus>‹ Back to FORGE</button></form></div>
 <div id="fuelStatus" class="fuel-status"><p id="fuelMessage" role="status">Loading Fuel…</p><button id="fuelRetry" class="subtle" onclick="loadFuel()" hidden>Try again</button></div>
 <iframe id="fuelFrame" class="fuel-frame" title="Fuel meal planner" hidden></iframe>
-</dialog><script src="engine.js?forge_asset=1.23.7"></script><script src="stretches.js?forge_asset=1.23.7"></script><script>
+</dialog><script src="engine.js?forge_asset=1.23.8"></script><script src="stretches.js?forge_asset=1.23.8"></script><script>
 "use strict";
-const VERSION="1.23.7",KEY="forge.local.v1",E=Forge,app=document.getElementById("app"),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],modes=["develop","priority","maintain","exclude"],cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"];
+const VERSION="1.23.8",KEY="forge.local.v1",E=Forge,app=document.getElementById("app"),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],modes=["develop","priority","maintain","exclude"],cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"];
 const initial=()=>({schema:1,profile:E.defaults(),history:[],cardio:[],weigh:[],draft:null,recovery:"good",recoveryDate:"",machineNotes:{},sessions:[],checkins:[],loadSteps:{},walkthroughSeen:false,walkthroughOnLaunch:true,activeGym:"main",gyms:{},measurements:[],habits:[],coachMemory:[],coachResponses:[],weekSchedules:[],customRoutines:[],customBuilder:null,ownTemplate:[],ownWeeks:[],ownRestDates:[],ownScheduleMode:"scheduled",trainingMode:"coach",cardioTargetVersion:1});
 let unreadableSnapshot=null;
 let lastStoredRaw=null;
@@ -1042,7 +1042,7 @@ function exerciseChoicesHTML(){
  }).join("")+'</details>';
 }
 function train(){if(calendarOpen)return calendarScreen();if(!state.draft){if(trainingMode()==="own"&&state.customBuilder&&validCustom(state.customBuilder))return customBuilderHTML();let d=new Date().getDay(),todayPlan=trainingMode()==="coach"?currentPlan(d):[];return '<div class="eyebrow">Strength programme</div><h1>Train</h1>'+calendarButton()+'<p class="muted compact">'+esc(gymName())+'</p>'+trainingModeHTML()+(trainingMode()==="own"?customHome():'<div class="eyebrow">Coach-planned week</div>'+trainWeekHTML()+[trainDay].map(day=>{let list=day===d?todayPlan:currentPlan(day),c=plannedCardio(day),scheduled=dayEntry(day);return '<section class="card '+(day===d?"hero":"")+'"><div class="row"><h2>'+["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][day]+(day===d?" · Today":"")+'</h2><span class="tag">'+(missedDay(day)?"Missed · Rest day":list.length?list.some(x=>x.support)?'Light support · '+list.length:list.length+' exercises':'Cardio / recovery')+'</span></div>'+(scheduled&&scheduled.day!==day?'<p class="muted compact">Rearranged from '+esc(days[scheduled.day])+' · '+(scheduled.light?"lighter return":"usual workout")+'</p>':"")+durationHTML(estimateDuration(list,c))+'<button class="primary" onclick="start('+day+')" '+((missedDay()||missedDay(day)||(weekSchedule().missed.length&&day!==d)||(!list.length&&!hasCardioPlan(c)))?"disabled":"")+'>Start session</button>'+list.map((x,i)=>'<div class="list"><div><b>'+esc(x.name)+'</b> '+muscleLabelHTML(x)+'<p class="muted compact">'+x.sets+' × '+x.min+'–'+x.max+' · '+esc(x.equipment)+(x.rir!=null?' · '+esc(x.rir)+' RIR':'')+'</p></div><div class="plan-actions"><button class="alternative" onclick="showAlternatives('+day+','+i+')" aria-label="Alternative exercise for '+esc(x.name)+'">⇄ Alternative</button><button class="not-at-gym" onclick="notAtGym('+day+','+i+')">⊘ Not at my gym</button></div><div id="alternatives-'+day+'-'+i+'"></div></div>').join("")+cardioPreview(c)+'</section>'}).join("")+missedWorkoutHTML())+planChangesHTML(todayPlan)+(trainingMode()==="coach"?exerciseChoicesHTML():"")+recurringPanel()+programmeTemplatesHTML()+'<section class="card"><button onclick="openProgrammeSetup()">Set up next programme</button></section>'+'<section class="card"><details><summary>Quick workout</summary><select id="quick">'+E.library.filter(x=>E.eligible(p(),x)&&!lastPain(x.id)).map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join("")+'</select><button onclick="quickStart()" class="primary">Start exercise</button></details></section>'}
-let d=state.draft;if(d.reviewOpen)return reviewScreen();focusIndex=Math.max(0,Math.min(focusIndex,d.entries.length));return '<div class="eyebrow">In progress · '+esc(d.date)+'</div><h1>'+esc(d.name||"Workout")+'</h1>'+(d.kind==="planned"&&d.date===today()?planChangesHTML(d.entries):"")+'<div id="draftDayNotice">'+draftDayNotice(d)+'</div>'+calendarButton()+'<p class="muted">'+esc(gymName())+'</p><section class="card hero"><div id="workoutSummary">'+workoutSummary()+'</div><div class="grid"><button class="'+(!focusMode?"active":"")+'" onclick="setWorkoutView(false)">All exercises</button><button class="'+(focusMode?"active":"")+'" onclick="setWorkoutView(true)">Focus mode</button></div></section>'+partnerSkippedHTML()+workoutContent()+addExerciseHTML()+'<section class="card"><button class="primary" onclick="beginReview()">Finish workout</button><button class="alternative" style="width:100%;margin-top:8px" onclick="resetSession()">↻ Reset session</button><button class="danger" style="width:100%;margin-top:8px" onclick="discard()">Discard draft</button></section>'}
+let d=state.draft;if(d.reviewOpen)return reviewScreen();focusIndex=Math.max(0,Math.min(focusIndex,d.entries.length));return '<div class="eyebrow">In progress · '+esc(d.date)+'</div><h1>'+esc(d.name||"Workout")+'</h1>'+(d.kind==="planned"&&d.date===today()?planChangesHTML(d.entries):"")+'<div id="draftDayNotice">'+draftDayNotice(d)+'</div>'+calendarButton()+'<p class="muted">'+esc(gymName())+'</p><section class="card hero"><div id="workoutSummary">'+workoutSummary()+'</div><div class="grid"><button class="'+(!focusMode?"active":"")+'" onclick="setWorkoutView(false)">All exercises</button><button class="'+(focusMode?"active":"")+'" onclick="setWorkoutView(true)">Focus mode</button></div></section>'+timeLeftPanel()+partnerSkippedHTML()+workoutContent()+addExerciseHTML()+'<section class="card"><button class="primary" onclick="beginReview()">Finish workout</button><button class="alternative" style="width:100%;margin-top:8px" onclick="resetSession()">↻ Reset session</button><button class="danger" style="width:100%;margin-top:8px" onclick="discard()">Discard draft</button></section>'}
 function draftDayNotice(d){
  if(!d||d.date>=today())return "";
  const logged=[...d.entries,...(d.replaced||[])].some(x=>x.pain||x.sets.some(s=>s.done))||d.cardio?.status==="completed";
@@ -1052,6 +1052,63 @@ function refreshWorkoutDate(){
  const host=document.getElementById("draftDayNotice");
  if(renderedDate!==today()&&(calendarOpen||tab==="Today"&&state.draft)){render();return}
  if(host&&state.draft)host.innerHTML=draftDayNotice(state.draft);
+}
+function timeLeftPanel(){
+ return '<details class="card"><summary>Short on time?</summary><label>Minutes left<input id="minutesLeft" type="number" inputmode="numeric" min="1" max="240" step="1" value="25" oninput="document.getElementById(&quot;timeLeftPreview&quot;).replaceChildren()"></label><button onclick="previewTimeLeft()">Preview shorter workout</button><div id="timeLeftPreview" aria-live="polite"></div></details>';
+}
+function timeLeftProposal(d,budget){
+ const entries=durationEntries(d.entries);
+ const remaining=entries.map(x=>({...x,sets:x.pain?[]:x.sets.filter(s=>!s.done)}));
+ const keep=new Set(),optional=[];
+ entries.forEach((x,i)=>{
+  const preset=x.customWeight??x.suggested??(["bodyweight","added"].includes(E.loadMode(x))?0:"");
+  const hasInput=x.sets.some(s=>s.done||s.warm||String(s.reps??"")!==""||String(s.rir??"")!==""||
+   (String(s.weight??"")!==""&&String(s.weight)!==String(preset)));
+  if(x.pain||hasInput)keep.add(i);
+  else optional.push(i);
+ });
+ const cardio=d.cardio,pending=cardioOutstanding(d),planned=pending?Number(cardio.plan.minutes):0;
+ const protectedCardio=pending&&!!cardio.actual;
+ const reservedCardio=protectedCardio?Math.max(planned,Number(cardio.actual.minutes)||0):0;
+ const activeRest=Math.ceil(Math.max(0,secondsLeft())/60);
+ function weights(){return E.sessionDuration([...keep].map(i=>remaining[i])).strength+activeRest}
+ function priority(i){const x=entries[i],mode=p().muscles[x.muscle];return (mode==="priority"?4:mode==="maintain"?0:2)+Number(E.isMainLift(x))}
+ optional.sort((a,b)=>priority(b)-priority(a)||a-b);
+ for(const i of optional){
+  keep.add(i);
+  if(weights()+reservedCardio>budget)keep.delete(i);
+ }
+ const room=Math.max(0,budget-weights());
+ const cardioMinutes=protectedCardio||planned<=room?planned:cardio?.plan?.intervals||room<5?0:room;
+ const dropped=entries.map((_,i)=>i).filter(i=>!keep.has(i));
+ return {keep,dropped,planned,cardioMinutes,total:weights()+Math.max(cardioMinutes,reservedCardio)};
+}
+function previewTimeLeft(){
+ const host=document.getElementById("timeLeftPreview"),budget=Number(document.getElementById("minutesLeft").value),d=state.draft;
+ if(!host||!d)return;
+ if(!Number.isInteger(budget)||budget<1||budget>240){host.textContent="Enter 1–240 whole minutes.";return}
+ const plan=timeLeftProposal(d,budget),changed=plan.dropped.length||plan.planned!==plan.cardioMinutes;
+ const lines=d.entries.map((x,i)=>{
+  const left=x.pain?0:x.sets.filter(s=>!s.done&&!s.warm).length;
+  return left?'<li>'+esc(x.name)+' · '+(plan.keep.has(i)?"keep ":"drop ")+left+(left===1?" set":" sets")+'</li>':"";
+ }).join("");
+ host.innerHTML='<p><b>Estimated remaining · '+plan.total+' min</b></p><ul>'+lines+'</ul>'+
+  (plan.planned?'<p>'+esc(d.cardio.plan.type||"Cardio")+' · '+(plan.cardioMinutes===plan.planned?"keep "+plan.planned+" min":plan.cardioMinutes?"shorten from "+plan.planned+" to "+plan.cardioMinutes+" min":"skip "+plan.planned+" min")+'</p>':"");
+ const hasWork=plan.keep.size||plan.cardioMinutes||d.replaced?.length||d.cardio?.status==="completed";
+ if(plan.total>budget||!hasWork||!changed){
+  host.insertAdjacentHTML("beforeend",'<p>'+(plan.total>budget?"Work already started needs more time. Try a longer limit or finish with what you’ve logged.":!hasWork?"No planned exercise fits. Try a longer limit.":"Your remaining workout already fits.")+'</p>');return;
+ }
+ const button=document.createElement("button"),snapshot=JSON.stringify(d);button.className="primary";button.textContent="Apply to this workout";
+ button.onclick=()=>{
+  if(JSON.stringify(state.draft)!==snapshot||Number(document.getElementById("minutesLeft").value)!==budget){previewTimeLeft();return}
+  const draft={...d};if(!draft.resetTemplate)captureResetTemplate(draft);
+  draft.entries=d.entries.filter((_,i)=>plan.keep.has(i));
+  if(plan.planned!==plan.cardioMinutes)draft.cardio=plan.cardioMinutes?{...d.cardio,plan:{...d.cardio.plan,minutes:plan.cardioMinutes}}:{...d.cardio,status:"skipped"};
+  const next={...state,draft};try{writeState(next)}catch{toast("Could not save the shorter workout.");return}
+  const current=d.entries[focusIndex];state=next;focusIndex=current?Math.max(0,draft.entries.indexOf(current)):draft.entries.length;
+  render();toast("Shorter workout saved.");
+ };
+ host.append(button);
 }
 function workoutSummary(){
  const d=state.draft;if(!d)return "";
