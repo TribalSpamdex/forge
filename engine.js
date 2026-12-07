@@ -1,5 +1,5 @@
-/* FORGE v1.23.8 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="1.23.8";
+/* FORGE v1.23.9 – independent local coaching rules */
+const FORGE_ENGINE_VERSION="1.23.9";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -1920,11 +1920,15 @@ function coachingReport(p,history=[],sessions=[],checks=[],cardio=[],date,gym="m
  sessions=(Array.isArray(sessions)?sessions:[]).filter(s=>s&&validDate(s.date));
  checks=(Array.isArray(checks)?checks:[]).filter(c=>c&&validDate(c.date));
  cardio=(Array.isArray(cardio)?cardio:[]).filter(c=>c&&validDate(c.date)&&c.minutes!==""&&Number.isFinite(Number(c.minutes))&&Number(c.minutes)>0&&Number(c.minutes)<=600);
- const week=(a,b)=>{const within=x=>x.date>=a&&x.date<=b,h=history.filter(within),c=cardio.filter(within),q=[...new Map(checks.filter(within).filter(x=>["normal","reduced","rest"].includes(x.level)).map(x=>[x.date,x])).values()],s=sessions.filter(within),t=recordTotals(h),rated=ratedCheckins(checks,a,b),strength=t.sets>0;return {from:a,to:b,days:new Set(h.filter(x=>workSets(x).length).map(x=>x.date)).size,sets:t.sets,reps:t.reps,volume:t.volume,cardioDays:new Set(c.map(x=>x.date)).size,cardioMinutes:c.reduce((n,x)=>n+Number(x.minutes),0),checkDays:q.length,ratedDays:rated.length,reducedDays:q.filter(x=>["reduced","rest"].includes(x.level)).length,reviewDays:new Set(s.filter(x=>x.review&&Object.keys(x.review).length).map(x=>x.date)).size,hardReviews:s.filter(x=>x.review?.effort==="hard"||x.review?.feeling==="exhausted").length,evidence:{strength,cardio:c.length>0,recovery:q.length>0},hasData:!!(strength||c.length||q.length||s.length)}};
+ const week=(a,b)=>{const within=x=>x.date>=a&&x.date<=b,h=history.filter(within),c=cardio.filter(within),q=[...new Map(checks.filter(within).filter(x=>["normal","reduced","rest"].includes(x.level)).map(x=>[x.date,x])).values()],s=sessions.filter(within),t=recordTotals(h),rated=ratedCheckins(checks,a,b),strength=t.sets>0;return {from:a,to:b,days:new Set(h.filter(x=>workSets(x).length).map(x=>x.date)).size,sets:t.sets,reps:t.reps,volume:t.volume,cardioDays:new Set(c.map(x=>x.date)).size,cardioMinutes:c.reduce((n,x)=>n+Number(x.minutes),0),checkDays:q.length,ratedDays:rated.length,reducedDays:q.filter(x=>["reduced","rest"].includes(x.level)).length,reviewDays:new Set(s.filter(x=>x.review&&Object.keys(x.review).length).map(x=>x.date)).size,timeLimitedSessions:s.filter(x=>Number.isInteger(x.timeLimitMinutes)&&x.timeLimitMinutes>=1&&x.timeLimitMinutes<=240).length,hardReviews:s.filter(x=>x.review?.effort==="hard"||x.review?.feeling==="exhausted").length,evidence:{strength,cardio:c.length>0,recovery:q.length>0},hasData:!!(strength||c.length||q.length||s.length)}};
  const current=week(from,to),prior=week(priorFrom,priorTo),review=weeklyReview(p,history.slice().sort((a,b)=>a.date.localeCompare(b.date)),checks,date,sessions,gym,policy),trends=sorenessTrends(checks,to),recurring=trends.groups.filter(g=>g.recurring).map(g=>g.muscle),notes=[];
  const comparisons=Object.fromEntries(Object.entries({days:"strength",sets:"strength",reps:"strength",volume:"strength",cardioMinutes:"cardio",cardioDays:"cardio",checkDays:"recovery",reducedDays:"recovery"}).map(([key,domain])=>[key,current.evidence[domain]&&prior.evidence[domain]]));
  if(!current.hasData)notes.push("No records in the last completed week; no progress conclusion can be drawn.");
  else {if(!prior.hasData)notes.push("First recorded week available; establish a comparison before judging progress.");if(current.reducedDays>=3)notes.push("Repeated reduced or rest check-ins: prioritise recovery before increasing workload.");if(recurring.length)notes.push("Repeated moderate or higher soreness: "+recurring.join(", ")+". Review spacing and effort before progressing these muscles.");if(current.cardioMinutes>0)notes.push("Maintain your usual tolerable cardio duration; adjust effort first on ordinary fatigue days.");if(current.days>0&&current.reviewDays<current.days)notes.push("Complete exercise and session feedback to improve coaching confidence.");}
+ if(current.timeLimitedSessions){
+  const n=current.timeLimitedSessions;
+  notes.push(n===1?"You shortened one workout for time this week.":"You shortened "+n+" workouts for time this week. If that keeps happening, review your usual session length in Programme setup.");
+ }
  notes.push("Totals describe logged activity. Different exercises or gyms are not comparable strength measurements.");
  return {...current,prior,comparisons,comparisonAvailable:Object.values(comparisons).some(Boolean),review,recurring,notes};
 }
