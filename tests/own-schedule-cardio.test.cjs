@@ -1,12 +1,13 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..'),html=fs.readFileSync(path.join(root,'index.html'),'utf8'),E=new Function(fs.readFileSync(path.join(root,'engine.js'),'utf8')+';return Forge')();
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];new Function(script);
-const lines=script.split('\n').filter(l=>/^(const ownDay|const ownWeek|const ownLabel|const ownRoutine|let ownWeekView|function own|function validOwn|const outdoorCardioTypes|function manualCardioRecord|function logCardio)/.test(l)).join('\n');
+const lines=script.split('\n').filter(l=>/^(const ownDay|const ownWeek|const ownLabel|const ownRoutine|let ownWeekView|function own|function validOwn|const outdoorCardioTypes|function logCardio)/.test(l)).join('\n');
+const manualRecord=script.slice(script.indexOf("function manualCardioRecord("),script.indexOf("function logCardio("));
 const run=new Function('E','assert',`
 let now="2026-12-02",today=()=>now,dateKey=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"),toast=()=>{},render=()=>{},fail=false,save=()=>!fail,storageOK=true,days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],gymId=()=>"main",trainingMode=()=>"own",requireRecovery=()=>true,readiness=()=>({level:"normal"}),missedDay=()=>false,num=(v,a,b)=>v!==""&&Number.isFinite(+v)&&+v>=a&&+v<=b,cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"],confirm=()=>true,tab="Today",opened="",customOpen=id=>{opened=id};
 const routine=(n)=>({id:"routine-"+n,name:"R"+n,items:[{id:E.library[n].id}]});
 let A=routine(1),B=routine(2),C=routine(3),state={customRoutines:[A,B,C],history:[],sessions:[],cardio:[],checkins:[],ownTemplate:[{day:0,routineId:A.id},{day:2,routineId:B.id},{day:4,routineId:C.id}],ownWeeks:[],ownRestDates:[],ownScheduleMode:"scheduled",draft:null};
-`+lines+`
+`+lines+manualRecord+`
 let count=0;const ok=(v,m)=>{assert.ok(v,m);count++};
 ok(ownWeek(now)==="2026-11-30","week starts Monday");let a=ownWeekRows(ownWeek(now));ok(a.length===3,"recurring rows");
 now="2026-11-30";ownMove(a[1].id,a[1].date,"2026-12-01");ok(ownWeekRows(ownWeek(now)).find(x=>x.routineId===B.id).date==="2026-12-01","Wednesday to Tuesday");ok(ownTemplateRows("2026-12-07")[1].date==="2026-12-09","one week only");
@@ -18,6 +19,8 @@ ok(validOwnSchedule(state),"backup valid");ok(!validOwnSchedule({...state,ownTem
 now="2026-12-01";ownMiss(a[2].id,"2026-12-01","tired","flexible");ok(state.ownRestDates.includes(now),"miss rest");ok(state.checkins[0].manualPoor===true,"miss recovery");ok(ownRow(a[2].id).date>now,"replan");
 state.draft={};let prev=JSON.stringify(state.ownWeeks);ownShift(1);ok(JSON.stringify(state.ownWeeks)===prev,"draft lock");state.draft=null;
 let v={date:"2026-11-29",type:"Outdoor running",minutes:"30",distance:"5",hr:"150",effort:"moderate",format:"steady"};let rec=manualCardioRecord(v);ok(rec.date===v.date&&rec.gymId==="outdoor"&&rec.minutes===30,"past outdoor cardio");assert.throws(()=>manualCardioRecord({...v,date:"2026-12-03"}));count++;assert.throws(()=>manualCardioRecord({...v,date:"2026-02-30"}));count++;
+assert.throws(()=>manualCardioRecord({...v,type:"Incline treadmill",setting:51}));count++;
+ok(manualCardioRecord({...v,type:"Exercise bike",setting:"4"}).resistance===4,"manual bike resistance");
 let form={cdate:v.date,ct:v.type,cm:v.minutes,cd:v.distance,ch:v.hr,ce:v.effort,cf:v.format},document={getElementById:id=>({value:form[id]})};state.cardio=[{date:"2026-11-30",type:"Rowing",minutes:20}];logCardio();ok(state.cardio[0].date===v.date&&state.cardio.length===2,"backdated insert sorted");fail=true;logCardio();ok(state.cardio.length===2,"failed manual save rolls back");fail=false;state.draft={date:v.date};logCardio();ok(state.cardio.length===2,"duplicate active date blocked");state.draft=null;
 state.ownTemplate=[{day:0,routineId:A.id},{day:2,routineId:B.id},{day:4,routineId:C.id}];state.ownWeeks=[];state.ownRestDates=[];state.sessions=[];state.ownScheduleMode="scheduled";now="2026-11-30";a=ownWeekRows(ownWeek(now));ownMove(a[1].id,a[1].date,"2026-12-01",true);ok(ownTemplateRows("2026-12-07").some(x=>x.routineId===B.id&&x.date==="2026-12-08"),"permanent move");ownShift(1);ok(ownWeekRows(ownWeek(now)).map(e=>e.date).join(",")==="2026-12-01,2026-12-02,2026-12-05","bulk shift");
 state.ownWeeks=[];state.ownTemplate=[{day:0,routineId:A.id},{day:2,routineId:B.id},{day:4,routineId:C.id}];state.ownScheduleMode="flexible";now="2026-12-02";a=ownWeekRows(ownWeek(now));ownStartSlot(a[0].id,a[0].date);ok(opened===A.id&&ownTodaySlot().routineId===A.id,"flexible overdue takes today");ok(ownWeekRows(ownWeek(now)).some(e=>e.routineId===B.id&&e.date>"2026-12-02"),"displaced workout preserved");ok(validOwnSchedule(state),"flexible plan valid");

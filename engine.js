@@ -1,5 +1,5 @@
-/* FORGE v1.23.9 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="1.23.9";
+/* FORGE v1.24.0 – independent local coaching rules */
+const FORGE_ENGINE_VERSION="1.24.0";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -1099,11 +1099,19 @@ function effortPolicy(p,b,x=null){
 }
 
 function trainingBlock(history=[],checks=[],date,sessions=[],p=null,gym=null){return periodisation(history,checks,date,sessions,p,gym,false)}
+function cardioSettingField(type){
+ if(/treadmill/i.test(type))return "incline";
+ return /bike|cycle|row|step|stair|elliptical|cross trainer/i.test(type)?"resistance":null;
+}
+function comparableCardioSettings(h){
+ const recorded=k=>h[k]!=null&&String(h[k]).trim()!==""&&Number.isFinite(Number(h[k]));
+ const field=cardioSettingField(h.type);return !field||recorded(field);
+}
 function cardioComparison(history,type){
- const list=history.filter(h=>h.type===type&&Number(h.minutes)>0);
- const same=(a,b)=>(a.gymId||"main")===(b.gymId||"main")&&(a.format||"steady")===(b.format||"steady")&&!["interval","hiit"].includes(a.format)&&a.effort===b.effort&&a.effort!=="hard"&&Math.abs(Number(a.minutes)-Number(b.minutes))<=Math.max(2,Number(b.minutes)*.1)&&["incline","resistance"].every(k=>String(a[k]??"")===String(b[k]??""));
- const last=list.at(-1),previous=last?list.slice(0,-1).reverse().find(h=>same(last,h)&&h.date!==last.date):null;
- const speed=x=>x&&Number(x.distance)>0?Number(x.distance)*60/Number(x.minutes):null;
+ const list=history.filter(h=>h.type===type&&Number(h.minutes)>0).sort((a,b)=>a.date.localeCompare(b.date));
+ const same=(a,b)=>(a.gymId||"main")===(b.gymId||"main")&&(a.format||"steady")===(b.format||"steady")&&["steady","recovery"].includes(a.format||"steady")&&comparableCardioSettings(a)&&comparableCardioSettings(b)&&a.effort===b.effort&&["moderate","easy"].includes(a.effort)&&Math.abs(Number(a.minutes)-Number(b.minutes))<=Math.max(2,Number(b.minutes)*.1)&&["incline","resistance"].every(k=>String(a[k]??"")===String(b[k]??""));
+ const last=list.at(-1),previous=last?list.slice(0,-1).reverse().find(h=>same(last,h)&&h.date!==last.date)??null:null;
+ const speed=x=>x&&Number(x.distance)>0?Number(x.distance)*60/Number(x.minutes):x&&Number(x.speed)>0?Number(x.speed):null;
  const a=speed(last),b=speed(previous);
  return {count:list.length,minutes:list.reduce((n,h)=>n+Number(h.minutes),0),last,previous,paceChange:a!==null&&b!==null?(a/b-1)*100:null,hrChange:last&&previous&&Number(last.hr)>0&&Number(previous.hr)>0?Number(last.hr)-Number(previous.hr):null};
 }
@@ -1498,9 +1506,7 @@ function cardioTrend(history=[],type,date,gym="main"){
  const same=(a,b)=>a.effort===b.effort&&(a.format||"steady")===(b.format||"steady")&&Math.abs(Number(a.minutes)-Number(b.minutes))<=2&&["incline","resistance"].every(k=>num(a,k)===num(b,k));
  const comparable=[...new Map(rows.filter(h=>same(h,last)).map(h=>[h.date,h])).values()].slice(-6);
  const days=comparable.length;if(days<4)return {...unknown,days};
- const machine= /bike|cycle|row|step|elliptical|cross trainer/i.test(type), treadmill=/treadmill/i.test(type);
- const settingsKnown=(!machine||num(last,"resistance")!==null)&&(!treadmill||num(last,"incline")!==null);
- if(!settingsKnown)return {...unknown,days,note:"Record resistance or incline for reliable machine comparisons."};
+ if(!comparableCardioSettings(last))return {...unknown,days,note:"Record resistance or incline for reliable machine comparisons."};
  const speed=h=>num(h,"distance")>0?num(h,"distance")*60/Number(h.minutes):num(h,"speed")>0?num(h,"speed"):null;
  const a=comparable.slice(0,2),b=comparable.slice(-2);
  const mean=(arr,fn)=>arr.every(h=>fn(h)!==null)?arr.reduce((n,h)=>n+fn(h),0)/arr.length:null;
@@ -2018,5 +2024,5 @@ function sessionDuration(entries=[],cardio=null){
  return {strength,cardio:aerobic,total:strength+aerobic};
 }
 
-return {coachSplit,loadMode,loadDelta,validCustomLifts,setCustomLifts,weightsFor,recordTotals,shoulderCoverage,coverageReport,cardioRecoveryGuard,adaptiveWeek,retiredExercise,isMainLift,isAccessoryIsolation,compatibleTrial,exerciseSlotChoice,validExerciseChoices,recordExerciseTrial,sorenessPrescription,blockOutcome,trainingAssessment,redistributeFrequency,familiarisation,mesocycleLength,validCycleSettings,periodisation,spacingEvidence,effortPolicy,doseAnchor,validDoseAnchor,compactDoseAnchors,doseRecords,version:FORGE_ENGINE_VERSION,missedTrainingDay,missedDayCardio,validDate,replanMissedWeek,missedReasons,missedFlex,validWeekSchedule,effectiveWeek,completedTemplateDays,missedWorkoutPlan,missedRecovery,knowledge,decisionGuard,guardedLoad,guardedLive,bodyComposition,muscleDevelopment,coachPrompt,promptCheck,promptAnswers,plateauEvidence,cardioTrend,longTermProfile,profileSummary,cardioBaseline,cardioFormats,sorenessTrends,sessionDuration,customReviewSignal,muscleInsight,coachingQuestion,library,muscles,validSorenessRatings,sorenessRating,sorenessPeak,exerciseSoreness,equipment,defaults,eligible,plan,weeklyPlan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,allocateDose,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,sensationOptions,exerciseSensation,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,recentSessionFeedback,catchUp,coachingReport,coachAnswer};
+return {cardioSettingField,coachSplit,loadMode,loadDelta,validCustomLifts,setCustomLifts,weightsFor,recordTotals,shoulderCoverage,coverageReport,cardioRecoveryGuard,adaptiveWeek,retiredExercise,isMainLift,isAccessoryIsolation,compatibleTrial,exerciseSlotChoice,validExerciseChoices,recordExerciseTrial,sorenessPrescription,blockOutcome,trainingAssessment,redistributeFrequency,familiarisation,mesocycleLength,validCycleSettings,periodisation,spacingEvidence,effortPolicy,doseAnchor,validDoseAnchor,compactDoseAnchors,doseRecords,version:FORGE_ENGINE_VERSION,missedTrainingDay,missedDayCardio,validDate,replanMissedWeek,missedReasons,missedFlex,validWeekSchedule,effectiveWeek,completedTemplateDays,missedWorkoutPlan,missedRecovery,knowledge,decisionGuard,guardedLoad,guardedLive,bodyComposition,muscleDevelopment,coachPrompt,promptCheck,promptAnswers,plateauEvidence,cardioTrend,longTermProfile,profileSummary,cardioBaseline,cardioFormats,sorenessTrends,sessionDuration,customReviewSignal,muscleInsight,coachingQuestion,library,muscles,validSorenessRatings,sorenessRating,sorenessPeak,exerciseSoreness,equipment,defaults,eligible,plan,weeklyPlan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,allocateDose,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,sensationOptions,exerciseSensation,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,recentSessionFeedback,catchUp,coachingReport,coachAnswer};
 })();
