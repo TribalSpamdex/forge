@@ -61,3 +61,17 @@ for(let week=0;week<52;week++){
 }
 assert.equal(ledger.length,96);
 console.log("PASS assisted and ordinary prescriptions, sparse weights, recovery, live sets, records, delt coverage, gym-specific lifts and 52 weeks across two gyms");
+
+for(const id of ["seated-chest-press","assisted-pull-up"]){
+ const lift={...E.library.find(x=>x.id===id),sets:2,min:8,max:12,rir:2};
+ const history=["2026-11-30","2026-12-04"].map(date=>row(id,date,40));
+ const ctx={date:check.date,gym:"main",p,history,checks:[],sessions:[],check,policy,inventory:{["lift:"+id]:[40]}};
+ const advice=(x=lift,c=ctx)=>E.guardedLoad(x,history,2,"good",c);
+ assert.equal(advice().nextReps,13);
+ assert.equal(advice().suggested,null);
+ assert.equal(advice({...lift,manualTargets:true}).nextReps,null);
+ assert.equal(advice(lift,{...ctx,policy:{...policy,phase:"recovery"}}).nextReps,null);
+ if(id==="assisted-pull-up")assert.equal(advice(lift,{...ctx,inventory:{["lift:"+id]:[20,40]}}).nextReps,13);
+ for(const h of history)for(const s of h.sets)s.reps=30;
+ assert.equal(advice().nextReps,null);
+}

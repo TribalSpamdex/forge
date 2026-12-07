@@ -1,5 +1,5 @@
-/* FORGE v1.21.0 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="1.21.0";
+/* FORGE v1.21.1 – independent local coaching rules */
+const FORGE_ENGINE_VERSION="1.21.1";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -772,21 +772,29 @@ function nextSetting(current,step,weights,direction){
  return increment>0&&increment<=50&&value>=0&&value<=1000?value:null;
 }
 function weightsFor(inventory,x){return inventory?.["lift:"+x.id]||inventory?.["equipment:"+x.equipment]||null}
+function repFallback(x,history,target,reason){
+ const latest=history.findLast(h=>h.id===x.id&&!h.pain&&!h.cleared&&!h.adapted&&!h.support&&workSets(h).length);
+ const sets=latest?workSets(latest):[];
+ const floor=Math.max(x.max,sets.length?Math.min(...sets.map(s=>Number(s.reps))):x.max);
+ const nextReps=!x.manualTargets&&floor<30?floor+1:null;
+ return {...target,suggested:null,nextReps,note:reason+(nextReps?" Keep the setting and aim for "+nextReps+" controlled reps with the prescribed reserve.":" Keep the current target and prescribed reserve.")};
+}
 function loadRecommendation(x,history,step,recovery="good",weights=null){
  const t=target(x,history,recovery),w=t.weight,assisted=loadMode(x)==="assistance";
  if(assisted){
   const direction=t.status==="progress"?-1:t.status==="reduce"?1:0;
   const next=direction&&recovery==="good"&&!x.adapted&&!x.support?nextSetting(w,step,weights,direction):null;
   const ok=next!==null&&direction!==0&&(direction>0||w>0&&(w-next)/w<=.10);
+  if(t.status==="progress"&&!ok&&(weights||Number(step)>0)&&recovery==="good"&&!x.adapted&&!x.support)return repFallback(x,history,t,"The next assistance setting is unavailable or too large a change.");
   const note=t.status==="progress"?(ok?"Use "+next+" kg of assistance for a harder set.":"Keep the assistance steady and progress reps or control.") : t.status==="reduce"?"Use more assistance or stop the set.":t.status==="baseline"?"Choose enough assistance to reach the target reserve.":t.note;
   return {...t,suggested:ok?next:null,note};
  }
  if(loadMode(x)==="bodyweight")return {...t,suggested:null,note:t.status==="progress"?"Progress controlled repetitions or choose a suitable variation.":t.note};
  const candidate=nextSetting(w,step,weights,t.status==="reduce"?-1:1);
- if(weights&&candidate===null&&t.status==="progress")return {...t,suggested:null,note:"At the top of the available weight list. Keep this load and progress controlled reps within your target."};
+ if(weights&&candidate===null&&t.status==="progress")return repFallback(x,history,t,"This is the heaviest available setting.");
  const inc=weights?candidate===null?0:Math.abs(candidate-w):Number(step);
- if(w===null||!Number.isFinite(w)||w<=0||!Number.isFinite(inc)||inc<=0||inc>50||x.support||x.adapted||recovery!=="good")return {...t,suggested:null};
- if(t.status==="progress"&&inc/w>knowledge.load.maxIncrease){const latest=history.filter(h=>h.id===x.id&&!h.pain).at(-1),last=latest?workSets(latest):[],reps=last.length?Math.min(...last.map(s=>Number(s.reps))):x.max;return {...t,suggested:null,nextReps:reps<30&&x.max<30?Math.min(30,Math.max(x.max,reps)+1):null,note:reps<30&&x.max<30?"The next weight step is too large. Keep this load and aim for "+Math.min(30,Math.max(x.max,reps)+1)+" controlled repetitions with the prescribed reserve.":"The next weight step is too large. Keep controlled repetitions and consider smaller increments or a suitable alternative."}}
+ if(w===null||!Number.isFinite(w)||w<=0||!Number.isFinite(inc)||inc<=0||(!weights&&inc>50)||x.support||x.adapted||recovery!=="good")return {...t,suggested:null};
+ if(t.status==="progress"&&inc/w>knowledge.load.maxIncrease)return repFallback(x,history,t,"The next weight step is too large.");
  if(t.status==="progress"&&inc/w<=knowledge.load.maxIncrease)return {...t,suggested:Math.round((w+inc)*100)/100};
  if(t.status==="reduce"&&inc<w&&inc/w<=.20)return {...t,suggested:Math.round((w-inc)*100)/100};
  return {...t,suggested:null};

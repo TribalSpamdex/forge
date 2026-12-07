@@ -98,9 +98,9 @@ body:has(#exerciseFeedbackDialog[open]){overflow:hidden;overscroll-behavior:none
 <div class="fuel-bar"><form method="dialog"><button class="subtle" autofocus>‹ Back to FORGE</button></form></div>
 <div id="fuelStatus" class="fuel-status"><p id="fuelMessage" role="status">Loading Fuel…</p><button id="fuelRetry" class="subtle" onclick="loadFuel()" hidden>Try again</button></div>
 <iframe id="fuelFrame" class="fuel-frame" title="Fuel meal planner" hidden></iframe>
-</dialog><script src="engine.js?forge_asset=1.21.0"></script><script src="stretches.js?forge_asset=1.21.0"></script><script>
+</dialog><script src="engine.js?forge_asset=1.21.1"></script><script src="stretches.js?forge_asset=1.21.1"></script><script>
 "use strict";
-const VERSION="1.21.0",KEY="forge.local.v1",E=Forge,app=document.getElementById("app"),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],modes=["develop","priority","maintain","exclude"],cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"];
+const VERSION="1.21.1",KEY="forge.local.v1",E=Forge,app=document.getElementById("app"),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],modes=["develop","priority","maintain","exclude"],cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"];
 const initial=()=>({schema:1,profile:E.defaults(),history:[],cardio:[],weigh:[],draft:null,recovery:"good",recoveryDate:"",machineNotes:{},sessions:[],checkins:[],loadSteps:{},walkthroughSeen:false,walkthroughOnLaunch:true,activeGym:"main",gyms:{},measurements:[],habits:[],coachMemory:[],coachResponses:[],weekSchedules:[],customRoutines:[],customBuilder:null,ownTemplate:[],ownWeeks:[],ownRestDates:[],ownScheduleMode:"scheduled",trainingMode:"coach",cardioTargetVersion:1});
 let unreadableSnapshot=null;
 let lastStoredRaw=null;
@@ -967,7 +967,7 @@ function planChangesHTML(plan){
     const reasons=b.ledger.at(-1)?.effective===ownWeek(today())?b.ledger.at(-1).reasons:{};
     advice.push([x.name,sets+" working "+(sets===1?"set":"sets")+" today. "+(reasons[x.muscle]||(x.frequencyAdjustment?"Spacing adjusted for this muscle.":"Working sets follow your current weekly target."))]);
    }else{
-    const t=safeLoad({...x,sets},log,state.loadSteps?.[x.id],r.level==="normal"?"good":"poor");
+    const t=safeLoad({...x,sets,max:x.baseRepMax??x.max},log,state.loadSteps?.[x.id],r.level==="normal"?"good":"poor");
     if(t.repTargets||t.nextReps||t.suggested!=null&&E.loadDelta(x,t.suggested,t.weight)>0)advice.push([x.name,t.note]);
    }
   }
