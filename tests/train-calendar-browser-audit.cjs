@@ -51,5 +51,14 @@ const root=path.resolve(__dirname,'..'),server=http.createServer((req,res)=>{try
  await page.evaluate(()=>{state.draft.entries[0].sets.forEach(s=>s.done=true);focusMode=false;render()});
  await page.getByRole('button',{name:'Focus mode',exact:true}).click();
  assert.equal(await page.evaluate(()=>focusIndex),1);
+ const originalDraft=await page.evaluate(()=>JSON.stringify(state.draft));
+ await page.clock.setFixedTime(new Date('2026-12-08T12:00:00Z'));
+ await page.evaluate(()=>{openCalendar();calendarSelect(today())});
+ assert.equal(await page.locator('.calendar-preview .alternative').count(),0);
+ assert(await page.evaluate(()=>calendarPreview(today()).entries!==state.draft.entries));
+ await page.getByRole('button',{name:/Monday.*7 Dec/}).click();
+ assert(await page.getByText('Unfinished workout',{exact:true}).isVisible());
+ assert.equal(await page.locator('.calendar-preview .not-at-gym').count(),0);
+ assert.equal(await page.evaluate(()=>JSON.stringify(state.draft)),originalDraft);
  assert.deepEqual(errors,[]);console.log('PASS Saturday setup for Monday without recovery prerequisite; Train calendar/date previews preserve state; 320/393 widths; date-specific swaps persist and carry into Monday; gym exclusions; retired lifts retained in history; active-draft calendar');
  }finally{await browser.close();server.close()}})().catch(e=>{console.error(e);process.exitCode=1;server.close()});

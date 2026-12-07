@@ -40,4 +40,14 @@ for(let mask=1;mask<127;mask++){
  assert.deepEqual(week.map(r=>r.day).sort(),profile.days);
  for(const row of week)assert(row.items.length&&row.items.every(x=>E.eligible(profile,x))&&E.sessionDuration(row.items).strength<=profile.minutes);
 }
+for(const minutes of [15,20,25,30]){
+ const short={...E.defaults(),minutes,days:[1]};
+ const items=E.plan(short,1);
+ assert(["lower","push","pull"].every(pattern=>items.some(x=>x.pattern===pattern)));
+ assert(E.sessionDuration(items).strength<=minutes);
+ const prior=E.programmeCoverage({...short,previousShortSessions:true});
+ const anchor={...E.doseAnchor(short,"2026-11-30"),layout:6,targets:Object.fromEntries(E.muscles.map(m=>[m,prior[m].sets]))};
+ const block=E.periodisation([],[],"2026-12-07",[{date:"2026-11-30",sets:3,doseAnchor:anchor}],short);
+ assert.deepEqual(block.targets,E.doseAnchor(short,"2026-12-07").targets);
+}
 console.log("PASS all six frequencies, weekday ordering, actual session composition, session budgets, lower emphasis and previous-release dose migration");

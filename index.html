@@ -99,9 +99,9 @@ body:has(#exerciseFeedbackDialog[open]){overflow:hidden;overscroll-behavior:none
 <div class="fuel-bar"><form method="dialog"><button class="subtle" autofocus>‹ Back to FORGE</button></form></div>
 <div id="fuelStatus" class="fuel-status"><p id="fuelMessage" role="status">Loading Fuel…</p><button id="fuelRetry" class="subtle" onclick="loadFuel()" hidden>Try again</button></div>
 <iframe id="fuelFrame" class="fuel-frame" title="Fuel meal planner" hidden></iframe>
-</dialog><script src="engine.js?forge_asset=1.23.0"></script><script src="stretches.js?forge_asset=1.23.0"></script><script>
+</dialog><script src="engine.js?forge_asset=1.23.1"></script><script src="stretches.js?forge_asset=1.23.1"></script><script>
 "use strict";
-const VERSION="1.23.0",KEY="forge.local.v1",E=Forge,app=document.getElementById("app"),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],modes=["develop","priority","maintain","exclude"],cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"];
+const VERSION="1.23.1",KEY="forge.local.v1",E=Forge,app=document.getElementById("app"),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],modes=["develop","priority","maintain","exclude"],cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"];
 const initial=()=>({schema:1,profile:E.defaults(),history:[],cardio:[],weigh:[],draft:null,recovery:"good",recoveryDate:"",machineNotes:{},sessions:[],checkins:[],loadSteps:{},walkthroughSeen:false,walkthroughOnLaunch:true,activeGym:"main",gyms:{},measurements:[],habits:[],coachMemory:[],coachResponses:[],weekSchedules:[],customRoutines:[],customBuilder:null,ownTemplate:[],ownWeeks:[],ownRestDates:[],ownScheduleMode:"scheduled",trainingMode:"coach",cardioTargetVersion:1});
 let unreadableSnapshot=null;
 let lastStoredRaw=null;
@@ -553,15 +553,17 @@ function muscleLabelHTML(x){
  return muscle?'<span class="exercise-muscle">'+esc(muscle)+'</span>':"";
 }
 function previewExerciseHTML(x,i,date,editable){
- const context=date===today()&&state.draft?-1:date;
+ const context=date===today()&&state.draft?.date===date?-1:date;
  const args=esc(JSON.stringify(context))+','+i;
  const controls=editable?'<div class="grid"><button class="alternative" onclick="showAlternatives('+args+',true)">⇄ Alternative</button><button class="not-at-gym" onclick="notAtGym('+args+')">⊘ Not at my gym</button></div><div id="alternatives-calendar-'+esc(context)+'-'+i+'"></div>':"";
  return '<div class="list"><p class="compact"><b>'+esc(x.name||'Workout')+'</b> '+muscleLabelHTML(x)+(x.sets?' · '+(Array.isArray(x.sets)?x.sets.length:x.sets)+' sets':'')+(x.min?' · '+x.min+'–'+x.max+' reps':'')+(x.rir?' · '+x.rir+' RIR':'')+'</p>'+controls+'</div>';
 }
 function calendarPreview(date){
  const day=new Date(date+'T12:00:00').getDay(),past=date<today(),logged=state.history.filter(h=>h.date===date&&h.sets.some(s=>s.done&&!s.warm)),actual=state.cardio.filter(c=>c.date===date);
+ const draft=state.draft?.date===date?state.draft:null;
+ if(draft)return {entries:draft.entries,editable:!past,cardio:draft.cardio?.plan||"",label:past?"Unfinished workout":"Today · workout in progress"};
  if(past)return {entries:logged.map(h=>({...E.library.find(x=>x.id===h.id),sets:h.sets.filter(s=>s.done&&!s.warm).length,min:null,max:null})),cardio:actual.map(c=>c.type+' · '+c.minutes+' min').join(', '),label:logged.length?'Recorded training':past?'No strength recorded':'Today'};
- if(date===today())return {entries:state.draft?.entries||(logged.length?logged.map(h=>({...E.library.find(x=>x.id===h.id),sets:h.sets.filter(s=>s.done&&!s.warm).length})):(trainingMode()==='own'?calendarOwnEntries(date):currentPlan())),editable:!!state.draft||!logged.length,cardio:(state.draft?.cardio?.plan||plannedCardio()),label:'Today · current plan'};
+ if(date===today())return {entries:(logged.length?logged.map(h=>({...E.library.find(x=>x.id===h.id),sets:h.sets.filter(s=>s.done&&!s.warm).length})):(trainingMode()==='own'?calendarOwnEntries(date):currentPlan())),editable:!state.draft&&!logged.length,cardio:plannedCardio(),label:'Today · current plan'};
  const week=ownWeek(date),record=(state.weekSchedules||[]).find(w=>w.week===week),schedule=E.effectiveWeek(p(),date,record),slot=schedule.entries.find(x=>x.date===date),missed=trainingMode()==='own'?(state.ownRestDates||[]).includes(date):E.missedTrainingDay(schedule,date);
  let entries=[];
  if(!missed){
@@ -622,7 +624,7 @@ function trainingFrequency(n){
  if(!save()){p().days=previous;render();return}
  render();toast(n+" strength days selected");
 }
-function toggleDay(d){if(state.draft){toast("Finish or discard the current workout first.");return}let a=p().days;if(a.includes(d))p().days=a.filter(x=>x!==d);else if(a.length<6)p().days=[...a,d].sort((a,b)=>(a+6)%7-(b+6)%7);else{toast("Remove a day before adding another.");return}save();render()}
+function toggleDay(d){if(state.draft){toast("Finish or discard the current workout first.");return}let a=p().days;if(a.includes(d))p().days=a.filter(x=>x!==d);else if(a.length<6)p().days=[...a,d].sort((a,b)=>(a+6)%7-(b+6)%7);else{toast("Remove a day before adding another.");return}if(!save())p().days=a;render()}
 function setMuscle(m,v){if(state.draft){toast("Finish or discard the current workout first.");render();return}p().muscles[m]=v;save();render()}function noLegs(){if(state.draft){toast("Finish or discard the current workout first.");return}for(let m of ["Quadriceps","Hamstrings","Glutes","Calves"])p().muscles[m]="exclude";save();render()}function toggleEquip(v){if(state.draft){toast("Finish or discard the current workout first.");render();return}p().equipment=p().equipment.includes(v)?p().equipment.filter(x=>x!==v):[...p().equipment,v];save();render()}
 const programmeDays={
  pushA:["seated-chest-press","incline-dumbbell-press","cable-lateral-raise","rope-pushdown"],
@@ -1184,7 +1186,8 @@ function candidateList(day,i){
  const reserved=list.filter((_,j)=>j!==i).flatMap(e=>[e.id,e.baseId]);
  if(day===-1)reserved.push(...(state.draft.replaced||[]).map(e=>e.id));
  else if(typeof day==="number")reserved.push(...E.plan(p(),day).filter(v=>v.id!==(x.baseId||x.id)).map(v=>v.id));
- return E.alternatives(p(),x).filter(y=>!lastPain(y.id)&&E.exerciseSoreness(y,todayCheck())<7&&!reserved.includes(y.id));
+  const future=typeof day==="string"?day>today():day!==-1&&dayEntry(day)?.date>today();
+ return E.alternatives(p(),x).filter(y=>!lastPain(y.id)&&(future||E.exerciseSoreness(y,todayCheck())<7)&&!reserved.includes(y.id));
 }
 function showAlternatives(day,i,calendar=false){
  const host=document.getElementById("alternatives-"+(calendar?"calendar-":"")+day+"-"+i);if(!host)return;
