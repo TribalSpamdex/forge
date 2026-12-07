@@ -1,4 +1,6 @@
-# FORGE 1.27.0
+# FORGE 1.28.0
+
+Weights planning balances compatible accessory work across the week, with visible ramp-up sets, per-side repetitions and prescribed rests where these fit the selected time. Saved workouts can start with the eligible exercises. Their cardio choice and provisional sets and reps appear in the calendar. The session review records editable weights minutes from workout start to the last logged working set. Comparable weights-time feedback can trim, retain or restore sets, or add one accessory set when time and recovery allow. Progress shows actual and planned weights time.
 
 Independent, local fitness coaching app. Open `index.html` through a web server; GitHub Pages serves the installable app at https://tribalspamdex.github.io/forge/.
 

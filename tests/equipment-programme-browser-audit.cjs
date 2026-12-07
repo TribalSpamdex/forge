@@ -238,6 +238,72 @@ const server=http.createServer((req,res)=>{
   assert(minutes.week.every(m=>m>=63&&m<=70));
   assert(minutes.named.flat().every(m=>m>0&&m<=70));assert(minutes.same);
   console.log("PASS starting weights minutes",JSON.stringify(minutes));
+  await page.clock.setFixedTime(new Date("2026-12-07T12:00:00Z"));
+  const planTimes=await page.evaluate(()=>{
+   state=initial();p().name="Weights timing";p().minutes=70;p().days=[1,2,3,4,5];
+   for(const m of ["Quadriceps","Hamstrings","Glutes","Calves"])p().muscles[m]="exclude";
+   state.walkthroughOnLaunch=false;
+   saveCheckin({sleep:8,detailed:true,fatigue:"normal",workload:"normal",ill:false,muscleSoreness:Object.fromEntries(E.muscles.map(m=>[m,0]))});
+   go("Train");const week=p().days.map(day=>estimateDuration(currentPlan(day),null).strength);
+   start(1);const starts=draftDuration().strength;discard();return {week,starts};
+  });
+  assert(planTimes.week.every(t=>t>=65&&t<=70));assert.equal(planTimes.starts,planTimes.week[0]);
+  const migration=await page.evaluate(()=>{
+   const template=programmeTemplates[3],before=templateSessions(template,true);
+   const originals=before.map((items,i)=>({id:"routine-"+(810+i),name:template.name+" · "+(i+1),items:programmeItems(items),cardio:"auto"}));
+   originals[1].items[0].weight=17;
+   const manual=JSON.stringify(originals[1]);
+   state.customRoutines=originals;const ids=originals.map(r=>r.id);upgradeSavedProgrammes();
+   const active=availableTemplate(template),target=templateSessions(active).map(programmeItems);
+   return {saved:JSON.stringify(state.customRoutines[0].items)===JSON.stringify(target[0]),matched:ids.every((id,i)=>state.customRoutines[i].id===id),
+    manual:JSON.stringify(state.customRoutines[1])===manual,fallback:active.name};
+  });
+  assert.deepEqual(migration,{saved:true,matched:true,manual:true,fallback:"Upper push / pull · four days"});
+  const routine=await page.evaluate(()=>{
+   p().muscles.Quadriceps="develop";selectTrainingMode("own");
+   const id="routine-128",items=["seated-chest-press","leg-press"].map(id=>({id,sets:null,min:null,max:null,weight:null,rest:null}));
+   state.customRoutines=[{id,name:"Push and legs",cardio:"none",items}];
+   state.ownTemplate=[{day:0,routineId:id},{day:1,routineId:id}];save();go("Today");
+   return JSON.stringify(state.customRoutines);
+  });
+  assert.match(await page.locator(".hero").innerText(),/No cardio scheduled/);
+  await page.evaluate(()=>{go("Train");calendarSelect("2026-12-08")});
+  const preview=page.locator(".calendar-preview");
+  assert.match(await preview.innerText(),/Seated chest press.*2 sets.*8–12 reps/s);
+  await page.evaluate(()=>{
+   state.checkins[0].muscleSoreness.Chest=8;save();go("Train");customOpen("routine-128");
+  });
+  await page.getByRole("button",{name:"Start workout",exact:true}).click();
+  assert.deepEqual(await page.evaluate(()=>state.draft.entries.map(x=>x.id)),["leg-press"]);
+  const started=await page.evaluate(()=>state.draft.weightsStartedAt);assert(started>0);
+  await page.clock.setFixedTime(new Date(started+49*60000));
+  await page.evaluate(()=>{
+   const x=state.draft.entries[0];
+   for(const [i,set] of x.sets.entries()){
+    Object.assign(set,{weight:"40",reps:"10",rir:"3"});completeSet(0,i,true);
+   }
+   if(document.getElementById("exerciseFeedbackDialog").open)submitExerciseFeedback(true);
+   if(!state.draft.reviewOpen)beginReview();
+  });
+  const actual=page.getByLabel(/Actual weights time/);
+  assert.equal(await actual.inputValue(),"49");
+  await actual.fill("45");await actual.blur();
+  await page.getByRole("button",{name:"Too long",exact:true}).click();
+  await page.getByRole("button",{name:"Save workout",exact:true}).click();
+  await page.reload();
+  assert(await page.evaluate(saved=>{
+   const s=state.sessions.at(-1);return validBackup(state)&&s.actualWeightsMinutes===45&&s.plannedWeightsMinutes>0&&
+    s.review.timeFit==="long"&&s.routineId==="routine-128"&&s.cardioMinutes===0&&JSON.stringify(state.customRoutines)===saved;
+  },routine));
+  assert.match(await page.evaluate(()=>sessionRows()),/Weights 45 min/);
+  await page.clock.setFixedTime(new Date("2026-12-14T12:00:00Z"));
+  assert(await page.evaluate(()=>{
+   state.checkins=[{...state.checkins[0],date:today(),muscleSoreness:Object.fromEntries(E.muscles.map(m=>[m,0]))}];
+   save();go("Train");customOpen("routine-128");
+   const next=coachedRoutineEntries(state.customBuilder);
+   return next.some(x=>x?.timeSetChange===-1&&x.timeSetReason.includes("previous weights time"));
+  }));
+  console.log("PASS five-day weights estimates "+planTimes.week.join(", ")+", active timer prescription, future routine sets and reps, suppressed cardio, partial workout and editable weights clock");
   assert.deepEqual(errors,[]);console.log("PASS custom lift, inventory, all seven programmes, recurring swaps and expiry, three rest gates, immediate draft save, Fuel return, offline media ranges, cold reopen, independent partner custom-lift loads, full-set history, gym-specific records, deferred lifts, reset identity, partner order and previous-day saves ("+(useWebKit?"WebKit":"Chromium with freeze/resume")+")");
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1;server.close()});
