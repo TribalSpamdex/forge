@@ -39,3 +39,12 @@ test('imported checkpoints remain bounded by current programme policy',()=>{cons
 test('block checkpoint survives expired recovery without a phase or block reset',()=>{const before=P('2026-02-09'),ss=[...sessions,{date:'2026-02-09',sets:4,gymId:'main',doseAnchor:E.doseAnchor(p,'2026-02-09',before.targets,before)}],after=P('2026-02-10',h,[],ss);assert.equal(after.phase,before.phase);assert.equal(after.number,before.number);assert.equal(after.week,before.week);assert.equal(after.activeWeeks,before.activeWeeks);assert.deepEqual(after.targets,before.targets);assert.equal(E.trainingBlock(h,[],'2026-02-10',ss,p,'main').phase,after.phase);assert(E.validDoseAnchor(ss.at(-1).doseAnchor))});
 test('checkpoint retains completed block outcomes and transition explanations',()=>{const light=h.map(r=>r.date>='2026-02-23'?{...r,adapted:true}:r),before=P('2026-03-02',light),ss=[...sessions,{date:'2026-03-02',sets:4,gymId:'main',doseAnchor:E.doseAnchor(p,'2026-03-02',before.targets,before)}],after=P('2026-03-03',light,[],ss);assert(before.outcomes.length>0);assert.deepEqual(after.outcomes,before.outcomes);assert.deepEqual(after.transitions,before.transitions);assert(E.validDoseAnchor(ss.at(-1).doseAnchor))});
 console.log(count+' periodisation regression groups passed');
+
+test('checkpoint accepts a main-lift start after the cycle start',()=>{
+ const date='2026-02-02',policy=P(date),later=shift(policy.cycleStart,7);
+ const checkpoint=E.doseAnchor(p,date,policy.targets,{...policy,mainLiftStart:later});
+ assert(E.validDoseAnchor(JSON.parse(JSON.stringify(checkpoint))));
+ assert(!E.validDoseAnchor({...checkpoint,phaseState:{...checkpoint.phaseState,mainLiftStart:'invalid'}}));
+ const resumed=P(shift(date,1),h,checks,[{date,sets:4,gymId:'main',doseAnchor:checkpoint}]);
+ assert.equal(resumed.mainLiftStart,later);
+});
