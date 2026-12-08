@@ -21,6 +21,8 @@ const test=new Function("assert",engine+`
  assert.deepEqual(rememberedCoachSchedule(),{days:earlier.days,splitPreference:"ppl"});
  state.draft={};restoreCoachSchedule();assert.equal(p().splitPreference,"auto");
  state.draft=null;restoreCoachSchedule();assert.equal(p().splitPreference,"ppl");
+ state={profile:E.defaults(),history,sessions:[{kind:"planned",date,coachSchedule:{days:earlier.days,splitPreference:"ppl"}}]};
+ assert.deepEqual(rememberedCoachSchedule(),{days:earlier.days,splitPreference:"ppl"});
  assert.equal(validCoachSchedule({days:[1,1],splitPreference:"ppl"}),false);
  assert.equal(validCoachSchedule({days:[1],splitPreference:"missing"}),false);
  `);

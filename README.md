@@ -1,4 +1,4 @@
-# FORGE 1.32.1
+# FORGE 1.32.2
 
 Pause and resume the weights clock from an active session. In Progress, set lift goals for your gym, edit a saved cardio entry, or copy a logged weights session into My Workouts. Coach plans now have a weekly muscle balance table alongside the training week.
 
