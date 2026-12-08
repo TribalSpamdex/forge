@@ -96,16 +96,16 @@ body:has(#exerciseFeedbackDialog[open]){overflow:hidden;overscroll-behavior:none
 .workout-anchor{scroll-margin-top:95px}
 .soreness-grid{display:grid;gap:5px;margin-top:8px}.soreness-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(105px,42%);align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid #ffffff12}.soreness-row select{min-height:44px;width:100%;padding:6px 8px}.soreness-row span{font-size:14px}.weekly-stat{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));align-items:center;gap:5px;padding:8px 0;border-bottom:1px solid #ffffff14;font-size:12px}.weekly-stat>*:not(:first-child){text-align:right;overflow-wrap:anywhere}.weekly-header{font-size:11px}.soreness-history .row{display:grid;grid-template-columns:83px 1fr 38px;gap:7px;align-items:center}.soreness-history .bar{margin:0}#exerciseFeedbackDialog .review-question{padding:5px 0}#exerciseFeedbackDialog .review-question h3{margin:0 0 5px;font-size:14px}#exerciseFeedbackDialog .review-options button{min-height:44px;font-size:12px}#exerciseFeedbackDialog .recovery-head p{font-size:12px;margin:4px 0}#exerciseFeedbackDialog .recovery-fields{padding-bottom:5px}.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}.calendar-grid button{padding:5px 0;min-width:0;min-height:44px;display:grid;gap:0;font-size:13px}.calendar-grid button small{font-size:9px}.calendar-preview{margin-top:12px;border-top:1px solid #ffffff20;padding-top:8px}.training-calendar{margin:12px 0}.plan-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.plan-actions button{min-height:44px;margin:0;padding:5px 10px;font-size:13px}
 #saveIssue:not([hidden]){position:sticky;top:0;z-index:30;background:#231a1d;margin:8px 12px;padding:12px}#saveIssue p{margin:0 0 8px}
-</style></head><body><header><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#ff2b49" d="M3 18 16 4H38L30 12H19L3 29Z"/><path fill="#f8173d" d="M6 36 17 17H31L23 25H18Z"/></svg><b>FORGE</b></div><div class="header-actions"><button class="subtle stretch-launch" onclick="openStretching()" aria-label="Stretching"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="4" r="2"/><path d="m3 7 9 4 9-4M12 11v5m0 0-6 6m6-6 6 6"/></svg><span>Stretching</span></button><button class="subtle fuel-launch" onclick="openFuel()" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 3v6a3 3 0 0 0 6 0V3M7 3v18m13 0V3a6 6 0 0 0-5 6v4h5"/></svg><span>Fuel</span></button><button class="subtle" onclick="go('Settings')" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 3h4l.6 2.5 2 .9L19 5l2 3.5-1.8 1.8v2.4l1.8 1.8-2 3.5-2.4-1.4-2 .9L14 20h-4l-.6-2.5-2-.9L5 18l-2-3.5 1.8-1.8v-2.4L3 8.5 5 5l2.4 1.4 2-.9Z"/><circle cx="12" cy="11.5" r="3"/></svg></button></div></header><aside id="saveIssue" class="card" aria-label="Save problem" hidden><p id="saveIssueText" role="alert"></p><button id="retryLocalSave" onclick="retryLocalSave()">Retry save</button> <button onclick="exportData()">Export a copy</button></aside><main id="app"></main><nav class="nav" id="nav"></nav><div id="notice" role="status"></div><div id="restOverlay" class="timer-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="restTitle"><div class="timer-dialog"><div class="timer-top"><div><div class="eyebrow">Rest between sets</div><h2 id="restTitle">Rest timer</h2></div><button onclick="closeRest()" aria-label="Close rest timer">×</button></div><div id="restProgress" class="rest-ring"><div class="rest-ring-content"><div id="restDigits" class="timer-digits" role="timer">00:00</div><div id="restTotal" class="timer-total">of 2:00</div></div></div><p id="restMessage" class="muted">Recover fully before the next set.</p><div class="timer-controls"><button onclick="adjustRest(-30)">−30s</button><button id="pauseRestButton" class="primary" onclick="toggleRestPause()">Pause</button><button onclick="adjustRest(30)">+30s</button></div><button class="primary" onclick="closeRest()">Back to workout</button><div class="grid" style="margin-top:8px"><button onclick="restartRest()">Restart</button><button onclick="stopRest()">End timer</button></div></div></div><dialog id="recoveryDialog" aria-labelledby="recoveryTitle"></dialog><dialog id="exerciseFeedbackDialog" aria-labelledby="exerciseFeedbackTitle"></dialog><dialog id="fuelDialog" class="fuel-dialog" aria-label="Fuel meal planner">
+</style></head><body><header><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#ff2b49" d="M3 18 16 4H38L30 12H19L3 29Z"/><path fill="#f8173d" d="M6 36 17 17H31L23 25H18Z"/></svg><b>FORGE</b></div><div class="header-actions"><button class="subtle stretch-launch" onclick="openStretching()" aria-label="Stretching"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="4" r="2"/><path d="m3 7 9 4 9-4M12 11v5m0 0-6 6m6-6 6 6"/></svg><span>Stretching</span></button><button class="subtle fuel-launch" onclick="openFuel()" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 3v6a3 3 0 0 0 6 0V3M7 3v18m13 0V3a6 6 0 0 0-5 6v4h5"/></svg><span>Fuel</span></button><button class="subtle" onclick="go('Settings')" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 3h4l.6 2.5 2 .9L19 5l2 3.5-1.8 1.8v2.4l1.8 1.8-2 3.5-2.4-1.4-2 .9L14 20h-4l-.6-2.5-2-.9L5 18l-2-3.5 1.8-1.8v-2.4L3 8.5 5 5l2.4 1.4 2-.9Z"/><circle cx="12" cy="11.5" r="3"/></svg></button></div></header><aside id="saveIssue" class="card" aria-label="Save problem" hidden><p id="saveIssueText" role="alert"></p><button id="retryLocalSave" onclick="retryLocalSave()">Retry save</button><button id="reloadSavedCopy" hidden onclick="location.reload()">Open latest saved copy</button> <button onclick="exportData()">Export a copy</button></aside><main id="app"></main><nav class="nav" id="nav"></nav><div id="notice" role="status"></div><div id="restOverlay" class="timer-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="restTitle"><div class="timer-dialog"><div class="timer-top"><div><div class="eyebrow">Rest between sets</div><h2 id="restTitle">Rest timer</h2></div><button onclick="closeRest()" aria-label="Close rest timer">×</button></div><div id="restProgress" class="rest-ring"><div class="rest-ring-content"><div id="restDigits" class="timer-digits" role="timer">00:00</div><div id="restTotal" class="timer-total">of 2:00</div></div></div><p id="restMessage" class="muted">Recover fully before the next set.</p><div class="timer-controls"><button onclick="adjustRest(-30)">−30s</button><button id="pauseRestButton" class="primary" onclick="toggleRestPause()">Pause</button><button onclick="adjustRest(30)">+30s</button></div><button class="primary" onclick="closeRest()">Back to workout</button><div class="grid" style="margin-top:8px"><button onclick="restartRest()">Restart</button><button onclick="stopRest()">End timer</button></div></div></div><dialog id="recoveryDialog" aria-labelledby="recoveryTitle"></dialog><dialog id="exerciseFeedbackDialog" aria-labelledby="exerciseFeedbackTitle"></dialog><dialog id="fuelDialog" class="fuel-dialog" aria-label="Fuel meal planner">
 <div class="fuel-bar"><form method="dialog"><button class="subtle" autofocus>‹ Back to FORGE</button></form></div>
 <div id="fuelStatus" class="fuel-status"><p id="fuelMessage" role="status">Loading Fuel…</p><button id="fuelRetry" class="subtle" onclick="loadFuel()" hidden>Try again</button></div>
 <iframe id="fuelFrame" class="fuel-frame" title="Fuel meal planner" hidden></iframe>
-</dialog><script src="engine.js?forge_asset=1.32.2"></script><script src="stretches.js?forge_asset=1.32.2"></script><script>
+</dialog><script src="engine.js?forge_asset=1.32.3"></script><script src="stretches.js?forge_asset=1.32.3"></script><script>
 "use strict";
-const VERSION="1.32.2",KEY="forge.local.v1",E=Forge,app=document.getElementById("app"),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],modes=["develop","priority","maintain","exclude"],cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"];
+const VERSION="1.32.3",KEY="forge.local.v1",E=Forge,app=document.getElementById("app"),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],modes=["develop","priority","maintain","exclude"],cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"];
 const initial=()=>({schema:1,profile:E.defaults(),history:[],cardio:[],weigh:[],draft:null,recovery:"good",recoveryDate:"",machineNotes:{},sessions:[],checkins:[],loadSteps:{},walkthroughSeen:false,walkthroughOnLaunch:true,activeGym:"main",gyms:{},measurements:[],habits:[],coachMemory:[],coachResponses:[],weekSchedules:[],customRoutines:[],customBuilder:null,ownTemplate:[],ownWeeks:[],ownRestDates:[],ownScheduleMode:"scheduled",trainingMode:"coach",cardioTargetVersion:1});
 let unreadableSnapshot=null;
-let lastStoredRaw=null;
+let lastStoredRaw=null,loadedStateRaw=null;
 let state=initial(),storageOK=true;try{const raw=localStorage.getItem(KEY);lastStoredRaw=raw;if(raw){const parsed=JSON.parse(raw);if(parsed&&parsed.schema===1&&parsed.profile&&Array.isArray(parsed.history)&&Array.isArray(parsed.cardio)&&Array.isArray(parsed.weigh))state=parsed;else storageOK=false}}catch(e){storageOK=false}
 let tab=state.draft?"Train":state.profile.name?"Today":"Settings",query="",filter="",timerEnd=Number(state.draft?.timerEnd)||0,timerHandle,walkStep=0,focusIndex=0,focusMode=false,timerOpen=false,timerExercise=state.draft?.timerExercise||"",timerDuration=Number(state.draft?.timerDuration)||90,timerPaused=Number(state.draft?.timerPaused)||0;
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -118,10 +118,11 @@ function reportSaveIssue(conflict){
  const panel=document.getElementById("saveIssue");
  document.getElementById("saveIssueText").textContent=conflict?"Another FORGE window changed your records. Export this window’s copy before reloading.":"Could not save to this device. Keep FORGE open and retry, or export a copy.";
  document.getElementById("retryLocalSave").hidden=conflict;
+ document.getElementById("reloadSavedCopy").hidden=!conflict;
  panel.hidden=false;
 }
 function retryLocalSave(){if(save())toast("Device storage is working. Check your last change and repeat it if needed.")}
-function writeState(next,replaceUnreadable=false){
+function writeState(next,replaceUnreadable=false,expectedRaw=lastStoredRaw){
  if(!storageOK&&!replaceUnreadable)throw Error("Original records could not be read.");
  const sessions=E.compactDoseAnchors(next.sessions);
  const partnerSessions=E.compactDoseAnchors(next.partnerData?.sessions);
@@ -130,11 +131,11 @@ function writeState(next,replaceUnreadable=false){
  const raw=JSON.stringify(compact);
  let conflict=false;
  try{
-  conflict=localStorage.getItem(KEY)!==lastStoredRaw;
-  if(conflict)throw Error("Records changed in another tab");
+  conflict=localStorage.getItem(KEY)!==expectedRaw;
+  if(conflict)throw new DOMException("Records changed in another tab","ForgeStorageConflict");
   localStorage.setItem(KEY,raw);
  }catch(error){reportSaveIssue(conflict);throw error}
- lastStoredRaw=raw;Object.assign(next,compact);
+ lastStoredRaw=raw;Object.assign(next,compact);loadedStateRaw=JSON.stringify(next);
  document.getElementById("saveIssue").hidden=true;
 }
 function save(){if(!storageOK){toast("Storage unavailable. Export a backup before closing.");return false}try{writeState(state);return true}catch(e){toast("Changes could not be saved.");return false}}
@@ -336,7 +337,9 @@ function profileWithCoachSchedule(changes){
 function restoreCoachSchedule(){
  if(state.draft)return;
  const saved=rememberedCoachSchedule();
- if(saved&&saveTrainingSettings({profile:profileWithCoachSchedule(saved)}))toast("Previous Coach schedule restored.");
+ if(!saved)return;
+ try{saveProgrammeProfile(profileWithCoachSchedule(saved))}catch(error){toast(programmeStorageMessage(error));return}
+ render();toast("Previous Coach schedule restored.");
 }
 function restoreCoachScheduleHTML(){
  const saved=rememberedCoachSchedule();if(!saved)return "";
@@ -360,6 +363,43 @@ function programmeCardioFields(){
  document.getElementById("programmeCustom").hidden=mode!=="custom";
  document.getElementById("programmeOnDay").hidden=mode!=="on-day";
 }
+function programmeStorageMessage(error){
+ if(error.name==="ForgeStorageConflict")return "FORGE has newer saved records or a different active profile. Open the latest saved copy and try again.";
+ if(error.name==="QuotaExceededError")return "Browser storage is full. Export a backup before freeing space and retrying.";
+ if(error.name==="SecurityError")return "This browser is blocking local storage. Open FORGE in the usual Safari or Home Screen app.";
+ if(!storageOK)return "FORGE could not read your saved records. Export a backup before reopening.";
+ return "Your device rejected the save. Export a backup and retry in the same FORGE app.";
+}
+function saveProgrammeProfile(profile,review=false){
+ if(!storageOK)throw Error("Storage unavailable");
+ const raw=localStorage.getItem(KEY);
+ let source=state;
+ if(raw!==lastStoredRaw){
+  if(!raw||JSON.stringify(state)!==loadedStateRaw)throw new DOMException("Records changed in another tab","ForgeStorageConflict");
+  const latest=JSON.parse(raw);
+  const sameProfile=latest.athleteId===state.athleteId&&latest.profile?.name===p().name&&latest.trainingMode===state.trainingMode;
+  const edited=Object.keys(profile).filter(key=>JSON.stringify(profile[key])!==JSON.stringify(p()[key]));
+  if(!sameProfile||latest.draft||!validBackup(latest)||edited.some(key=>JSON.stringify(latest.profile[key])!==JSON.stringify(p()[key]))){
+   throw new DOMException("Records changed in another tab","ForgeStorageConflict");
+  }
+  source=latest;
+  profile={...latest.profile,...Object.fromEntries(edited.map(key=>[key,profile[key]]))};
+ }
+ if(review){
+  profile.programmeSetupComplete=programmeReviewReady(E.trainingBlock(source.history,source.checkins||[],today(),source.sessions||[],source.profile,gymId()));
+  profile.programmeReviewPolicy=2;
+  profile.programmeReviewCycle=E.trainingBlock(source.history,source.checkins||[],today(),source.sessions||[],profile,gymId()).cycleStart||"initial";
+ }
+ const next={...source,profile};
+ writeState(next,false,raw);
+ state=next;
+}
+function showProgrammeStorageError(host,error){
+ host.textContent=programmeStorageMessage(error);
+ const actions=document.createElement("div");actions.className="grid";
+ actions.innerHTML='<button type="button" onclick="exportData()">Export backup</button>'+(error.name==="ForgeStorageConflict"?'<button type="button" onclick="location.reload()">Open latest saved copy</button>':'');
+ host.append(actions);
+}
 function saveProgrammeSetup(){if(state.draft){toast("Finish your current workout first.");return}
  const mode=document.querySelector('input[name="programmeCardio"]:checked')?.value,custom=[];
  const cardioMinutes=mode==="on-day"?document.getElementById("programmeCardioTime").value:String(p().cardio);
@@ -369,9 +409,9 @@ function saveProgrammeSetup(){if(state.draft){toast("Finish your current workout
  const trainingDays=[1,2,3,4,5,6,0].filter(d=>document.getElementById("programmeDay"+d).checked),minutes=Number(document.getElementById("programmeTime").value);if(!trainingDays.length||trainingDays.length>6||!Number.isInteger(minutes)||minutes<15||minutes>120){document.getElementById("programmeError").textContent="Choose one to six training days and 15–120 minutes for weights.";return}
  const splitPreference=document.getElementById("programmeSplit").value;
  if(!Object.hasOwn(E.splitChoices,splitPreference))return;
- const profile=profileWithCoachSchedule({days:trainingDays,splitPreference,minutes,experience:document.getElementById("programmeExperience").value,repStyle:document.getElementById("programmeReps").value,goal:document.getElementById("programmeGoal").value,weightGoal:document.getElementById("programmeWeightGoal").value,muscles:Object.fromEntries(E.muscles.map((m,i)=>[m,document.getElementById("programmeMuscle"+i).value])),cardioMode:mode,cardio:Number(cardioMinutes),customCardio:mode==="custom"?custom:p().customCardio,programmeSetupComplete:programmeReviewReady(),programmeReviewPolicy:2});profile.programmeReviewCycle=E.trainingBlock(state.history,state.checkins||[],today(),state.sessions||[],profile,gymId()).cycleStart||"initial";const next={...state,profile};
- try{if(!storageOK)throw Error();writeState(next)}catch(e){document.getElementById("programmeError").textContent="Could not save. Your previous programme is unchanged.";return}
- state=next;document.getElementById("programmeDialog").close();render();toast("Programme saved");
+ const profile=profileWithCoachSchedule({days:trainingDays,splitPreference,minutes,experience:document.getElementById("programmeExperience").value,repStyle:document.getElementById("programmeReps").value,goal:document.getElementById("programmeGoal").value,weightGoal:document.getElementById("programmeWeightGoal").value,muscles:Object.fromEntries(E.muscles.map((m,i)=>[m,document.getElementById("programmeMuscle"+i).value])),cardioMode:mode,cardio:Number(cardioMinutes),customCardio:mode==="custom"?custom:p().customCardio});
+ try{saveProgrammeProfile(profile,true)}catch(error){showProgrammeStorageError(document.getElementById("programmeError"),error);return}
+ document.getElementById("programmeDialog").close();render();toast("Programme saved");
 }
 function validCardioPreferences(profile){return (profile.programmeReviewPolicy===undefined||profile.programmeReviewPolicy===2)&&(profile.programmeReviewCycle===undefined||profile.programmeReviewCycle==="initial"||E.validDate(profile.programmeReviewCycle))&&(profile.cardioMode===undefined||["coach","custom","on-day"].includes(profile.cardioMode))&&(profile.programmeSetupComplete===undefined||typeof profile.programmeSetupComplete==="boolean")&&(profile.customCardio===undefined||Array.isArray(profile.customCardio)&&profile.customCardio.length<=E.cardioModes.length&&new Set(profile.customCardio.map(x=>x?.type)).size===profile.customCardio.length&&profile.customCardio.every(x=>x&&E.cardioModes.some(m=>m.type===x.type)&&Number.isInteger(x.minutes)&&x.minutes>=1&&x.minutes<=120))&&(profile.cardioMode!=="custom"||profile.customCardio?.length>0)}
 function cardioContext(day,entries=[],forecast=false){
@@ -1654,7 +1694,8 @@ function saveCoachWeek(form){
   form.querySelector('[role="alert"]').textContent="Select one to six training days and a split.";
   return;
  }
- if(saveTrainingSettings({profile:profileWithCoachSchedule(chosen)}))toast("Coach schedule saved.");
+ try{saveProgrammeProfile(profileWithCoachSchedule(chosen))}catch(error){showProgrammeStorageError(form.querySelector('[role="alert"]'),error);return}
+ render();toast("Coach schedule saved.");
 }
 function splitPickerHTML(){
  const profile=p(),available=E.library.filter(x=>E.eligible(profile,x)),preference=profile.splitPreference||"auto";
@@ -2883,7 +2924,7 @@ async function updateApp(){
   const compare=(a,b)=>{const x=a.split(".").map(Number),y=b.split(".").map(Number);for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]-y[i];return 0};
   if(compare(version,VERSION)<0){toast("The published site is older than this app. Existing version retained.");return}
   if(compare(version,VERSION)===0&&matchingRelease){toast("You have the latest published version: "+VERSION);return}
-  if(matchingRelease&&!save()){toast("Back up your records before updating.");return}
+  if(matchingRelease&&(!storageOK||JSON.stringify(state)!==loadedStateRaw)&&!save()){toast("Back up your records before updating.");return}
   if("serviceWorker"in navigator){try{let reg=await navigator.serviceWorker.getRegistration();if(reg){await reg.update();const worker=reg.installing||reg.waiting;if(worker&&worker.state!=="activated")await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("Update installation timed out")),15000);const check=()=>{if(worker.state==="activated"){clearTimeout(timer);resolve()}else if(worker.state==="redundant"){clearTimeout(timer);reject(Error("Update installation failed"))}};worker.addEventListener("statechange",check);check()})}}catch(err){throw err}}
   location.replace(u.href);
  }catch(e){toast("Could not verify the published version. Try again online; your data is unchanged.")}
@@ -2897,6 +2938,7 @@ try{if(!validBackup(state))throw Error("Invalid local records")}catch(err){try{u
 setupCustomCatalogue(state);
 reviewLegacyRecords(state);reviewLegacyRecords(state.partnerData);
 upgradeSavedProgrammes();
+loadedStateRaw=JSON.stringify(state);
 if(!storageOK&&unreadableSnapshot===null){try{unreadableSnapshot=localStorage.getItem(KEY)}catch(e){}}
 if(state.walkthroughOnLaunch!==false&&storageOK){walkthroughReturn=state.draft?"Train":state.profile.name?"Today":"Settings";tab="Walkthrough";}document.getElementById("recoveryDialog").addEventListener("cancel",e=>{e.preventDefault();if(recoveryCompleted())document.getElementById("recoveryDialog").close();else skipRecovery()});document.getElementById("exerciseFeedbackDialog").addEventListener("cancel",e=>{e.preventDefault();submitExerciseFeedback(true)});document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refreshWorkoutDate();if(document.visibilityState==="visible"&&tab==="Today"&&!state.draft){if(recoveryDialogDate!==today()||recoveryDue())render()}});window.addEventListener("focus",()=>{refreshWorkoutDate();if(tab==="Today"&&!state.draft&&(recoveryDialogDate!==today()||recoveryDue()))render()});render();if(!storageOK)toast("Local storage could not be read. Export before closing.");
 }

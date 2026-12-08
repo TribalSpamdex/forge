@@ -10,7 +10,7 @@ const test=new Function("assert",engine+`
  const date="2026-12-07",history=[{id:"seated-chest-press",date,sets:[{weight:30,reps:10,done:true,warm:false}]}];
  const sessions=[{kind:"planned",date,gymId:"gym-2",doseAnchor:E.doseAnchor(earlier,date)}];
  let state={profile:E.defaults(),history,sessions,draft:null};
- const p=()=>state.profile,toast=()=>{},saveTrainingSettings=changes=>{state={...state,...changes};return true};
+ const p=()=>state.profile,toast=()=>{},render=()=>{},saveProgrammeProfile=profile=>{state={...state,profile}};
  `+recover+`
  assert.deepEqual(rememberedCoachSchedule(),{days:earlier.days,splitPreference:"ppl"});
  restoreCoachSchedule();
