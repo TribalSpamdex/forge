@@ -91,3 +91,13 @@ V1.21.0 compares all working sets when reviewing progress. Exercise records are 
 V1.21.1 gives bounded same-setting rep targets when the rack tops out or the next assisted-machine setting is unavailable or too large a change. Manual rep targets are retained.
 
 V1.21.2 preserves the original rep range and manual rep targets across a workout reset. Weight progression settings show the same rep fallback as the workout.
+
+### V1.33.0 — training additions from the RP material
+
+Temporary maintenance is available in Train and Coach for 1–4 weeks. It retains the existing split, days and exercises, halves new-session sets (rounding up, capped at two), keeps at least three reps in reserve and allows recovery to reduce work further. Reduced sessions are marked as support/adapted work, so they cannot establish productive volume or count as a completed deload. Existing drafts must finish before changing mode. The saved programme and history are preserved; normal return guidance applies after a gap.
+
+The muscle-volume panel now reports productive weeks, recovery-concern weeks and matched performance pairs in its existing eight-week observation window. These remain performance/recovery observations, not measured MV/MEV/MAV/MRV thresholds. Low soreness alone does not justify added volume. The requested session duration guides scheduling; recovery still governs dose.
+
+FUEL remains separate. No food targets, nutrition phases, weigh-ins or FUEL check-ins are passed to the training coach. Source principles: the user-supplied *How Much Should I Train?*, particularly personal volume observations and maintenance volume. Numeric maintenance settings are FORGE policies.
+
+Validation: `node tests/maintenance.test.cjs`, the existing regression suite, and `tests/rp-additions-browser.cjs` (requires a sibling FUEL checkout and Playwright).
