@@ -101,3 +101,13 @@ The muscle-volume panel now reports productive weeks, recovery-concern weeks and
 FUEL remains separate. No food targets, nutrition phases, weigh-ins or FUEL check-ins are passed to the training coach. Source principles: the user-supplied *How Much Should I Train?*, particularly personal volume observations and maintenance volume. Numeric maintenance settings are FORGE policies.
 
 Validation: `node tests/maintenance.test.cjs`, the existing regression suite, and `tests/rp-additions-browser.cjs` (requires a sibling FUEL checkout and Playwright).
+
+### V1.34.0 — flexible days with protected rest
+
+Train → Coach plan → Move a workout offers Monday–Sunday for this week and the next three weeks. Move or swap unfinished sessions without changing the usual days, split or completed logs. Explicitly leaving a session out is available when a move needs more room for rest; this does not silently delete progress or change the recurring programme.
+
+Every moved date is checked against logged strength days and surrounding planned weeks: no more than five strength days in any rolling seven-day window. This also prevents a sixth consecutive day across Sunday/Monday. My workouts moves/assignments and new strength-session starts enforce the same limit. Cardio entries do not count as strength days, and the rule does not change custom cardio preferences. Existing drafts can be resumed. Recovery checks can still require additional rest.
+
+Missed-workout replanning defaults to Monday–Sunday availability, with explicit Monday–Friday and usual-days-only options; it retains the rest limit and leaves out work that cannot fit safely. Existing saved schedules and backups remain compatible.
+
+Validation: flexible-rest-days.test.cjs, rest-days-browser.cjs, scheduler/cardio regression assertions, and the existing full unit and 48-check update/browser audits.
