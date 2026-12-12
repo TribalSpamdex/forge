@@ -1,5 +1,5 @@
-/* FORGE v1.35.0 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="1.35.0";
+/* FORGE v1.35.1 – independent local coaching rules */
+const FORGE_ENGINE_VERSION="1.35.1";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -2051,7 +2051,7 @@ function restWindowAllowed(dates,date){
 function moveCoachWorkout(p,date,from,to,record,sessions=[],history=[],neighbourDates=[]){
  if(!validDate(date)||!validDate(from)||!validDate(to)||to<date||from===to)return null;
  const old=effectiveWeek(p,record&&validWeekSchedule(record)?record.week:date,record),done=completedTemplateDays(old,sessions,history,date),source=old.entries.find(e=>e.date===from),other=old.entries.find(e=>e.date===to);
- if(!source||done.has(source.day)||other&&done.has(other.day)||to<old.week||to>shiftDate(old.week,6)||old.missed.some(m=>m.date===to)||other&&from<date)return null;
+ if(!source||strengthDates(sessions,history).includes(to)||done.has(source.day)||other&&done.has(other.day)||to<old.week||to>shiftDate(old.week,6)||old.missed.some(m=>m.date===to)||other&&from<date)return null;
  const entries=old.entries.map(e=>e===source?{...e,date:to}:e===other?{...e,date:from}:e).sort((a,b)=>a.date.localeCompare(b.date));
  const dates=[...neighbourDates,...strengthDates(sessions,history),...entries.filter(e=>e.date>=date).map(e=>e.date)];
  if(!restWindowAllowed(dates,to)||other&&!restWindowAllowed(dates,from))return null;
@@ -2067,9 +2067,9 @@ const scheduledDay=date=>new Date(date+"T12:00:00Z").getUTCDay();
 function validWeekSchedule(s){
  if(!s||!validDate(s.week)||weekStart(s.week)!==s.week||typeof s.signature!=="string"||!/^([0-6](,[0-6]){0,5})?$/.test(s.signature)||!Array.isArray(s.entries)||s.entries.length>6||!Array.isArray(s.missed)||s.missed.length>7||!Array.isArray(s.dropped)||s.dropped.length>6||typeof s.note!=="string"||s.note.length>1000)return false;
  const allowed=s.signature?s.signature.split(",").map(Number):[],inWeek=d=>validDate(d)&&d>=s.week&&d<=shiftDate(s.week,6);
- return new Set(allowed).size===allowed.length&&s.entries.every(r=>r&&inWeek(r.date)&&allowed.includes(r.day)&&typeof r.light==="boolean")&&new Set(s.entries.map(r=>r.date)).size===s.entries.length&&new Set(s.entries.map(r=>r.day)).size===s.entries.length&&s.missed.every(r=>r&&inWeek(r.date)&&allowed.includes(r.day)&&Object.hasOwn(missedReasons,r.reason)&&Object.hasOwn(missedFlex,r.flex))&&new Set(s.missed.map(r=>r.date)).size===s.missed.length&&!s.entries.some(r=>s.missed.some(m=>m.date===r.date))&&s.dropped.every(d=>allowed.includes(d))&&new Set(s.dropped).size===s.dropped.length&&!s.dropped.some(d=>s.entries.some(r=>r.day===d));
+ return new Set(allowed).size===allowed.length&&s.entries.every(r=>r&&inWeek(r.date)&&allowed.includes(r.day)&&typeof r.light==="boolean")&&new Set(s.entries.map(r=>r.date)).size===s.entries.length&&new Set(s.entries.map(r=>r.day)).size===s.entries.length&&s.missed.every(r=>r&&inWeek(r.date)&&allowed.includes(r.day)&&Object.hasOwn(missedReasons,r.reason)&&Object.hasOwn(missedFlex,r.flex))&&new Set(s.missed.map(r=>r.date)).size===s.missed.length&&!s.entries.some(r=>s.missed.some(m=>m.date===r.date))&&s.dropped.every(d=>allowed.includes(d))&&new Set(s.dropped).size===s.dropped.length&&(s.omitted===undefined||Array.isArray(s.omitted)&&s.omitted.every(d=>s.dropped.includes(d)))&&!s.dropped.some(d=>s.entries.some(r=>r.day===d));
 }
-function validRollingStart(v){return v===undefined||!!v&&validDate(v.start)&&typeof v.signature==="string"&&Array.isArray(v.days)&&v.days.length>=1&&v.days.length<=5&&new Set(v.days).size===v.days.length&&v.days.every(d=>Number.isInteger(d)&&d>=0&&d<=6)&&v.signature===[...v.days].sort((a,b)=>a-b).join(",")&&Array.isArray(v.firstDays)&&v.firstDays.length>0&&new Set(v.firstDays).size===v.firstDays.length&&v.firstDays.every(d=>v.days.includes(d))&&Array.isArray(v.priorEntries)&&v.priorEntries.length<=5&&v.priorEntries.every(e=>e&&validDate(e.date)&&e.date<v.start&&weekStart(e.date)===weekStart(v.start)&&v.days.includes(e.day)&&typeof e.light==="boolean")}
+function validRollingStart(v){return v===undefined||!!v&&validDate(v.start)&&typeof v.signature==="string"&&Array.isArray(v.days)&&v.days.length>=1&&v.days.length<=5&&new Set(v.days).size===v.days.length&&v.days.every(d=>Number.isInteger(d)&&d>=0&&d<=6)&&v.signature===[...v.days].sort((a,b)=>a-b).join(",")&&Array.isArray(v.firstDays)&&v.firstDays.length>0&&new Set(v.firstDays).size===v.firstDays.length&&v.firstDays.every(d=>v.days.includes(d))&&Array.isArray(v.priorEntries)&&v.priorEntries.length<=5&&new Set(v.priorEntries.map(e=>e?.date)).size===v.priorEntries.length&&new Set(v.priorEntries.map(e=>e?.day)).size===v.priorEntries.length&&v.priorEntries.every(e=>e&&validDate(e.date)&&e.date<v.start&&weekStart(e.date)===weekStart(v.start)&&v.days.includes(e.day)&&typeof e.light==="boolean")}
 function rollingCoachWeek(p,date,anchor){
  if(!anchor||!validRollingStart(anchor)||anchor.signature!==weekSignature(p)||weekStart(date)<weekStart(anchor.start))return null;
  const week=weekStart(date),entries=anchor.priorEntries.filter(e=>weekStart(e.date)===week).map(e=>({...e}));
@@ -2104,7 +2104,7 @@ function templateCompletions(schedule,sessions=[],history=[],date=shiftDate(sche
 function completedTemplateDays(schedule,sessions=[],history=[],date=shiftDate(schedule.week,6)){
  return new Set(templateCompletions(schedule,sessions,history,date).keys());
 }
-function missedWorkoutPlan(p,date,missDate,reason,flex,record,sessions=[],history=[],replan=false){
+function missedWorkoutPlan(p,date,missDate,reason,flex,record,sessions=[],history=[],replan=false,calendar={}){
  if(!validDate(date)||!validDate(missDate)||!Array.isArray(p?.days))return null;
  const old=effectiveWeek(p,date,record),end=shiftDate(old.week,6),entry=old.entries.find(x=>x.date===missDate);
  const completed=new Set([...sessions.filter(s=>s.sets>0&&s.date<=date).map(s=>s.date),...history.filter(h=>h.date<=date&&workSets(h).length).map(h=>h.date)]),fulfilled=completedTemplateDays(old,sessions,history,date);
@@ -2113,9 +2113,10 @@ function missedWorkoutPlan(p,date,missDate,reason,flex,record,sessions=[],histor
  const completions=templateCompletions(old,sessions,history,date),locked=[];
  for(const [day,actual] of completions)if(!blocked.has(actual)&&!locked.some(x=>x.date===actual))locked.push({date:actual,day,light:old.entries.find(x=>x.day===day)?.light||false});
  // Include previously dropped templates when new availability makes room.
- const pending=p.days.filter(day=>!fulfilled.has(day)&&(!old.rolling||old.entries.some(e=>e.day===day)||old.dropped.includes(day))).map(day=>old.entries.find(x=>x.day===day)||{date:scheduleDate(old.week,day),day,light:false}).sort((a,b)=>a.date.localeCompare(b.date));
+ const omitted=old.omitted||[];
+ const pending=p.days.filter(day=>!omitted.includes(day)&&!fulfilled.has(day)&&(!old.rolling||old.entries.some(e=>e.day===day)||old.dropped.includes(day))).map(day=>old.entries.find(x=>x.day===day)||{date:scheduleDate(old.week,day),day,light:false}).sort((a,b)=>a.date.localeCompare(b.date));
  const available=[];
- for(let d=date;d<=end;d=shiftDate(d,1))if(!blocked.has(d)&&!completed.has(d)&&(flex==="flexible"||flex==="weekdays"&&![0,6].includes(scheduledDay(d))||flex==="fixed"&&p.days.includes(scheduledDay(d))))available.push(d);
+ for(let d=date;d<=end;d=shiftDate(d,1))if(!blocked.has(d)&&!completed.has(d)&&!calendar.unavailable?.includes(d)&&(flex==="flexible"||flex==="weekdays"&&![0,6].includes(scheduledDay(d))||flex==="fixed"&&p.days.includes(scheduledDay(d))))available.push(d);
  const week=weeklyPlan(p),byDay=new Map(week.map(row=>[row.day,row.items]));
  const templates=pending.map(x=>({...x,plan:byDay.get(x.day)||[]})).filter(x=>x.plan.length);
  const counts=rows=>{const out={};for(const x of rows)out[x.muscle]=(out[x.muscle]||0)+x.sets;return out};
@@ -2124,9 +2125,11 @@ function missedWorkoutPlan(p,date,missDate,reason,flex,record,sessions=[],histor
  const prior=shiftDate(old.week,-7),next=shiftDate(end,7);
  const original=new Set([-7,0,7].flatMap(offset=>p.days.map(d=>shiftDate(scheduleDate(old.week,d),offset))));
  const anchors=new Set([...completed].filter(d=>d>=prior&&d<=end));
- for(const day of p.days)anchors.add(shiftDate(scheduleDate(old.week,day),7));
+ // The next week can have a different start day, moves or booked time away.
+ const nextDates=calendar.nextDates??p.days.map(day=>shiftDate(scheduleDate(old.week,day),7));
+ for(const d of nextDates)if(d>end&&d<=next)anchors.add(d);
  const maxRun=set=>{let max=0,run=0;for(let d=prior;d<=next;d=shiftDate(d,1)){run=set.has(d)?run+1:0;max=Math.max(max,run)}return max};
- const runLimit=Math.min(5,Math.max(2,maxRun(original)));
+ const runLimit=old.rolling?Math.min(5,Math.max(2,p.days.length)):Math.min(5,Math.max(2,maxRun(original)));
  const fitsRun=(set,date)=>{let run=1;for(let d=shiftDate(date,-1);set.has(d);d=shiftDate(d,-1))run++;for(let d=shiftDate(date,1);set.has(d);d=shiftDate(d,1))run++;return run<=runLimit};
  const recoveredThrough=[...completions.values()].sort().at(-1)||"";
  const heavy=missed.some(m=>["tired","sore","ill"].includes(m.reason)&&m.date>=recoveredThrough);let best={score:-Infinity,entries:[]};
@@ -2147,12 +2150,12 @@ function missedWorkoutPlan(p,date,missDate,reason,flex,record,sessions=[],histor
  const scheduled=best.entries.map((x,i)=>({date:x.date,day:x.day,light:!!x.light||(heavy&&i===0)})),entries=[...locked,...scheduled].sort((a,b)=>a.date.localeCompare(b.date));
  const dropped=[...new Set([...old.dropped,...pending.filter(x=>!entries.some(y=>y.day===x.day)).map(x=>x.day)])].filter(d=>!entries.some(x=>x.day===d));
  const note=(flex==="fixed"?"Kept your usual training days. ":"Used available days for a temporary rearrangement. ")+(scheduled.length?scheduled.length+" remaining strength session"+(scheduled.length===1?"":"s")+". ":"No remaining strength session fits safely this week. ")+(heavy&&scheduled.length?"Next session is lighter; reassess recovery before training. ":"")+(dropped.length?dropped.length+" session"+(dropped.length===1?"":"s")+" left out rather than crammed in. ":"")+"Your normal schedule resumes next week.";
- return {week:old.week,signature:old.signature,entries,missed,dropped,note,...(old.rolling?{rolling:true}:{})};
+ return {week:old.week,signature:old.signature,entries,missed,dropped,note,...(old.omitted?{omitted:omitted.filter(d=>dropped.includes(d))}:{}),...(old.rolling?{rolling:true}:{})};
 }
-function replanMissedWeek(p,date,flex,record,sessions=[],history=[]){
+function replanMissedWeek(p,date,flex,record,sessions=[],history=[],calendar={}){
  if(!validDate(date))return null;
  const old=effectiveWeek(p,date,record),last=old.missed.at(-1);if(!last)return null;
- return missedWorkoutPlan(p,date,last.date,last.reason,flex,old,sessions,history,true);
+ return missedWorkoutPlan(p,date,last.date,last.reason,flex,old,sessions,history,true,calendar);
 }
 // A reported missed workout cancels all automatic training for that calendar date.
 function missedTrainingDay(record,date){

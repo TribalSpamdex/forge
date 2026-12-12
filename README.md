@@ -1,4 +1,4 @@
-# FORGE 1.32.5
+# FORGE 1.35.1
 
 Pause and resume the weights clock from an active session. In Progress, set lift goals for your gym, edit a saved cardio entry, or copy a logged weights session into My Workouts. Coach plans now have a weekly muscle balance table alongside the training week.
 
@@ -119,3 +119,14 @@ Train → Coach plan → Start my training week today starts with the current we
 The persisted rolling start generates future calendar views indefinitely and is included in existing backups. Explicit week moves override its generated dates; a deliberate new start replans future dates and clears future date-only exercise swaps. Historical sessions, ongoing block settings and recurring exercise choices remain. One to five workouts are supported; the rolling rest guard checks logged strength days and the next two cycles before accepting a start. Existing drafts and already-trained dates cannot be restarted.
 
 Validated with rolling-start.test.cjs (all seven start days, 52-week rest checks and partial cycles), rolling-start-browser.cjs (Saturday start, usable workout, reload, backup and Monday continuity), scheduler/recovery/maintenance/periodisation regressions and the 48-check installed-update/browser audit.
+
+### V1.35.1 — scheduling, recovery and saved workouts
+
+- The time-away preview, exercise substitutions and catch-up suggestions follow the dates in the rolling calendar. Missed workouts take account of the actual next week and booked time away. Workouts explicitly left out remain out when the rest of that week is replanned.
+- After five strength days in seven, cardio remains available. You cannot add weights to bypass a rest day. Extra weights added to standalone cardio count as a quick workout and leave Coach templates unfinished.
+- A failed save rolls back newly started sessions and added or removed exercises. Older fractional time budgets round to the nearest whole minute on load and backup restore. New duration fields require whole minutes.
+- Train follows local date changes and preserves active drafts. Reopening FUEL from FORGE selects today. The update check times out if the download stalls.
+
+The release passed 38 Node test files, 16 Chromium browser suites and the upgrade from 1.35.0. Screens at 320, 375 and 393 CSS pixels covered British clock changes, New Year and leap day. Separate runs covered 100,000 generated weekly plans, 10,000 simulated logged weeks and 150 simulated training years. All profiles were synthetic. Physical iPhone behaviour remains unverified.
+
+Run `node tests/run-all.cjs` for the unit suite. Set `FORGE_CHROME` to a Chromium executable and `FORGE_BASELINE_REF=4435cbc747c52dff2f22e9fb481ff797d02ab39d` for the preceding installed version. New scripts include `tests/cross-week.test.cjs`, `tests/schedule-interactions-browser.cjs` and `tests/screen-dates-browser.cjs`.

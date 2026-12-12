@@ -100,9 +100,9 @@ body:has(#exerciseFeedbackDialog[open]){overflow:hidden;overscroll-behavior:none
 <div class="fuel-bar"><form method="dialog"><button class="subtle" autofocus>‹ Back to FORGE</button></form></div>
 <div id="fuelStatus" class="fuel-status"><p id="fuelMessage" role="status">Loading Fuel…</p><button id="fuelRetry" class="subtle" onclick="loadFuel()" hidden>Try again</button></div>
 <iframe id="fuelFrame" class="fuel-frame" title="Fuel meal planner" hidden></iframe>
-</dialog><script src="engine.js?forge_asset=1.35.0"></script><script src="stretches.js?forge_asset=1.35.0"></script><script>
+</dialog><script src="engine.js?forge_asset=1.35.1"></script><script src="stretches.js?forge_asset=1.35.1"></script><script>
 "use strict";
-const VERSION="1.35.0",KEY="forge.local.v1",E=Forge,app=document.getElementById("app"),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],modes=["develop","priority","maintain","exclude"],cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"];
+const VERSION="1.35.1",KEY="forge.local.v1",E=Forge,app=document.getElementById("app"),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],modes=["develop","priority","maintain","exclude"],cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"];
 const initial=()=>({schema:1,profile:E.defaults(),history:[],cardio:[],weigh:[],draft:null,recovery:"good",recoveryDate:"",machineNotes:{},sessions:[],checkins:[],loadSteps:{},walkthroughSeen:false,walkthroughOnLaunch:true,activeGym:"main",gyms:{},measurements:[],habits:[],coachMemory:[],coachResponses:[],weekSchedules:[],customRoutines:[],customBuilder:null,ownTemplate:[],ownWeeks:[],ownRestDates:[],ownScheduleMode:"scheduled",trainingMode:"coach",cardioTargetVersion:1});
 let unreadableSnapshot=null;
 let lastStoredRaw=null,loadedStateRaw=null;
@@ -113,6 +113,20 @@ const dateKey=(d=new Date())=>d.getFullYear()+"-"+String(d.getMonth()+1).padStar
 const today=()=>dateKey(),num=(v,min,max)=>v!==""&&Number.isFinite(Number(v))&&Number(v)>=min&&Number(v)<=max;
 function toast(s){let n=document.getElementById("notice");n.textContent=s;n.style.display="block";clearTimeout(timerHandle);timerHandle=setTimeout(()=>n.style.display="none",3500)}
 function migrateCardioTarget(s){if(s.cardioTargetVersion!==1){if(s.profile.cardio===20)s.profile.cardio=30;s.cardioTargetVersion=1}return s}
+// Previous Settings accepted fractional minutes but the saved session requires whole minutes.
+function repairMinuteBudgets(data){
+ const round=(row,key,min)=>{
+  const value=row?.[key];
+  if(typeof value==="number"&&value>=min&&value<=120&&!Number.isInteger(value))row[key]=Math.round(value);
+ };
+ for(const athlete of [data,data?.partnerData]){
+  round(athlete?.profile,"minutes",15);
+  round(athlete?.profile,"cardio",0);
+  round(athlete?.draft,"weightsBudgetMinutes",15);
+  if(Array.isArray(athlete?.sessions))for(const session of athlete.sessions)round(session,"weightsBudgetMinutes",15);
+ }
+}
+repairMinuteBudgets(state);
 migrateCardioTarget(state);
 function reportSaveIssue(conflict){
  const panel=document.getElementById("saveIssue");
@@ -256,7 +270,7 @@ function swapSlot(day,x){
  const date=typeof day==="string"?day:dayEntry(day)?.date;if(!date)return null;
  if(x.adaptiveBonus)return null;
  if(x.scope&&x.scope!=="coach")return {date,scope:x.scope,day:-1,from:x.baseId||x.id};
- const week=ownWeek(date),s=E.effectiveWeek(p(),date,(state.weekSchedules||[]).find(v=>v.week===week));
+ const s=coachSchedule(date);
  return {date,scope:"coach",day:x.adaptiveSourceDay??s.entries.find(v=>v.date===date)?.day??new Date(date+"T12:00:00").getDay(),from:x.weeklyTemplateId||x.baseId||x.id};
 }
 function reservedInOtherSlot(slot,id){
@@ -368,7 +382,7 @@ function programmeStorageMessage(error){
  if(error.name==="QuotaExceededError")return "Browser storage is full. Export a backup before freeing space and retrying.";
  if(error.name==="SecurityError")return "This browser is blocking local storage. Open FORGE in the usual Safari or Home Screen app.";
  if(!storageOK)return "FORGE could not read your saved records. Export a backup before reopening.";
- return "Your device rejected the save. Export a backup and retry in the same FORGE app.";
+ return "Could not save your programme on this device. Export a backup and retry in the same FORGE app.";
 }
 function saveProgrammeProfile(profile,review=false){
  if(!storageOK)throw Error("Storage unavailable");
@@ -391,6 +405,10 @@ function saveProgrammeProfile(profile,review=false){
   profile.programmeReviewCycle=E.trainingBlock(source.history,source.checkins||[],today(),source.sessions||[],profile,gymId()).cycleStart||"initial";
  }
  const next={...source,profile};
+ if(source.rollingCoachStart&&source.rollingCoachStart.signature!==[...profile.days].sort((a,b)=>a-b).join(",")){
+  delete next.rollingCoachStart;
+  next.weekSchedules=(source.weekSchedules||[]).filter(w=>!w.rolling||w.week<ownWeek(today()));
+ }
  writeState(next,false,raw);
  state=next;
 }
@@ -532,7 +550,7 @@ function awayProjection(rows,week,own,ranges=state.timeAway||[]){
  const end=ownDay(week,6),busy=new Set(rows.map(r=>r.date)),training=new Set(rows.filter(r=>!r.cancelled&&!awayOn(r.date,ranges)).map(r=>r.date)),extraRest=own?(state.ownRestDates||[]):(state.weekSchedules||[]).find(r=>r.week===week)?.missed?.map(r=>r.date)||[];
  for(const d of extraRest)busy.add(d);
  const nextWeek=ownDay(week,7);
- const boundary=own?ownBaseRows(nextWeek):E.effectiveWeek(p(),nextWeek,(state.weekSchedules||[]).find(w=>w.week===nextWeek)).entries;
+ const boundary=own?ownBaseRows(nextWeek):coachBaseSchedule(nextWeek).entries;
  if(!awayOn(nextWeek,ranges)&&boundary.some(r=>r.date===nextWeek&&!r.cancelled))training.add(nextWeek);
  for(const s of state.sessions||[])if(s.sets&&s.date>=week&&s.date<=end){busy.add(s.date);training.add(s.date)}
  const out=[];
@@ -552,13 +570,18 @@ function awayProjection(rows,week,own,ranges=state.timeAway||[]){
  }
  return out.sort((a,b)=>a.date.localeCompare(b.date));
 }
+function coachBaseSchedule(date){
+ const week=ownWeek(date),record=(state.weekSchedules||[]).find(w=>w.week===week);
+ const active=record&&E.effectiveWeek(p(),date,record)===record;
+ return active?record:E.rollingCoachWeek(p(),date,state.rollingCoachStart)||E.effectiveWeek(p(),date);
+}
 function coachSchedule(date){
- const week=ownWeek(date),record=(state.weekSchedules||[]).find(w=>w.week===week),base=E.effectiveWeek(p(),date,record||E.rollingCoachWeek(p(),date,state.rollingCoachStart));
+ const week=ownWeek(date),base=coachBaseSchedule(date);
  if(!state.timeAway?.length)return base;
  return {...base,entries:awayProjection(base.entries,week,false).filter(r=>!r.awayHeld)};
 }
 function awayRows(week,ranges){
- const own=trainingMode()==="own",rows=own?ownBaseRows(week):E.effectiveWeek(p(),week,(state.weekSchedules||[]).find(w=>w.week===week)).entries;
+ const own=trainingMode()==="own",rows=own?ownBaseRows(week):coachBaseSchedule(week).entries;
  return awayProjection(rows,week,own,ranges).filter(r=>!r.cancelled);
 }
 function awayName(row){return row.routineId?ownRoutine(row.routineId)?.name||"Saved workout":days[row.day]+" workout"}
@@ -632,10 +655,13 @@ function missedWorkoutHTML(){
  return '<section class="card"><h2>'+ (w.missed.length?'Adjusted training week':'Missed a workout?')+'</h2>'+summary+(candidates.length?'<button class="alternative" onclick="toggleMissedWorkout()">'+(missedOpen?'Close':'I missed / cannot do a workout')+'</button>':'')+(missedOpen&&candidates.length?'<div class="stack"><label>Workout day<select id="missedDate">'+candidates.slice().reverse().map(r=>'<option value="'+esc(r.date)+'">'+esc(label(r.date))+'</option>').join("")+'</select></label><label>Reason<select id="missedReason">'+Object.entries(E.missedReasons).map(([v,t])=>'<option value="'+v+'">'+esc(t)+'</option>').join("")+'</select></label><label>Availability<select id="missedFlex">'+Object.entries(E.missedFlex).map(([v,t])=>'<option value="'+v+'">'+esc(t)+'</option>').join("")+'</select></label><button class="primary" onclick="reportMissedWorkout()">Replan my week</button></div>':'')+(w.missed.length?'<label>Availability for the rest of this week<select onchange="changeMissedAvailability(this.value)">'+Object.entries(E.missedFlex).map(([v,t])=>'<option value="'+v+'" '+(v===w.missed.at(-1).flex?"selected":"")+'>'+esc(t)+'</option>').join("")+'</select></label>':"")+(w.missed.length?'<button class="subtle" onclick="undoMissedWeek()">Return to normal schedule</button>':'')+'</section>';
 }
 function toggleMissedWorkout(){missedOpen=!missedOpen;render()}
+function missedCalendar(){
+ return {unavailable:weekDates().filter(d=>awayOn(d)),nextDates:coachSchedule(ownDay(today(),7)).entries.map(e=>e.date)};
+}
 function reportMissedWorkout(){
  if(state.draft||trainingMode()==="own")return;
  const get=id=>document.getElementById(id)?.value;
- const result=E.missedWorkoutPlan(p(),today(),get("missedDate"),get("missedReason"),get("missedFlex"),weekSchedule(),state.sessions||[],state.history);
+ const result=E.missedWorkoutPlan(p(),today(),get("missedDate"),get("missedReason"),get("missedFlex"),weekSchedule(),state.sessions||[],state.history,false,missedCalendar());
  if(!result){toast("Choose an uncompleted workout in the current week.");return;}
  const prev=state.weekSchedules,prevChecks=state.checkins;
  const miss=result.missed.find(m=>m.date===get("missedDate"));
@@ -646,7 +672,7 @@ function reportMissedWorkout(){
 }
 function changeMissedAvailability(flex){
  if(state.draft||trainingMode()==="own")return;
- const result=E.replanMissedWeek(p(),today(),flex,weekSchedule(),state.sessions||[],state.history);if(!result)return;
+ const result=E.replanMissedWeek(p(),today(),flex,weekSchedule(),state.sessions||[],state.history,missedCalendar());if(!result)return;
  const previous=state.weekSchedules;state.weekSchedules=[...(previous||[]).filter(w=>w.week!==result.week),result].sort((a,b)=>a.week.localeCompare(b.week)).slice(-26);
  if(!save()){state.weekSchedules=previous;render();return}render();toast("Remaining week replanned.");
 }
@@ -657,7 +683,7 @@ function undoMissedWeek(){
 }
 
 function currentPlan(day=new Date().getDay()){
- if(trainingMode()==="own"||missedDay(day))return [];
+ if(trainingMode()==="own"||missedDay(day)||day===new Date().getDay()&&!weightsAllowedOn(today()))return [];
  const scheduled=dayEntry(day);if(!scheduled||completedTemplateDays().has(scheduled.day))return [];
  const forToday=day===new Date().getDay();
  const base=activeAdaptiveWeek(weekSchedule(),scheduled.date<today()?scheduled.day:null).find(r=>r.date===scheduled.date)?.items||[];
@@ -682,6 +708,7 @@ function openFuel(){
  if(dialog.open)return;
  dialog.showModal();
  if(!fuelReady&&!fuelLoadTimer)loadFuel();
+ else if(fuelReady)document.getElementById("fuelFrame").contentWindow?.syncPlanDay?.(true);
 }
 function loadFuel(){
  const frame=document.getElementById("fuelFrame");
@@ -727,7 +754,12 @@ function stretching(){
  return intro+'<section class="card hero"><h2>Choose a muscle group</h2><p class="muted compact">'+ForgeStretch.items.length+' illustrated stretches, supported variations and mobility options. There are 10 choices in every group, including the extras.</p><p class="compact">Warm up first. Use mild tension and relaxed breathing. Never bounce or force a painful stretch.</p></section><div class="grid stretch-groups">'+ForgeStretch.groups.map(g=>'<button onclick="chooseStretchGroup(\''+g.id+'\')"><b>'+esc(g.name)+'</b><small>'+stretchOptionLabel(g.name)+'</small></button>').join('')+'</div><p class="muted compact">Includes every training muscle group plus neck and hip mobility. Wall, chair and floor options are shown.</p>';
 }
 let renderedDate;
-function render(){renderedDate=today();setupCustomCatalogue(state);try{policyFrame=storageOK&&state.profile.name&&["Today","Train","Coach"].includes(tab)?E.periodisation(state.history,state.checkins||[],today(),state.sessions||[],coachingProfile(),gymId()):null;document.getElementById("nav").innerHTML=[["Today","home"],["Train","train"],["Cardio","cardio"],["Progress","progress"],["Coach","coach"]].map(([t,i])=>'<button class="'+(tab===t?'active':'')+'" aria-current="'+(tab===t?'page':'false')+'" onclick="go(\''+t+'\')"><span>'+uiIcon(i)+'</span>'+t+'</button>').join("");app.innerHTML=partnerBar()+({Today:home,Train:train,Cardio:cardio,Progress:progress,Coach:coach,Settings:settings,Library:library,Walkthrough:walkthrough,Stretching:stretching})[tab]();showTimer();syncRecoveryDialog();syncExerciseFeedback();syncProgrammeSetup()}finally{policyFrame=null;adaptiveFrame=null}}
+function render(){
+ if(renderedDate&&renderedDate!==today()){
+  trainDay=new Date().getDay();ownWeekView="";coachMoveOffset=0;missedOpen=false;
+  if(calendarDate===renderedDate)calendarDate=today();
+ }
+ renderedDate=today();setupCustomCatalogue(state);try{policyFrame=storageOK&&state.profile.name&&["Today","Train","Coach"].includes(tab)?E.periodisation(state.history,state.checkins||[],today(),state.sessions||[],coachingProfile(),gymId()):null;document.getElementById("nav").innerHTML=[["Today","home"],["Train","train"],["Cardio","cardio"],["Progress","progress"],["Coach","coach"]].map(([t,i])=>'<button class="'+(tab===t?'active':'')+'" aria-current="'+(tab===t?'page':'false')+'" onclick="go(\''+t+'\')"><span>'+uiIcon(i)+'</span>'+t+'</button>').join("");app.innerHTML=partnerBar()+({Today:home,Train:train,Cardio:cardio,Progress:progress,Coach:coach,Settings:settings,Library:library,Walkthrough:walkthrough,Stretching:stretching})[tab]();showTimer();syncRecoveryDialog();syncExerciseFeedback();syncProgrammeSetup()}finally{policyFrame=null;adaptiveFrame=null}}
 function weekDates(){let d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7);return Array.from({length:7},(_,i)=>{let x=new Date(d);x.setDate(x.getDate()+i);return dateKey(x)})}
 let calendarDate=null,calendarOpen=false;
 function openCalendar(){calendarOpen=true;render();window.scrollTo(0,0)}
@@ -896,8 +928,14 @@ function trainingCalendarHTML(){
 function weeklySummary(){let dates=weekDates(),strength=new Set(state.history.filter(h=>dates.includes(h.date)&&h.sets.some(s=>s.done&&!s.warm)).map(h=>h.date)),cardioDates=new Set(state.cardio.filter(h=>dates.includes(h.date)&&Number(h.minutes)>0).map(h=>h.date));return {dates,strength,cardioDates}}
 function catchUpCandidate(){
  if(trainingMode()==="own"||weekSchedule().missed.length||awayOn(today())||dayEntry(new Date().getDay()))return null;
- const c=E.catchUp(p(),state.sessions||[],today(),state.history);
- return c&&!awayOn(weekDates()[(c.day+6)%7])?c:null;
+ const w=weekSchedule(),done=completedTemplateDays(),logged=E.strengthDates(state.sessions||[],state.history);
+ const tomorrow=ownDay(today(),1);
+ if(logged.includes(today())||logged.includes(ownDay(today(),-1))||calendarScheduled(tomorrow))return null;
+ if(!E.restWindowAllowed([...logged,...w.entries.filter(e=>e.date>today()).map(e=>e.date),...coachSchedule(ownDay(today(),7)).entries.map(e=>e.date)],today()))return null;
+ const missed=w.entries.filter(e=>e.date<today()&&!done.has(e.day)&&!logged.includes(e.date)&&!awayOn(e.date)).sort((a,b)=>b.date.localeCompare(a.date))[0];
+ if(!missed)return null;
+ const day=new Date(missed.date+"T12:00:00").getDay();
+ return currentPlan(day).length?{day,note:"You can recover this missed workout today without consecutive strength days."}:null;
 }
 function catchUpPanel(){let c=catchUpCandidate();return c&&!state.draft&&readiness().level==="normal"?'<section class="card"><h2>Missed session</h2><p>'+esc(c.note)+'</p><button class="primary" onclick="startCatchUp()">Recover '+esc(days[c.day])+' session</button></section>':""}
 function startCatchUp(){let c=catchUpCandidate();if(!c||state.draft||readiness().level!=="normal")return;tab="Train";start(c.day);render()}
@@ -939,7 +977,7 @@ function walkthrough(){
  return '<section class="walk-screen" aria-label="FORGE walkthrough"><div class="walk-shell"><div class="walk-top"><div class="walk-brand"><span>FORGE</span><small>QUICK GUIDE</small></div><button class="walk-close" onclick="closeWalkthrough()" aria-label="Skip walkthrough for now">×</button></div><div class="walk-position"><small>Page '+(walkStep+1)+' of '+walkPages.length+'</small><select aria-label="Choose walkthrough page" onchange="walkJump(this.value)">'+walkPages.map((p,i)=>'<option value="'+i+'" '+(i===walkStep?"selected":"")+'>'+(i+1)+'. '+esc(p[0])+'</option>').join("")+'</select></div><div class="bar walk-progress"><i style="width:'+((walkStep+1)/walkPages.length*100)+'%"></i></div><div class="walk-content"><section class="card walk-card"><div class="walk-heading"><div class="walk-symbol">'+uiIcon(a[2])+'</div><div><div class="eyebrow">'+esc(a[1])+'</div><h1>'+esc(a[0])+'</h1></div></div>'+a[3].map((v,i)=>'<div class="walk-step"><span class="walk-number">'+(i+1)+'</span><p>'+esc(v)+'</p></div>').join("")+'</section></div><footer class="walk-footer"><div class="walk-arrows"><button class="walk-arrow" onclick="walkNext(-1)" aria-label="Previous page" '+(walkStep===0?"disabled":"")+'>'+walkArrow(false)+'</button><div class="walk-counter"><strong>'+(walkStep+1)+' / '+walkPages.length+'</strong><small>'+(last?"Finish guide":"Next page")+'</small></div><button class="walk-arrow walk-next" onclick="'+(last?"closeWalkthrough()":"walkNext(1)")+'" aria-label="'+(last?"Finish walkthrough":"Next page")+'">'+(last?uiIcon("check"):walkArrow(true))+'</button></div><div class="walk-dismiss"><button onclick="closeWalkthrough()">Skip for now</button><button onclick="dismissWalkthroughForever()">Do not show again</button></div></footer></div></section>';
 }
 function settings(){return '<div class="eyebrow">Your preferences</div><h1>Settings</h1><section class="card"><h2>Programme setup</h2><p>Edit training days, split, goals and cardio.</p><button onclick="openProgrammeSetup()">Edit programme & cardio</button>'+restoreCoachScheduleHTML()+'</section>'+partnerSettings()+'<section class="card"><h2>FORGE walkthrough</h2><p class="muted">'+walkPages.length+' short pages covering setup, familiarisation, training, feedback and keeping your data safe.</p><button class="primary" onclick="openWalkthrough()">Open walkthrough</button><label class="check" style="margin-top:10px"><input type="checkbox" '+(state.walkthroughOnLaunch!==false?"checked":"")+' onchange="toggleWalkthroughLaunch(this.checked)">Show walkthrough on launch</label></section><section class="card"><h2>Profile</h2><div class="stack"><label>Name<input id="name" value="'+esc(p().name)+'" maxlength="60"></label><div class="grid"><label>Age (18+)<input id="age" type="number" min="18" max="100" value="'+esc(p().age)+'"></label><label>Height (cm)<input id="height" type="number" value="'+esc(p().height)+'"></label><label>Weight (kg)<input id="weight" type="number" step=".1" value="'+esc(p().weight)+'"></label><label>Initial weights time (min)<input id="minutes" type="number" value="'+esc(p().minutes)+'"></label></div><p class="muted compact">Used to build your starting programme. Estimated session duration follows the actual sets, reps, rest and cardio, and may be longer.</p><label>Primary training goal<select id="goal">'+opts(E.goals,p().goal||"balanced")+'</select></label><label>Weight objective<select id="weightGoal">'+opts(["none","loss","maintain"],p().weightGoal||"none")+'</select></label><p class="muted compact">Optional weight trend guidance; no calorie target or automatic food restriction.</p><label>Repetition preference<select id="repStyle">'+opts(E.repStyles,p().repStyle||"auto")+'</select></label><p class="muted compact">Higher favours 12–18 compound and 15–20 isolation reps. Auto follows your training goal.</p><label>Experience<select id="experience">'+opts(["new","experienced"],p().experience)+'</select></label><label>Work activity<select id="work">'+opts(["sedentary","active","manual"],p().work)+'</select></label><label>Normal cardio target (min)<input id="cardioTarget" type="number" value="'+esc(p().cardio)+'"></label><button class="primary" onclick="profileSave()">Save profile</button></div></section><section class="card"><h2>Training days</h2><div id="trainingDaysError" role="alert"></div><div class="grid" style="margin-bottom:12px">'+[1,2,3,4,5,6].map(n=>'<button class="'+(p().days.length===n?'active':'')+'" onclick="trainingFrequency('+n+')">'+n+(n===1?' day':' days')+'</button>').join('')+'</div><p class="muted">Choose your available days. Coach fits the split to your schedule.</p><div class="days">'+[1,2,3,4,5,6,0].map(d=>'<button class="'+(p().days.includes(d)?'active':'')+'" onclick="toggleDay('+d+')">'+days[d]+'</button>').join("")+'</div></section><section class="card"><h2>Muscle priorities</h2>'+E.muscles.map(m=>'<div class="row list"><span>'+esc(m)+'</span><select style="width:48%" aria-label="'+esc(m)+' priority" onchange="setMuscle(\''+m+'\',this.value)">'+opts(modes,p().muscles[m])+'</select></div>').join("")+'<button onclick="noLegs()" class="subtle" style="width:100%;margin-top:10px">Exclude all leg training</button><p class="muted compact">Cardio is not a full substitute for lower-body resistance training. Exclusions are respected for direct training.</p></section>'+gymPanel()+inventoryPanel()+'<section class="card"><h2>Available equipment</h2>'+E.equipment.map(x=>'<label class="check"><input type="checkbox" '+(p().equipment.includes(x)?"checked":"")+' onchange="toggleEquip(\''+x+'\')">'+esc(x)+'</label>').join("")+'</section><section class="card"><h2>Unavailable at my gym</h2><p class="muted">These individual exercises are not prescribed. Restore them if equipment becomes available.</p>'+unavailableRows()+'</section><section class="card"><h2>Paused exercises</h2><p class="muted">Previously painful movements stay out of prescriptions. Only resume if pain has resolved and it is appropriate to return.</p>'+pausedRows()+'</section><section class="card"><h2>Coach cardio equipment & preferences</h2><p class="muted compact">These preferences apply only in Coach cardio mode. Custom machines and minutes are edited in Programme setup above.</p><p class="muted">The coach chooses an activity and duration. 30 minutes is the standard target. The coach may recommend longer steady sessions with good evidence, or shorter sessions for HIIT or recovery. Your selected target remains editable.</p><label class="check"><input type="checkbox" '+(p().allowHIIT===true?"checked":"")+' onchange="setHIIT(this.checked)">Allow vigorous intervals when eligible</label><p class="muted compact">Only enable if vigorous exercise is appropriate for you. If you have symptoms, a relevant medical condition or uncertainty, seek professional advice first. HIIT is optional.</p>'+E.cardioModes.map(x=>'<label class="check"><input type="checkbox" '+(cardioAvailable().includes(x.type)?"checked":"")+' onchange="toggleCardioEquipment(\''+x.type+'\')">'+esc(x.type)+'</label>').join("")+'</section><section class="card"><h2>Exercise library</h2><p>'+E.library.length+' exercises · '+p().excluded.length+' excluded</p><button class="primary" onclick="go(\'Library\')">Manage exercise preferences</button></section><section class="card"><h2>Share FORGE</h2><p class="muted">Send the app link to friends. Your training records and personal information are never included.</p><button class="primary" onclick="shareApp()">Share app</button><button style="width:100%;margin-top:8px" onclick="copyAppLink()">Copy app link</button><p class="muted compact"><a href="https://tribalspamdex.github.io/forge/">tribalspamdex.github.io/forge/</a></p><p id="shareFallback" class="compact"></p></section><section class="card"><h2>Data & updates</h2><p>Version '+VERSION+' · Local device storage</p><div class="stack"><button onclick="exportData()">Export backup</button><label>Restore backup<input type="file" accept=".json,application/json" onchange="restore(this.files[0])"></label><button onclick="updateApp()">Check for updates</button></div></section><section class="card reset-zone"><h2>Reset FORGE</h2><p class="muted">Resetting a session only clears the current unsaved workout. A full reset deletes BOTH people\'s profiles, drafts, preferences, training history, cardio, weight records and coaching memory on this device.</p><div class="stack"><button onclick="exportData()">Export backup first</button><button onclick="resetSession()" '+(!state.draft?"disabled":"")+'>Reset current session</button><details><summary class="warning">Full app reset</summary><p>This cannot be undone without a backup. Type RESET to unlock the full reset.</p><label>Confirmation<input id="resetConfirm" autocomplete="off" autocapitalize="characters" placeholder="RESET" oninput="document.getElementById(\'fullResetButton\').disabled=this.value.trim()!==\'RESET\'"></label><button class="danger reset-danger" id="fullResetButton" disabled onclick="fullReset()">Delete all local data & restart</button></details></div></section><section class="card"><h2>Getting started</h2><p>Save your profile, choose muscles and equipment, then open Train. Record each set with actual load, reps and optional reps in reserve (RIR). Prescribed cardio is included in each workout; additional activity can be logged in Cardio. The coach uses previous completed sets.</p><p class="muted">For healthy adults. Stop exercise if you experience concerning symptoms; get medical advice where appropriate.</p></section>'}
-function profileSave(){if(state.draft){toast("Finish or discard the current workout first.");return}let get=id=>document.getElementById(id).value;let a=get("age"),h=get("height"),w=get("weight"),m=get("minutes"),c=get("cardioTarget");if((a!==""&&!num(a,18,100))||(h!==""&&!num(h,100,250))||(w!==""&&!num(w,30,350))||!num(m,15,120)||!num(c,0,120)){toast("Check age, height, weight or duration.");return}const profile={...p(),name:get("name").trim(),age:a,height:h,weight:w,minutes:+m,cardio:+c,goal:E.goals.includes(get("goal"))?get("goal"):"balanced",weightGoal:["none","loss","maintain"].includes(get("weightGoal"))?get("weightGoal"):"none",repStyle:E.repStyles.includes(get("repStyle"))?get("repStyle"):"auto",experience:get("experience"),work:get("work")};const next={...state,profile};if(next.partnerNeedsSetup)next.partnerNeedsSetup=false;try{writeState(next)}catch{toast("Profile could not be saved.");return}state=next;toast("Profile saved");render()}
+function profileSave(){if(state.draft){toast("Finish or discard the current workout first.");return}let get=id=>document.getElementById(id).value;let a=get("age"),h=get("height"),w=get("weight"),m=get("minutes"),c=get("cardioTarget");if((a!==""&&!num(a,18,100))||(h!==""&&!num(h,100,250))||(w!==""&&!num(w,30,350))||!num(m,15,120)||!num(c,0,120)||!Number.isInteger(+m)||!Number.isInteger(+c)){toast("Check age, height and weight. Enter durations in whole minutes.");return}const profile={...p(),name:get("name").trim(),age:a,height:h,weight:w,minutes:+m,cardio:+c,goal:E.goals.includes(get("goal"))?get("goal"):"balanced",weightGoal:["none","loss","maintain"].includes(get("weightGoal"))?get("weightGoal"):"none",repStyle:E.repStyles.includes(get("repStyle"))?get("repStyle"):"auto",experience:get("experience"),work:get("work")};const next={...state,profile};if(next.partnerNeedsSetup)next.partnerNeedsSetup=false;try{writeState(next)}catch{toast("Profile could not be saved.");return}state=next;toast("Profile saved");render()}
 function trainingFrequency(n){
  if(state.draft){toast("Finish or discard the current workout first.");return}
  if(!Number.isInteger(n)||n<1||n>6)return;
@@ -1214,7 +1252,10 @@ function replacementPrescription(original,alternative,sets,forToday=true){
  const replacement={...alternative,sets,min,max,rampSets:original.rampSets,adaptiveOrigin:original.adaptiveOrigin,adaptiveSourceDay:original.adaptiveSourceDay,adaptiveSourceDate:original.adaptiveSourceDate,adaptiveMoved:original.adaptiveMoved,adaptiveBonus:original.adaptiveBonus,sorenessBaseSets:original.sorenessBaseSets,support:original.support,adapted:original.adapted,volumeTrial:original.volumeTrial,frequencyTrial:original.frequencyTrial,recoveryReason:original.recoveryReason};
  return forToday?adaptForToday(replacement):{...replacement,rir:E.effortPolicy(p(),block(),replacement).min};
 }
-function start(day){if(!strengthRestOK())return;if(!requireRecovery())return;if(state.draft||trainingMode()==="own")return;if(missedDay()){toast(awayOn(today())?"Planned time away today.":"Workout missed. Rest today.");return}if(weekSchedule().missed.length&&day!==new Date().getDay()){toast("Start the adjusted session on its scheduled day.");return;}if(weeklySummary().strength.has(today())){if(day===new Date().getDay()&&hasCardioPlan(plannedCardio())){startCardioOnly();return;}toast("Strength already logged today.");return;}focusIndex=0;if(readiness().level==="rest"){toast("Rest recommended today. Update your check-in when recovered.");return}let r=currentPlan(day).filter(x=>E.exerciseSoreness(x,todayCheck())<7).map(x=>day!==new Date().getDay()?adaptForToday(x):x),c=cardioDraft(day);if(!r.length&&!hasCardioPlan(c.plan)){toast(c.plan.note||"No eligible exercises.");return}state.draft={date:today(),day:dayEntry(day)?.day??day,kind:"planned",entries:r.map(makeEntry),replaced:[],cardio:c};captureResetTemplate();save();render()}
+function start(day){if(!requireRecovery())return;if(state.draft||trainingMode()==="own")return;if(missedDay()){toast(awayOn(today())?"Planned time away today.":"Workout missed. Rest today.");return}if(weekSchedule().missed.length&&day!==new Date().getDay()){toast("Start the adjusted session on its scheduled day.");return;}if(weeklySummary().strength.has(today())){if(day===new Date().getDay()&&hasCardioPlan(plannedCardio())){startCardioOnly();return;}toast("Strength already logged today.");return;}if(!weightsAllowedOn(today())){
+ if(day===new Date().getDay()&&hasCardioPlan(plannedCardio())){startCardioOnly();return}
+ strengthRestOK();return
+}focusIndex=0;if(readiness().level==="rest"){toast("Rest recommended today. Update your check-in when recovered.");return}let r=currentPlan(day).filter(x=>E.exerciseSoreness(x,todayCheck())<7).map(x=>day!==new Date().getDay()?adaptForToday(x):x),c=cardioDraft(day);if(!r.length&&!hasCardioPlan(c.plan)){toast(c.plan.note||"No eligible exercises.");return}state.draft={date:today(),day:dayEntry(day)?.day??day,kind:"planned",entries:r.map(makeEntry),replaced:[],cardio:c};captureResetTemplate();if(!save()){state.draft=null;render();return}render()}
 
 const customEmpty=()=>({id:"",name:"",items:[],cardio:"auto"});
 let customSearch="",customMuscle="";
@@ -1455,7 +1496,7 @@ function validOwnSlotId(id){return typeof id==="string"&&/^\d{4}-\d{2}-\d{2}:rou
 function validOwnSchedule(s){if(!s||typeof s!=="object"||["sessions","customRoutines","ownTemplate","ownWeeks","ownRestDates"].some(k=>s[k]!==undefined&&!Array.isArray(s[k])))return false;const template=s.ownTemplate||[],weeks=s.ownWeeks||[],rest=s.ownRestDates||[],ids=new Set((s.customRoutines||[]).map(r=>r?.id)),done=new Set((s.sessions||[]).filter(x=>x?.kind==="custom"&&x.sets>0).map(x=>x.ownSlotId));if((s.ownScheduleMode!==undefined&&!["scheduled","flexible"].includes(s.ownScheduleMode))||!Array.isArray(template)||template.length>7||!template.every(t=>t&&Number.isInteger(t.day)&&t.day>=0&&t.day<=6&&ids.has(t.routineId))||new Set(template.map(t=>t.day)).size!==template.length||!Array.isArray(weeks)||weeks.length>24||!Array.isArray(rest)||rest.length>180||!rest.every(E.validDate)||new Set(rest).size!==rest.length)return false;let slots=new Set(),weekIds=new Set();for(const w of weeks){if(!w||!E.validDate(w.week)||ownWeek(w.week)!==w.week||weekIds.has(w.week)||!Array.isArray(w.entries)||w.entries.length>7||w.emptyDates!==undefined&&(!Array.isArray(w.emptyDates)||w.emptyDates.length>7||!w.emptyDates.every(d=>E.validDate(d)&&ownWeek(d)===w.week)))return false;weekIds.add(w.week);let dates=new Set();for(const e of w.entries){if(!e||!validOwnSlotId(e.id)||e.id.split(":")[1]!==e.routineId||!E.validDate(e.date)||ownWeek(e.date)!==w.week||(!ids.has(e.routineId)&&!done.has(e.id))||e.pinned!==undefined&&typeof e.pinned!=="boolean"||e.missReason!==undefined&&!Object.hasOwn(E.missedReasons,e.missReason)||e.carry!==undefined&&(!e.carry||!validOwnSlotId(e.carry.source)||!validCustomItem(e.carry.item)||!Number.isInteger(e.carry.item.sets)||e.carry.item.sets>2||e.carry.replace!==undefined&&!E.library.some(x=>x.id===e.carry.replace))||slots.has(e.id)||dates.has(e.date)||e.cancelled!==undefined&&typeof e.cancelled!=="boolean")return false;slots.add(e.id);dates.add(e.date)}}return [...(s.sessions||[]),...(s.draft?[s.draft]:[])].every(x=>x&& (x.ownSlotId===undefined||x.kind==="custom"&&validOwnSlotId(x.ownSlotId)))}
 function ownMode(v){if(["scheduled","flexible"].includes(v))ownCommit(()=>{state.ownScheduleMode=v})}
 function ownNavigate(n){ownWeekView=ownDay(ownWeekView||ownWeek(today()),7*n);if(ownWeekView<ownDay(ownWeek(today()),-84)||ownWeekView>ownDay(ownWeek(today()),70))ownWeekView=ownWeek(today());render()}
-function ownAssign(date,id,repeat){if(!E.validDate(date)||date<today()||date>ownDay(today(),70)||id&&!ownRoutine(id))return;ownCommit(()=>{if(id&&!E.restWindowAllowed(plannedStrengthDates(ownDay(date,-6),ownDay(date,6)),date))throw Error("Keep two rest days in every seven days.");const w=ownEditableWeek(ownWeek(date),date),old=w.entries.find(e=>e.date===date);if(old&&ownDone(old.id))throw Error("Completed workouts cannot be changed.");w.emptyDates=(w.emptyDates||[]).filter(d=>d!==date);if(!id)w.emptyDates.push(date);if(old?.routineId===id&&!old.cancelled){old.pinned=true;if(repeat){state.ownTemplate=state.ownTemplate.filter(t=>t.day!==ownWeekDay(date));state.ownTemplate.push({day:ownWeekDay(date),routineId:id})}return}w.entries=w.entries.filter(e=>e.date!==date);if(id){const key=date+":"+id;if(state.ownWeeks.some(w=>w.entries.some(e=>e.id===key))||ownDone(key))throw Error("That workout occurrence already exists; move it instead.");w.entries.push({id:key,routineId:id,date,pinned:true});state.ownRestDates=state.ownRestDates.filter(d=>d!==date)}if(repeat){state.ownTemplate=state.ownTemplate.filter(t=>t.day!==ownWeekDay(date));if(id)state.ownTemplate.push({day:ownWeekDay(date),routineId:id})}})}
+function ownAssign(date,id,repeat){if(!E.validDate(date)||date<today()||date>ownDay(today(),70)||id&&!ownRoutine(id))return;ownCommit(()=>{if(id&&awayOn(date))throw Error("That day is booked as time away.");if(id&&!E.restWindowAllowed(plannedStrengthDates(ownDay(date,-6),ownDay(date,6)),date))throw Error("Keep two rest days in every seven days.");const w=ownEditableWeek(ownWeek(date),date),old=w.entries.find(e=>e.date===date);if(old&&ownDone(old.id))throw Error("Completed workouts cannot be changed.");w.emptyDates=(w.emptyDates||[]).filter(d=>d!==date);if(!id)w.emptyDates.push(date);if(old?.routineId===id&&!old.cancelled){old.pinned=true;if(repeat){state.ownTemplate=state.ownTemplate.filter(t=>t.day!==ownWeekDay(date));state.ownTemplate.push({day:ownWeekDay(date),routineId:id})}return}w.entries=w.entries.filter(e=>e.date!==date);if(id){const key=date+":"+id;if(state.ownWeeks.some(w=>w.entries.some(e=>e.id===key))||ownDone(key))throw Error("That workout occurrence already exists; move it instead.");w.entries.push({id:key,routineId:id,date,pinned:true});state.ownRestDates=state.ownRestDates.filter(d=>d!==date)}if(repeat){state.ownTemplate=state.ownTemplate.filter(t=>t.day!==ownWeekDay(date));if(id)state.ownTemplate.push({day:ownWeekDay(date),routineId:id})}})}
 function ownAssignUI(date){const id=document.getElementById("ownAssign"+date).value,repeat=document.getElementById("ownRepeat"+date).checked;ownAssign(date,id,repeat)}
 function moveRoutineSwaps(first,from,to,other){
  const records=state.calendarSwaps||[];
@@ -1479,7 +1520,7 @@ function ownEditableWeek(week,date){
 }
 function ownMoveInternal(id,from,to,swap=true,permanent=false){
  const a=ownEditableWeek(ownWeek(from),from),e=a.entries.find(x=>x.id===id);
- if(!e||e.date!==from||ownDone(id)||to<today()||!E.validDate(to)||to>ownDay(today(),70)||from===to)throw Error("Choose an unfinished workout and a different available date.");
+ if(!e||e.date!==from||ownDone(id)||to<today()||!E.validDate(to)||to>ownDay(today(),70)||from===to||awayOn(to))throw Error("Choose an unfinished workout and a different available date.");
  const b=ownEditableWeek(ownWeek(to),to),other=b.entries.find(x=>x.date===to);
  if(other&&(ownDone(other.id)||!swap||from<today()))throw Error("That date is occupied. Choose another day.");
  if(other?.cancelled)throw Error("That date was marked as missed. Choose another day.");
@@ -1489,7 +1530,10 @@ function ownMoveInternal(id,from,to,swap=true,permanent=false){
   for(const r of recipients)delete r.carry;
   delete e.missReason;
  }
- const proposed=plannedStrengthDates(ownDay(to,-6),ownDay(to,6)).filter(d=>d!==from&&d!==to);
+ const planned=plannedStrengthDates(ownDay(to,-6),ownDay(to,6));
+ if(other&&Math.abs(Date.parse(from)-Date.parse(to))>6*864e5)planned.push(...plannedStrengthDates(ownDay(from,-6),ownDay(from,6)));
+ const proposed=planned.filter(d=>d!==from&&d!==to);
+ if(E.strengthDates(state.sessions||[],state.history).includes(from))proposed.push(from);
  proposed.push(to);if(other)proposed.push(from);
  if(!E.restWindowAllowed(proposed,to)||other&&!E.restWindowAllowed(proposed,from))throw Error("Keep two rest days in every seven days, including across weeks.");
  moveRoutineSwaps(e,from,to,other);
@@ -1584,7 +1628,8 @@ function ownMiss(id,date,reason,flex){
   for(let i=1;i<=14;i++){
    const d=ownDay(date,i);
    if(flex==="fixed"&&ownWeek(d)!==w.week)break;
-   if(d<today()||state.ownRestDates.includes(d)||ownWeekRows(ownWeek(d)).some(x=>x.date===d)||loggedOn(d))continue;
+   if(d<today()||awayOn(d)||state.ownRestDates.includes(d)||ownWeekRows(ownWeek(d)).some(x=>x.date===d)||loggedOn(d))continue;
+   if(!E.restWindowAllowed(plannedStrengthDates(ownDay(d,-6),ownDay(d,6)),d))continue;
    if(flex==="fixed"&&!state.ownTemplate.some(t=>t.day===ownWeekDay(d)))continue;
    available.push(d);
   }
@@ -1681,8 +1726,11 @@ function selectTrainingMode(v){
  if(!save()){if(before===undefined)delete state.trainingMode;else state.trainingMode=before;return}
  coachQuestionResult=null;coachTopic="overview";trainDay=new Date().getDay();go("Train");
 }
+function weightsAllowedOn(date){
+ return E.restWindowAllowed(E.strengthDates(state.sessions||[],state.history),date);
+}
 function strengthRestOK(){
- if(state.draft||E.restWindowAllowed(E.strengthDates(state.sessions||[],state.history),today()))return true;
+ if(state.draft?.entries?.length||weightsAllowedOn(state.draft?.date||today()))return true;
  toast("Rest from weights today: keep two rest days in every seven days. You can move your workout to another day.");return false;
 }
 function plannedStrengthDates(from,to){
@@ -1694,11 +1742,13 @@ function plannedStrengthDates(from,to){
 }
 function rollingWeekHTML(){
  if(trainingMode()!=="coach")return "";
- return '<section class="card"><h2>Start your training week</h2><p>Start with your next unfinished workout today, on any day of the week. The sequence carries across Monday with rest after the training days. Completed workouts, your split and coaching progress stay saved.</p><p class="muted compact">'+(state.rollingCoachStart?'Current training-week start: '+esc(state.rollingCoachStart.start)+'. ':'')+'Keep two rest days in every rolling seven days. Recovery may require more.</p><button onclick="startRollingWeek()" '+(state.draft?'disabled':'')+'>Start my training week today</button></section>';
+ if(p().days.length>5)return '<section class="card"><h2>Strength and rest days</h2><p>You have six workout templates. Keep two rest days in every seven by leaving out one workout. Select up to five training days to start a rolling week.</p></section>';
+ return '<section class="card"><h2>Start your training week</h2><p>Start with your next unfinished workout today, on any day of the week. The sequence carries across Monday with rest after the training days. Completed workouts, your split and coaching progress stay saved.</p><p class="muted compact">'+(weekSchedule().rolling&&state.rollingCoachStart?'Current training-week start: '+esc(state.rollingCoachStart.start)+'. ':'')+'Keep two rest days in every rolling seven days. Recovery may require more.</p><button onclick="startRollingWeek()" '+(state.draft?'disabled':'')+'>Start my training week today</button></section>';
 }
 function startRollingWeek(){
  if(state.draft||trainingMode()!=="coach")return;
  if(!strengthRestOK())return;
+ if(missedDay()){toast("Today is marked as missed or away. Choose an available day.");return}
  const days=[...p().days].sort((a,b)=>(a+6)%7-(b+6)%7);if(!days.length||days.length>5){toast("Choose one to five strength workouts before starting a flexible week.");return}
  const w=weekSchedule(),done=E.completedTemplateDays(w,state.sessions||[],state.history,today());
  let firstDays=days.filter(d=>!done.has(d));
@@ -1717,7 +1767,9 @@ function startRollingWeek(){
  if(dates.filter(d=>d>=today()).some(d=>!E.restWindowAllowed(dates,d))){toast("Starting today would leave fewer than two rest days in seven. Start after another rest day.");return}
  if(!confirm("Start your training week today? Upcoming dates will follow this new seven-day cycle. Completed workouts and your programme progress are preserved."))return;
  const next={rollingCoachStart:anchor,weekSchedules:(state.weekSchedules||[]).filter(v=>v.week<ownWeek(today())),calendarSwaps:(state.calendarSwaps||[]).filter(v=>v.scope!=="coach"||v.date<today())};
- if(saveTrainingSettings(next)){trainDay=new Date().getDay();toast("Training week started today. Your workout sequence continues across Monday.")}
+ const previousDay=trainDay;trainDay=new Date().getDay();
+ if(saveTrainingSettings(next))toast("Training week started today. Your workout sequence continues across Monday.");
+ else trainDay=previousDay;
 }
 let coachMoveOffset=0;
 function setCoachMoveWeek(value){const n=Number(value);if(Number.isInteger(n)&&n>=0&&n<=3){coachMoveOffset=n;render()}}
@@ -1731,7 +1783,7 @@ function leaveCoachDay(day){
  if(state.draft||trainingMode()!=="coach")return;
  const w=coachMoveSchedule(),e=w.entries.find(e=>e.day===day),done=E.completedTemplateDays(w,state.sessions||[],state.history,today());
  if(!e||e.date<today()||done.has(day)||!confirm("Leave this strength workout out of the selected week? Saved progress and your usual schedule are preserved."))return;
- const next={...w,entries:w.entries.filter(v=>v.day!==day),dropped:[...new Set([...w.dropped,day])],note:"A strength workout was explicitly left out to allow rest. Your usual schedule is unchanged."};
+ const next={...w,entries:w.entries.filter(v=>v.day!==day),dropped:[...new Set([...w.dropped,day])],omitted:[...new Set([...(w.omitted||[]),day])],note:"A strength workout was explicitly left out to allow rest. Your usual schedule is unchanged."};
  if(E.validWeekSchedule(next)&&saveTrainingSettings({weekSchedules:[...(state.weekSchedules||[]).filter(v=>v.week!==w.week),next].sort((a,b)=>a.week.localeCompare(b.week)).slice(-26)}))toast("Workout left out of this week. Your saved progress is preserved.");
 }
 function moveCoachDay(day){
@@ -1840,7 +1892,7 @@ function draftDayNotice(d){
 }
 function refreshWorkoutDate(){
  const host=document.getElementById("draftDayNotice");
- if(renderedDate!==today()&&(calendarOpen||tab==="Today"&&state.draft)){render();return}
+ if(renderedDate!==today()&&(calendarOpen||tab==="Today"||!state.draft&&["Train","Coach","Cardio"].includes(tab))){render();return}
  if(host&&state.draft)host.innerHTML=draftDayNotice(state.draft);
 }
 function timeLeftPanel(){
@@ -1937,15 +1989,22 @@ function workoutContent(){
  return '<section class="card">'+picker+'<div class="row"><button onclick="moveFocus(-1)" '+(focusIndex===0?"disabled":"")+'>‹ Previous</button><b>'+(focusIndex+1)+' / '+count+'</b><button onclick="moveFocus(1)" '+(focusIndex>=count-1?"disabled":"")+'>Next ›</button></div></section>'+(focusIndex<d.entries.length?entryHTML(d.entries[focusIndex],focusIndex):workoutCardioAnchor());
 }
 function extraChoices(){let d=state.draft;if(!d)return [];return E.library.filter(x=>E.eligible(p(),x)&&!lastPain(x.id)&&E.exerciseSoreness(x,todayCheck())<7&&!d.entries.some(e=>e.id===x.id)&&!(d.replaced||[]).some(e=>e.id===x.id))}
-function addExerciseHTML(){let d=state.draft;if(d.entries.length>=12||readiness().level==="rest")return "";return '<section class="card"><details><summary>+ Add an exercise</summary><p class="muted compact">Optional extra work. Keep within your recovery and available time.</p><select id="extraExercise">'+extraChoices().map(x=>'<option value="'+x.id+'">'+esc(x.name+" · "+x.muscle)+'</option>').join("")+'</select><button class="alternative" onclick="addExercise()">Add to workout</button></details></section>'}
+function addExerciseHTML(){let d=state.draft;if(!d.entries.length&&!weightsAllowedOn(d.date)||d.entries.length>=12||readiness().level==="rest")return "";return '<section class="card"><details><summary>+ Add an exercise</summary><p class="muted compact">Optional extra work. Keep within your recovery and available time.</p><select id="extraExercise">'+extraChoices().map(x=>'<option value="'+x.id+'">'+esc(x.name+" · "+x.muscle)+'</option>').join("")+'</select><button class="alternative" onclick="addExercise()">Add to workout</button></details></section>'}
 function addExercise(){
- let d=state.draft;if(!d||d.entries.length>=12||readiness().level==="rest")return;
+ let d=state.draft;if(!d||d.entries.length>=12||readiness().level==="rest"||!strengthRestOK())return;
  let x=extraChoices().find(x=>x.id===document.getElementById("extraExercise").value);if(!x)return;
  const light=readiness().level==="reduced"||block().phase==="recovery"||d.entries.some(e=>e.support)||localRecovery(x)?.level==="caution",[min,max]=E.repRange(p(),x);
- d.entries.push(makeEntry({...x,sets:light?1:2,min,max,adapted:light,rir:light?4:E.effortPolicy(p(),block(),x).min}));focusIndex=d.entries.length-1;save();render();
+ const extra=makeEntry({...x,sets:light?1:2,min,max,adapted:light,rir:light?4:E.effortPolicy(p(),block(),x).min});
+ // Adding a lift to cardio should not fulfil a scheduled strength template.
+ const independent=!d.entries.length&&!d.kind;
+ const next={...d,entries:[...d.entries,extra],...(independent?{kind:"quick",weightsStartedAt:Date.now(),weightsBudgetMinutes:weightsBudget(d.date)}:{})};
+ state.draft=next;
+ if(save())focusIndex=next.entries.length-1;
+ else state.draft=d;
+ render();
 }
-function removeUnstarted(i){let d=state.draft,x=d?.entries[i];if(!x||x.pain||x.sets.some(s=>s.done)){toast("Completed or painful exercise records cannot be removed.");return}if(!confirm("Remove this unstarted exercise from the current workout?"))return;d.entries.splice(i,1);focusIndex=Math.min(focusIndex,d.entries.length);save();render()}
-function quickStart(){if(!strengthRestOK())return;if(!requireRecovery())return;if(state.draft)return;if(missedDay()){toast(awayOn(today())?"Planned time away today.":"Workout missed. Rest today.");return}focusIndex=0;if(readiness().level==="rest"){toast("Rest recommended today.");return}let x=E.library.find(x=>x.id===document.getElementById("quick").value);if(!x||!E.eligible(p(),x)||lastPain(x.id)||E.exerciseSoreness(x,todayCheck())>=7){toast("Choose an exercise that does not load severely sore muscles.");return}state.draft={date:today(),day:new Date().getDay(),kind:"quick",entries:[makeEntry(adaptForToday({...x,sets:2,min:E.repRange(p(),x)[0],max:E.repRange(p(),x)[1]}))],cardio:cardioDraft(new Date().getDay(),[x]),replaced:[]};captureResetTemplate();save();render()}
+function removeUnstarted(i){let d=state.draft,x=d?.entries[i];if(!x||x.pain||x.sets.some(s=>s.done)){toast("Completed or painful exercise records cannot be removed.");return}if(!confirm("Remove this unstarted exercise from the current workout?"))return;d.entries.splice(i,1);if(!save()){d.entries.splice(i,0,x);render();return}focusIndex=Math.min(focusIndex,d.entries.length);render()}
+function quickStart(){if(!strengthRestOK())return;if(!requireRecovery())return;if(state.draft)return;if(missedDay()){toast(awayOn(today())?"Planned time away today.":"Workout missed. Rest today.");return}focusIndex=0;if(readiness().level==="rest"){toast("Rest recommended today.");return}let x=E.library.find(x=>x.id===document.getElementById("quick").value);if(!x||!E.eligible(p(),x)||lastPain(x.id)||E.exerciseSoreness(x,todayCheck())>=7){toast("Choose an exercise that does not load severely sore muscles.");return}state.draft={date:today(),day:new Date().getDay(),kind:"quick",entries:[makeEntry(adaptForToday({...x,sets:2,min:E.repRange(p(),x)[0],max:E.repRange(p(),x)[1]}))],cardio:cardioDraft(new Date().getDay(),[x]),replaced:[]};captureResetTemplate();if(!save()){state.draft=null;render();return}render()}
 function currentExerciseSensation(x,b=block()){
  const repCeiling=x.max??E.repRange(p(),x)[1];
  return E.exerciseSensation({...x,max:repCeiling},state.history,today(),gymId(),undefined,b.induction,{cycleStart:b.cycleStart,phase:b.phase,checks:state.checkins||[]});
@@ -2310,7 +2369,7 @@ function fullReset(){
  if(!confirm("Permanently delete all FORGE data on this device for BOTH people, including partner profiles, drafts, saved workouts, cardio, weight history and preferences?"))return;
  let fresh=initial();
  try{writeState(fresh,true)}catch(e){toast("Full reset failed. Existing data has not been replaced.");return}
- state=fresh;partnerPending=null;unreadableSnapshot=null;coachQuestionResult=null;coachTopic="overview";storageOK=true;query="";filter="";timerEnd=0;focusMode=false;focusIndex=0;calendarMonth=today().slice(0,7);calendarDay=today();go("Settings");toast("FORGE reset. Set up a new profile.");
+ state=fresh;journal=null;trainDay=new Date().getDay();coachMoveOffset=0;calendarDate=null;ownWeekView="";partnerPending=null;unreadableSnapshot=null;coachQuestionResult=null;coachTopic="overview";storageOK=true;query="";filter="";timerEnd=0;focusMode=false;focusIndex=0;calendarMonth=today().slice(0,7);calendarDay=today();go("Settings");toast("FORGE reset. Set up a new profile.");
 }
 function discard(){if(!state.draft||!confirm("Discard this unsaved workout?"))return;let next={...state,draft:null};try{if(!storageOK)throw Error();writeState(next)}catch(e){toast("Discard failed. Your draft remains open.");return}state=next;timerEnd=0;focusIndex=0;render()}
 function secondsLeft(){return timerPaused>0?timerPaused:Math.max(0,Math.ceil((timerEnd-Date.now())/1000))}
@@ -2341,6 +2400,7 @@ function showTimer(){
  let x=d.entries.find(x=>x.id===timerExercise);document.getElementById("restTitle").textContent=x?.name||"Rest timer";document.getElementById("restDigits").textContent=n?timerText(n):"READY";document.getElementById("restMessage").textContent=timerPaused?"Countdown paused. Resume when ready.":n?"Recover fully before your next set.":"Timer finished. Continue when you feel ready.";let pb=document.getElementById("pauseRestButton");if(pb){pb.textContent=timerPaused?"Resume":"Pause";pb.disabled=!n;}let fraction=n?Math.min(100,100*n/timerDuration):0;document.getElementById("restProgress").style.background="conic-gradient(#ff3a58 "+fraction+"%,#ffffff16 "+fraction+"%)";document.getElementById("restTotal").textContent="of "+timerText(timerDuration);document.getElementById("restDigits").className="timer-digits"+(n?"":" ready");
 }
 if(document.addEventListener)document.addEventListener("keydown",e=>{if(e.key==="Escape"&&timerOpen)closeRest()});setInterval(showTimer,250);
+setInterval(()=>{if(document.visibilityState==="visible"&&renderedDate!==today())refreshWorkoutDate()},30000);
 function cardioInsights(){
  const local=state.cardio.filter(h=>outdoorCardioTypes.includes(h.type)||(h.gymId||"main")===gymId()).map(h=>outdoorCardioTypes.includes(h.type)?{...h,gymId:"outdoor"}:h).sort((a,b)=>a.date.localeCompare(b.date));
  const types=[...new Set(local.map(h=>h.type))];
@@ -2812,6 +2872,7 @@ function partnerCommit(next){
  state=next;return true;
 }
 function resetAthleteView(destination){
+ journal=null;calendarOpen=false;calendarDate=null;trainDay=new Date().getDay();coachMoveOffset=0;
  setupCustomCatalogue(state);upgradeSavedProgrammes();
  for(const id of ["recoveryDialog","exerciseFeedbackDialog"]){const el=document.getElementById(id);if(el.open)el.close()}
  exercisePrompt=null;recoveryDialogDate="";policyFrame=null;query="";filter="";customSearch="";customMuscle="";ownWeekView="";missedOpen=false;coachQuestionResult=null;coachTopic="overview";focusIndex=0;focusMode=false;calendarMonth=today().slice(0,7);calendarDay=today();
@@ -2990,7 +3051,7 @@ function validBackup(s){
  finally{E.library.splice(E.library.length-E.library.filter(x=>x.baseLift).length,Infinity,...prior)}
 }
 function validAthleteBackup(s){return !!s&&E.validMaintenancePeriods(s.maintenancePeriods)&&validPlanningData(s)&&validCalendarSwaps(s.calendarSwaps)&&E.validExerciseChoices(s.exerciseChoices)&&(s.draft?.partnerSession===undefined||typeof s.draft.partnerSession==="boolean")&&(s.draft?.partnerSkipped===undefined||Array.isArray(s.draft.partnerSkipped)&&s.draft.partnerSkipped.length<=30&&s.draft.partnerSkipped.every(r=>r&&E.library.some(x=>x.id===r.id)&&typeof r.reason==="string"&&r.reason.length<=150))&&partnerStateValid(s)&&(s.profile?.previousCoachSchedule===undefined||validCoachSchedule(s.profile.previousCoachSchedule))&&validCardioPreferences(s.profile||{})&&E.validCycleSettings(s.profile||{})&&(s.sessions===undefined||Array.isArray(s.sessions)&&s.sessions.every(r=>r&&(r.plannedWorkingSets===undefined||Number.isSafeInteger(r.plannedWorkingSets)&&r.plannedWorkingSets>=r.sets&&r.plannedWorkingSets>0)&&(r.actualWeightsMinutes==null||Number.isInteger(r.actualWeightsMinutes)&&num(r.actualWeightsMinutes,1,600))&&(r.plannedWeightsMinutes==null||Number.isInteger(r.plannedWeightsMinutes)&&num(r.plannedWeightsMinutes,0,2000))&&(r.timeSetOffset==null||Number.isInteger(r.timeSetOffset)&&num(r.timeSetOffset,-3,1))&&(r.doseAnchor===undefined||E.validDoseAnchor(r.doseAnchor))&&(r.coachSchedule===undefined||validCoachSchedule(r.coachSchedule))&&(r.complete===undefined||typeof r.complete==="boolean")))&&(s.history===undefined||Array.isArray(s.history)&&s.history.every(r=>r&&(r.complete===undefined||typeof r.complete==="boolean")&&(r.prescribedSets===undefined||Number.isInteger(r.prescribedSets)&&r.prescribedSets>=0&&r.prescribedSets<=15)))&&(!Array.isArray(s.checkins)||s.checkins.every(c=>c&&(c.muscleSoreness===undefined||E.validSorenessRatings(c.muscleSoreness))))&&validOwnSchedule(s)&&(s?.recoveryPromptDate===undefined||E.validDate(s.recoveryPromptDate))&&[s?.history,s?.sessions,s?.cardio,s?.weigh,s?.checkins,s?.measurements,s?.habits,s?.coachMemory,s?.coachResponses].every(a=>a===undefined||Array.isArray(a)&&a.every(r=>r&&E.validDate(r.date)))&&[...(s?.sessions||[]),...(s?.draft?[s.draft]:[])].every(r=>(r.timeLimitMinutes===undefined||(Number.isInteger(r.timeLimitMinutes)&&r.timeLimitMinutes>=1&&r.timeLimitMinutes<=240))&&(r.kind===undefined||["planned","custom","quick"].includes(r.kind))&&(r.day===undefined||Number.isInteger(r.day)&&r.day>=0&&r.day<=6))&&(s?.draft===undefined||s.draft===null||E.validDate(s.draft.date))&&(s?.checkins===undefined||s.checkins.every(r=>r.missedReviewed===undefined||typeof r.missedReviewed==="boolean"))&&(s?.weekSchedules===undefined||Array.isArray(s.weekSchedules)&&s.weekSchedules.length<=26&&s.weekSchedules.every(E.validWeekSchedule)&&new Set(s.weekSchedules.map(w=>w.week)).size===s.weekSchedules.length)&&(s?.coachResponses===undefined||Array.isArray(s.coachResponses)&&s.coachResponses.length<=90&&s.coachResponses.every(r=>r&&typeof r.date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(r.date)&&E.promptAnswers.includes(r.answer)&&(["fatigue","cardio"].includes(r.id)||E.muscles.some(m=>r.id==="muscle:"+m))))&&(s?.profile?.allowHIIT===undefined||typeof s.profile.allowHIIT==="boolean")&&(s?.trainingMode===undefined||["coach","own"].includes(s.trainingMode))&&validCustomData(s||{})&&validGyms(s)&&(s?.coachMemory===undefined||Array.isArray(s.coachMemory)&&s.coachMemory.length<=40&&s.coachMemory.every(q=>q&&typeof q.date==="string"&&["overview","profile","body","reliability","block","progress","recovery","plateau","cardio","schedule","nutrition"].includes(q.topic)&&(q.question===undefined||typeof q.question==="string"&&q.question.length<=300)&&typeof q.answer==="string"&&q.answer.length<=5000))&&(s?.draft?.reviewOpen===undefined||typeof s.draft.reviewOpen==="boolean")&&validReview(s?.draft?.review)&&(!s?.sessions||Array.isArray(s.sessions)&&s.sessions.every(x=>x&&validReview(x.review)&&(x.exerciseIds===undefined||Array.isArray(x.exerciseIds)&&x.exerciseIds.length<=30&&new Set(x.exerciseIds).size===x.exerciseIds.length&&x.exerciseIds.every(id=>E.library.some(v=>v.id===id)))))&&(!s?.draft?.timerExercise||E.library.some(x=>x.id===s.draft.timerExercise))&&(!s?.draft?.timerDuration||num(s.draft.timerDuration,15,600))&&(s?.draft?.timerPaused===undefined||Number.isInteger(s.draft.timerPaused)&&num(s.draft.timerPaused,0,600))&&(s?.profile?.weightGoal===undefined||["none","loss","maintain"].includes(s.profile.weightGoal))&&(s?.measurements===undefined||Array.isArray(s.measurements)&&s.measurements.every(x=>x&&typeof x.date==="string"&&x.values&&Object.keys(x.values).length>0&&Object.entries(x.values).every(([k,v])=>E.measurementFields.includes(k)&&num(v,10,300))))&&(s?.habits===undefined||Array.isArray(s.habits)&&s.habits.length<=365&&s.habits.every(x=>x&&typeof x.date==="string"&&["produce","protein","water"].every(k=>typeof x[k]==="boolean")))&&(s?.profile?.repStyle===undefined||E.repStyles.includes(s.profile.repStyle))&&(!s?.checkins||Array.isArray(s.checkins)&&s.checkins.every(x=>x&& (x.soreMuscles===undefined||Array.isArray(x.soreMuscles)&&x.soreMuscles.every(m=>E.muscles.includes(m)))))&& (s?.profile?.goal===undefined||E.goals.includes(s.profile.goal))&& (s?.walkthroughOnLaunch===undefined||typeof s.walkthroughOnLaunch==="boolean")&&(s?.walkthroughSeen===undefined||typeof s.walkthroughSeen==="boolean")&& (!s?.loadSteps||(typeof s.loadSteps==="object"&&!Array.isArray(s.loadSteps)&&Object.entries(s.loadSteps).every(([id,v])=>E.library.some(x=>x.id===id)&&num(v,.25,50))))&& (!s?.checkins||(Array.isArray(s.checkins)&&s.checkins.length<=90&&s.checkins.every(x=>typeof x.date==="string"&&["normal","reduced","rest"].includes(x.level)&&(x.sleep===undefined||x.sleep===""||num(x.sleep,0,24)))))&& (!s?.sessions||(Array.isArray(s.sessions)&&s.sessions.every(x=>typeof x.date==="string"&&num(x.sets,0,1000)&&num(x.reps,0,200000)&&num(x.volume,0,1e9)&&num(x.cardioMinutes,0,600))))&& (!s?.machineNotes||(typeof s.machineNotes==="object"&&!Array.isArray(s.machineNotes)&&Object.entries(s.machineNotes).every(([id,v])=>E.library.some(x=>x.id===id)&&typeof v==="string"&&v.length<=500)))&& (!s?.profile?.unavailable||(Array.isArray(s.profile.unavailable)&&s.profile.unavailable.every(id=>E.library.some(x=>x.id===id))))&& (!s?.draft?.resetTemplate||validResetTemplate(s.draft.resetTemplate))&& (!s?.profile?.cardioEquipment||(Array.isArray(s.profile.cardioEquipment)&&s.profile.cardioEquipment.every(x=>E.cardioModes.some(m=>m.type===x))))&&(!s?.draft?.cardio||validSessionCardio(s.draft.cardio))&& s&&s.schema===1&&s.profile&&typeof s.profile.name==="string"&&Array.isArray(s.profile.days)&&s.profile.days.length<=6&&new Set(s.profile.days).size===s.profile.days.length&&s.profile.days.every(d=>Number.isInteger(d)&&d>=0&&d<=6)&&E.muscles.every(m=>modes.includes(s.profile.muscles?.[m]))&&["equipment","excluded","preferred"].every(k=>Array.isArray(s.profile[k])&&s.profile[k].every(v=>typeof v==="string"))&&Array.isArray(s.history)&&s.history.every(h=>h&&validFeedback(h)&&E.library.some(x=>x.id===h.id)&&typeof h.date==="string"&&Array.isArray(h.sets)&&h.sets.every(validSet))&&Array.isArray(s.cardio)&&s.cardio.every(x=>x&&typeof x.date==="string"&&num(x.minutes,1,600)&&(x.reviewCapacity===undefined||reviewFields.cardioCapacity.includes(x.reviewCapacity))&&validCardioFormat(x.format)&&validCardioFormat(x.prescribedFormat))&&Array.isArray(s.weigh)&&s.weigh.every(x=>typeof x.date==="string"&&num(x.kg,30,350))&&(!s.draft||(typeof s.draft.date==="string"&&Number.isInteger(s.draft.day)&&Array.isArray(s.draft.entries)&&s.draft.entries.every(e=>e&&validFeedback(e)&&(e.trialFor===undefined||e.trialFor===e.baseId&&E.compatibleTrial(E.library.find(x=>x.id===e.trialFor),E.library.find(x=>x.id===e.id)))&&E.library.some(x=>x.id===e.id)&&Array.isArray(e.sets)&&e.sets.every(validSet)&&typeof e.note==="string")&&(!s.draft.replaced||(Array.isArray(s.draft.replaced)&&s.draft.replaced.every(h=>h&&validFeedback(h)&&E.library.some(x=>x.id===h.id)&&typeof h.date==="string"&&Array.isArray(h.sets)&&h.sets.every(validSet))))))&&num(s.profile.minutes,15,120)&&num(s.profile.cardio,0,120)&&["new","experienced"].includes(s.profile.experience)}
-async function restore(f){if(!f)return;try{let s=JSON.parse(await f.text());if(!validBackup(s))throw Error();if(confirm("Replace ALL local records for both people with this backup?")){migrateCardioTarget(s);reviewLegacyRecords(s);reviewLegacyRecords(s.partnerData);writeState(s,true);state=s;setupCustomCatalogue(state);upgradeSavedProgrammes();partnerPending=null;unreadableSnapshot=null;storageOK=true;timerEnd=Number(state.draft?.timerEnd)||0;timerExercise=state.draft?.timerExercise||"";timerDuration=Number(state.draft?.timerDuration)||90;timerPaused=Number(state.draft?.timerPaused)||0;timerOpen=false;focusIndex=0;render();toast("Backup restored")}}catch(e){toast("Invalid or incompatible backup. Existing records were not replaced.")}}
+async function restore(f){if(!f)return;try{let s=JSON.parse(await f.text());repairMinuteBudgets(s);if(!validBackup(s))throw Error();if(confirm("Replace ALL local records for both people with this backup?")){migrateCardioTarget(s);reviewLegacyRecords(s);reviewLegacyRecords(s.partnerData);writeState(s,true);state=s;unreadableSnapshot=null;storageOK=true;resetAthleteView(state.draft?"Train":"Settings");toast("Backup restored")}}catch(e){toast("Invalid or incompatible backup. Existing records were not replaced.")}}
 const APP_URL="https://tribalspamdex.github.io/forge/";
 async function copyAppLink(){
  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(APP_URL);toast("FORGE link copied.");return "copied"}}catch(e){}
@@ -3006,9 +3067,14 @@ async function updateApp(){
  if(updateBusy)return;updateBusy=true;toast("Checking published version…");
  try{
   const u=new URL("./index.html",location.href);u.searchParams.set("forge_update",String(Date.now()));
-  const response=await fetch(u.href,{cache:"no-store"});
-  if(!response.ok)throw Error("Site unavailable");
-  const html=await response.text(),version=html.match(/VERSION="(\d+\.\d+\.\d+)"/)?.[1];
+  const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),15000);
+  let html;
+  try{
+   const response=await fetch(u.href,{cache:"no-store",signal:abort.signal});
+   if(!response.ok)throw Error("Site unavailable");
+   html=await response.text();
+  }finally{clearTimeout(timeout)}
+  const version=html.match(/VERSION="(\d+\.\d+\.\d+)"/)?.[1];
   if(!version)throw Error("No published version marker");
   const compare=(a,b)=>{const x=a.split(".").map(Number),y=b.split(".").map(Number);for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]-y[i];return 0};
   if(compare(version,VERSION)<0){toast("The published site is older than this app. Existing version retained.");return}
