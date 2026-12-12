@@ -100,9 +100,9 @@ body:has(#exerciseFeedbackDialog[open]){overflow:hidden;overscroll-behavior:none
 <div class="fuel-bar"><form method="dialog"><button class="subtle" autofocus>‹ Back to FORGE</button></form></div>
 <div id="fuelStatus" class="fuel-status"><p id="fuelMessage" role="status">Loading Fuel…</p><button id="fuelRetry" class="subtle" onclick="loadFuel()" hidden>Try again</button></div>
 <iframe id="fuelFrame" class="fuel-frame" title="Fuel meal planner" hidden></iframe>
-</dialog><script src="engine.js?forge_asset=1.34.0"></script><script src="stretches.js?forge_asset=1.34.0"></script><script>
+</dialog><script src="engine.js?forge_asset=1.35.0"></script><script src="stretches.js?forge_asset=1.35.0"></script><script>
 "use strict";
-const VERSION="1.34.0",KEY="forge.local.v1",E=Forge,app=document.getElementById("app"),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],modes=["develop","priority","maintain","exclude"],cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"];
+const VERSION="1.35.0",KEY="forge.local.v1",E=Forge,app=document.getElementById("app"),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],modes=["develop","priority","maintain","exclude"],cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"];
 const initial=()=>({schema:1,profile:E.defaults(),history:[],cardio:[],weigh:[],draft:null,recovery:"good",recoveryDate:"",machineNotes:{},sessions:[],checkins:[],loadSteps:{},walkthroughSeen:false,walkthroughOnLaunch:true,activeGym:"main",gyms:{},measurements:[],habits:[],coachMemory:[],coachResponses:[],weekSchedules:[],customRoutines:[],customBuilder:null,ownTemplate:[],ownWeeks:[],ownRestDates:[],ownScheduleMode:"scheduled",trainingMode:"coach",cardioTargetVersion:1});
 let unreadableSnapshot=null;
 let lastStoredRaw=null,loadedStateRaw=null;
@@ -553,7 +553,7 @@ function awayProjection(rows,week,own,ranges=state.timeAway||[]){
  return out.sort((a,b)=>a.date.localeCompare(b.date));
 }
 function coachSchedule(date){
- const week=ownWeek(date),record=(state.weekSchedules||[]).find(w=>w.week===week),base=E.effectiveWeek(p(),date,record);
+ const week=ownWeek(date),record=(state.weekSchedules||[]).find(w=>w.week===week),base=E.effectiveWeek(p(),date,record||E.rollingCoachWeek(p(),date,state.rollingCoachStart));
  if(!state.timeAway?.length)return base;
  return {...base,entries:awayProjection(base.entries,week,false).filter(r=>!r.awayHeld)};
 }
@@ -602,6 +602,7 @@ function removeTimeAway(from){
  if(saveTrainingSettings({timeAway:ranges}))toast("Calendar updated.");
 }
 function validPlanningData(s){
+ if(!E.validRollingStart(s.rollingCoachStart))return false;
  const minutes=n=>Number.isInteger(n)&&n>=15&&n<=120;
  const map=(v,key)=>v===undefined||v&&typeof v==="object"&&!Array.isArray(v)&&Object.entries(v).every(([k,n])=>key(k)&&minutes(n));
  if(!validLiftGoals(s.liftGoals))return false;
@@ -1691,6 +1692,33 @@ function plannedStrengthDates(from,to){
  }
  return [...dates];
 }
+function rollingWeekHTML(){
+ if(trainingMode()!=="coach")return "";
+ return '<section class="card"><h2>Start your training week</h2><p>Start with your next unfinished workout today, on any day of the week. The sequence carries across Monday with rest after the training days. Completed workouts, your split and coaching progress stay saved.</p><p class="muted compact">'+(state.rollingCoachStart?'Current training-week start: '+esc(state.rollingCoachStart.start)+'. ':'')+'Keep two rest days in every rolling seven days. Recovery may require more.</p><button onclick="startRollingWeek()" '+(state.draft?'disabled':'')+'>Start my training week today</button></section>';
+}
+function startRollingWeek(){
+ if(state.draft||trainingMode()!=="coach")return;
+ if(!strengthRestOK())return;
+ const days=[...p().days].sort((a,b)=>(a+6)%7-(b+6)%7);if(!days.length||days.length>5){toast("Choose one to five strength workouts before starting a flexible week.");return}
+ const w=weekSchedule(),done=E.completedTemplateDays(w,state.sessions||[],state.history,today());
+ let firstDays=days.filter(d=>!done.has(d));
+ const old=state.rollingCoachStart;
+ if(old&&E.validRollingStart(old)&&old.signature===[...days].sort((a,b)=>a-b).join(",")&&old.start<=today()){
+  const cycle=Math.floor((Date.parse(today())-Date.parse(old.start))/864e5/7),from=ownDay(old.start,cycle*7),complete=new Set((state.sessions||[]).filter(s=>s.date>=from&&s.date<=today()&&s.sets>0&&(!s.kind||s.kind==="planned")).map(s=>s.day));
+  firstDays=(cycle===0?old.firstDays:days).filter(d=>!complete.has(d));
+ }
+ if(!firstDays.length){toast("All workouts in this week are already complete. Keep your planned rest.");return}
+ if(E.strengthDates(state.sessions||[],state.history).includes(today())){toast("Strength is already logged today. Start the new training week on an untrained day.");return}
+ const priorEntries=w.entries.filter(e=>done.has(e.day)&&e.date<today());
+ const anchor={start:today(),signature:[...days].sort((a,b)=>a-b).join(","),days,firstDays,priorEntries};
+ if(!E.validRollingStart(anchor)||!E.rollingCoachWeek(p(),today(),anchor)){toast("This start conflicts with saved workouts. Keep your current schedule and choose another day.");return}
+ const dates=E.strengthDates(state.sessions||[],state.history);
+ for(let cycle=0;cycle<2;cycle++)for(let i=0;i<(cycle===0?firstDays:days).length;i++)dates.push(ownDay(today(),cycle*7+i));
+ if(dates.filter(d=>d>=today()).some(d=>!E.restWindowAllowed(dates,d))){toast("Starting today would leave fewer than two rest days in seven. Start after another rest day.");return}
+ if(!confirm("Start your training week today? Upcoming dates will follow this new seven-day cycle. Completed workouts and your programme progress are preserved."))return;
+ const next={rollingCoachStart:anchor,weekSchedules:(state.weekSchedules||[]).filter(v=>v.week<ownWeek(today())),calendarSwaps:(state.calendarSwaps||[]).filter(v=>v.scope!=="coach"||v.date<today())};
+ if(saveTrainingSettings(next)){trainDay=new Date().getDay();toast("Training week started today. Your workout sequence continues across Monday.")}
+}
 let coachMoveOffset=0;
 function setCoachMoveWeek(value){const n=Number(value);if(Number.isInteger(n)&&n>=0&&n<=3){coachMoveOffset=n;render()}}
 function coachMoveSchedule(){return coachSchedule(ownDay(ownWeek(today()),coachMoveOffset*7))}
@@ -1758,7 +1786,7 @@ function changeCoachSplit(value){
  }
  render();
 }
-function trainingModeHTML(){return maintenanceHTML()+'<div class="forge-mode" role="group" aria-label="Training mode">'+[["coach","Coach plan"],["own","My workouts"]].map(([v,label])=>'<button class="'+(trainingMode()===v?"active":"")+'" aria-pressed="'+(trainingMode()===v)+'" onclick="selectTrainingMode(\''+v+'\')">'+label+'</button>').join("")+'</div>'+(trainingMode()==="coach"?splitPickerHTML()+coachMovesHTML():"")+'<p class="muted compact">'+(trainingMode()==="own"?"You choose your exercises. Your coach guides progression.":(p().days.length?E.coachSplit(p()).join(" · "):"Choose your strength days in Settings."))+'</p>'}
+function trainingModeHTML(){return maintenanceHTML()+'<div class="forge-mode" role="group" aria-label="Training mode">'+[["coach","Coach plan"],["own","My workouts"]].map(([v,label])=>'<button class="'+(trainingMode()===v?"active":"")+'" aria-pressed="'+(trainingMode()===v)+'" onclick="selectTrainingMode(\''+v+'\')">'+label+'</button>').join("")+'</div>'+(trainingMode()==="coach"?splitPickerHTML()+rollingWeekHTML()+coachMovesHTML():"")+'<p class="muted compact">'+(trainingMode()==="own"?"You choose your exercises. Your coach guides progression.":(p().days.length?E.coachSplit(p()).join(" · "):"Choose your strength days in Settings."))+'</p>'}
 let trainDay=new Date().getDay();
 function selectTrainDay(day){if(!Number.isInteger(day)||day<0||day>6)return;trainDay=day;render()}
 function trainWeekHTML(){return '<div class="forge-week" role="group" aria-label="Select training day">'+[1,2,3,4,5,6,0].map(day=>'<button class="'+(trainDay===day?"active":"")+'" aria-pressed="'+(trainDay===day)+'" aria-label="'+["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][day]+'" onclick="selectTrainDay('+day+')">'+days[day]+'<small aria-hidden="true">'+(dayEntry(day)?completedTemplateDays().has(dayEntry(day).day)?"✓":"●":weekSchedule().missed.some(m=>m.date===weekDates()[(day+6)%7])?"–":"·")+'</small></button>').join("")+'</div>'}

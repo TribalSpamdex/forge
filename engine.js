@@ -1,5 +1,5 @@
-/* FORGE v1.34.0 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="1.34.0";
+/* FORGE v1.35.0 – independent local coaching rules */
+const FORGE_ENGINE_VERSION="1.35.0";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -2069,6 +2069,18 @@ function validWeekSchedule(s){
  const allowed=s.signature?s.signature.split(",").map(Number):[],inWeek=d=>validDate(d)&&d>=s.week&&d<=shiftDate(s.week,6);
  return new Set(allowed).size===allowed.length&&s.entries.every(r=>r&&inWeek(r.date)&&allowed.includes(r.day)&&typeof r.light==="boolean")&&new Set(s.entries.map(r=>r.date)).size===s.entries.length&&new Set(s.entries.map(r=>r.day)).size===s.entries.length&&s.missed.every(r=>r&&inWeek(r.date)&&allowed.includes(r.day)&&Object.hasOwn(missedReasons,r.reason)&&Object.hasOwn(missedFlex,r.flex))&&new Set(s.missed.map(r=>r.date)).size===s.missed.length&&!s.entries.some(r=>s.missed.some(m=>m.date===r.date))&&s.dropped.every(d=>allowed.includes(d))&&new Set(s.dropped).size===s.dropped.length&&!s.dropped.some(d=>s.entries.some(r=>r.day===d));
 }
+function validRollingStart(v){return v===undefined||!!v&&validDate(v.start)&&typeof v.signature==="string"&&Array.isArray(v.days)&&v.days.length>=1&&v.days.length<=5&&new Set(v.days).size===v.days.length&&v.days.every(d=>Number.isInteger(d)&&d>=0&&d<=6)&&v.signature===[...v.days].sort((a,b)=>a-b).join(",")&&Array.isArray(v.firstDays)&&v.firstDays.length>0&&new Set(v.firstDays).size===v.firstDays.length&&v.firstDays.every(d=>v.days.includes(d))&&Array.isArray(v.priorEntries)&&v.priorEntries.length<=5&&v.priorEntries.every(e=>e&&validDate(e.date)&&e.date<v.start&&weekStart(e.date)===weekStart(v.start)&&v.days.includes(e.day)&&typeof e.light==="boolean")}
+function rollingCoachWeek(p,date,anchor){
+ if(!anchor||!validRollingStart(anchor)||anchor.signature!==weekSignature(p)||weekStart(date)<weekStart(anchor.start))return null;
+ const week=weekStart(date),entries=anchor.priorEntries.filter(e=>weekStart(e.date)===week).map(e=>({...e}));
+ const first=Math.max(0,Math.floor((Date.parse(week)-Date.parse(anchor.start))/864e5/7));
+ for(let cycle=first;cycle<=first+1;cycle++){
+  const start=shiftDate(anchor.start,cycle*7),days=cycle===0?anchor.firstDays:anchor.days;
+  days.forEach((day,i)=>{const d=shiftDate(start,i);if(weekStart(d)===week)entries.push({date:d,day,light:false})});
+ }
+ const result={week,signature:anchor.signature,entries:entries.sort((a,b)=>a.date.localeCompare(b.date)),missed:[],dropped:[],rolling:true,note:"Training weeks start on "+anchor.start+" and continue across calendar Mondays. Rest and recovery limits still apply."};
+ return validWeekSchedule(result)?result:null;
+}
 function effectiveWeek(p,date,record){
  const week=weekStart(date),signature=weekSignature(p);
  if(record&&record.week===week&&record.signature===signature&&validWeekSchedule(record))return record;
@@ -2101,7 +2113,7 @@ function missedWorkoutPlan(p,date,missDate,reason,flex,record,sessions=[],histor
  const completions=templateCompletions(old,sessions,history,date),locked=[];
  for(const [day,actual] of completions)if(!blocked.has(actual)&&!locked.some(x=>x.date===actual))locked.push({date:actual,day,light:old.entries.find(x=>x.day===day)?.light||false});
  // Include previously dropped templates when new availability makes room.
- const pending=p.days.filter(day=>!fulfilled.has(day)).map(day=>old.entries.find(x=>x.day===day)||{date:scheduleDate(old.week,day),day,light:false}).sort((a,b)=>a.date.localeCompare(b.date));
+ const pending=p.days.filter(day=>!fulfilled.has(day)&&(!old.rolling||old.entries.some(e=>e.day===day)||old.dropped.includes(day))).map(day=>old.entries.find(x=>x.day===day)||{date:scheduleDate(old.week,day),day,light:false}).sort((a,b)=>a.date.localeCompare(b.date));
  const available=[];
  for(let d=date;d<=end;d=shiftDate(d,1))if(!blocked.has(d)&&!completed.has(d)&&(flex==="flexible"||flex==="weekdays"&&![0,6].includes(scheduledDay(d))||flex==="fixed"&&p.days.includes(scheduledDay(d))))available.push(d);
  const week=weeklyPlan(p),byDay=new Map(week.map(row=>[row.day,row.items]));
@@ -2135,7 +2147,7 @@ function missedWorkoutPlan(p,date,missDate,reason,flex,record,sessions=[],histor
  const scheduled=best.entries.map((x,i)=>({date:x.date,day:x.day,light:!!x.light||(heavy&&i===0)})),entries=[...locked,...scheduled].sort((a,b)=>a.date.localeCompare(b.date));
  const dropped=[...new Set([...old.dropped,...pending.filter(x=>!entries.some(y=>y.day===x.day)).map(x=>x.day)])].filter(d=>!entries.some(x=>x.day===d));
  const note=(flex==="fixed"?"Kept your usual training days. ":"Used available days for a temporary rearrangement. ")+(scheduled.length?scheduled.length+" remaining strength session"+(scheduled.length===1?"":"s")+". ":"No remaining strength session fits safely this week. ")+(heavy&&scheduled.length?"Next session is lighter; reassess recovery before training. ":"")+(dropped.length?dropped.length+" session"+(dropped.length===1?"":"s")+" left out rather than crammed in. ":"")+"Your normal schedule resumes next week.";
- return {week:old.week,signature:old.signature,entries,missed,dropped,note};
+ return {week:old.week,signature:old.signature,entries,missed,dropped,note,...(old.rolling?{rolling:true}:{})};
 }
 function replanMissedWeek(p,date,flex,record,sessions=[],history=[]){
  if(!validDate(date))return null;
@@ -2281,5 +2293,5 @@ function sessionDuration(entries=[],cardio=null){
  return {strength,cardio:aerobic,total:strength+aerobic};
 }
 
-return {strengthDates,restWindowAllowed,moveCoachWorkout,validMaintenancePeriods,maintenancePrescription,singleSide,applyWeightsFeedback,fitWeightsTime,splitChoices,selectedSplit,cardioSettingField,coachSplit,loadMode,loadDelta,validCustomLifts,setCustomLifts,weightsFor,recordTotals,shoulderCoverage,coverageReport,cardioRecoveryGuard,adaptiveWeek,retiredExercise,isMainLift,isAccessoryIsolation,compatibleTrial,exerciseSlotChoice,validExerciseChoices,recordExerciseTrial,sorenessPrescription,blockOutcome,trainingAssessment,redistributeFrequency,familiarisation,mesocycleLength,validCycleSettings,periodisation,spacingEvidence,effortPolicy,doseAnchor,validDoseAnchor,compactDoseAnchors,doseRecords,version:FORGE_ENGINE_VERSION,missedTrainingDay,missedDayCardio,validDate,replanMissedWeek,missedReasons,missedFlex,validWeekSchedule,effectiveWeek,completedTemplateDays,missedWorkoutPlan,missedRecovery,knowledge,decisionGuard,guardedLoad,guardedLive,bodyComposition,muscleDevelopment,coachPrompt,promptCheck,promptAnswers,plateauEvidence,cardioTrend,longTermProfile,profileSummary,cardioBaseline,cardioFormats,sorenessTrends,sessionDuration,customReviewSignal,muscleInsight,coachingQuestion,library,muscles,validSorenessRatings,sorenessRating,sorenessPeak,exerciseSoreness,equipment,defaults,eligible,plan,weeklyPlan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,allocateDose,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,sensationOptions,exerciseSensation,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,recentSessionFeedback,catchUp,coachingReport,coachAnswer};
+return {validRollingStart,rollingCoachWeek,strengthDates,restWindowAllowed,moveCoachWorkout,validMaintenancePeriods,maintenancePrescription,singleSide,applyWeightsFeedback,fitWeightsTime,splitChoices,selectedSplit,cardioSettingField,coachSplit,loadMode,loadDelta,validCustomLifts,setCustomLifts,weightsFor,recordTotals,shoulderCoverage,coverageReport,cardioRecoveryGuard,adaptiveWeek,retiredExercise,isMainLift,isAccessoryIsolation,compatibleTrial,exerciseSlotChoice,validExerciseChoices,recordExerciseTrial,sorenessPrescription,blockOutcome,trainingAssessment,redistributeFrequency,familiarisation,mesocycleLength,validCycleSettings,periodisation,spacingEvidence,effortPolicy,doseAnchor,validDoseAnchor,compactDoseAnchors,doseRecords,version:FORGE_ENGINE_VERSION,missedTrainingDay,missedDayCardio,validDate,replanMissedWeek,missedReasons,missedFlex,validWeekSchedule,effectiveWeek,completedTemplateDays,missedWorkoutPlan,missedRecovery,knowledge,decisionGuard,guardedLoad,guardedLive,bodyComposition,muscleDevelopment,coachPrompt,promptCheck,promptAnswers,plateauEvidence,cardioTrend,longTermProfile,profileSummary,cardioBaseline,cardioFormats,sorenessTrends,sessionDuration,customReviewSignal,muscleInsight,coachingQuestion,library,muscles,validSorenessRatings,sorenessRating,sorenessPeak,exerciseSoreness,equipment,defaults,eligible,plan,weeklyPlan,target,alternatives,totals,cardio,cardioModes,defaultCardioModes,secondary,muscleLoad,readiness,adaptedPlan,guidance,weeklyReview,reviewedPlan,loadRecommendation,trainingBlock,cardioComparison,personalBests,goals,goalGuidance,weightReview,sessionSummary,repRange,repStyles,muscleRecovery,programmeCoverage,allocateDose,measurementFields,measurementTrend,lifestyleReview,techniqueDetail,sportsResearch,liveSetAdvice,earlyFeedback,feedbackOptions,sensationOptions,exerciseSensation,athleteProfile,exerciseEvidence,learnedPreferences,restRecommendation,sessionReviewAdvice,recentSessionFeedback,catchUp,coachingReport,coachAnswer};
 })();

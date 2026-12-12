@@ -111,3 +111,11 @@ Every moved date is checked against logged strength days and surrounding planned
 Missed-workout replanning defaults to Monday–Sunday availability, with explicit Monday–Friday and usual-days-only options; it retains the rest limit and leaves out work that cannot fit safely. Existing saved schedules and backups remain compatible.
 
 Validation: flexible-rest-days.test.cjs, rest-days-browser.cjs, scheduler/cardio regression assertions, and the existing full unit and 48-check update/browser audits.
+
+### V1.35.0 — start a training week on any day
+
+Train → Coach plan → Start my training week today starts with the current week's unfinished workout templates. With no completed workouts, a Saturday start gives workouts 1–5 on Saturday–Wednesday followed by Thursday/Friday rest. Calendar Monday does not reset the sequence. Subsequent training weeks use the chosen start day on a seven-day cycle, with the normal saved split, days and training-block progress retained. A partially completed first cycle schedules only its remaining templates; it does not repeat completed work.
+
+The persisted rolling start generates future calendar views indefinitely and is included in existing backups. Explicit week moves override its generated dates; a deliberate new start replans future dates and clears future date-only exercise swaps. Historical sessions, ongoing block settings and recurring exercise choices remain. One to five workouts are supported; the rolling rest guard checks logged strength days and the next two cycles before accepting a start. Existing drafts and already-trained dates cannot be restarted.
+
+Validated with rolling-start.test.cjs (all seven start days, 52-week rest checks and partial cycles), rolling-start-browser.cjs (Saturday start, usable workout, reload, backup and Monday continuity), scheduler/recovery/maintenance/periodisation regressions and the 48-check installed-update/browser audit.
