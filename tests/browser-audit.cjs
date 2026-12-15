@@ -4,7 +4,7 @@ const root=path.resolve(__dirname,'..'),out=process.env.FORGE_EVIDENCE||path.res
 const fixtureRef=process.env.FORGE_BASELINE_REF||'16dfc6cd1be3388f34276618e399ccc9de205455';if(spawnSync('git',['cat-file','-e',fixtureRef+':stretches.js'],{cwd:root}).status===0)fs.writeFileSync(path.join(baseline,'stretches.js'),execFileSync('git',['show',fixtureRef+':stretches.js'],{cwd:root}));
 const baselineVersion=fs.readFileSync(path.join(baseline,'index.html'),'utf8').match(/const VERSION="([^"]+)"/)[1];
 const E=new Function(fs.readFileSync(path.join(root,'engine.js'),'utf8')+';return Forge')(),results=[],errors=[];let serving=root,brokenAsset=false,candidateVersion=null,missingStretch=false,wrongStretch=false,fuelUnavailable=false;
-const server=http.createServer((req,res)=>{try{if(req.url.split('?')[0]==='/FUEL/'){res.setHeader('Content-Type','text/html');res.setHeader('Cache-Control','no-store');res.statusCode=fuelUnavailable?503:200;res.end(fuelUnavailable?'Unavailable':'<h1>FUEL</h1><nav id="nav"><button>Recipes</button></nav>');return}let target=path.join(serving,decodeURI(req.url.split('?')[0]));if(fs.statSync(target).isDirectory())target=path.join(target,'index.html');if((brokenAsset&&target.endsWith('engine.js'))||(missingStretch&&target.endsWith('stretches.js'))){res.statusCode=503;res.end('interrupted deployment');return}res.setHeader('Content-Type',target.endsWith('.js')?'application/javascript':target.endsWith('.svg')?'image/svg+xml':target.endsWith('.webmanifest')?'application/manifest+json':'text/html');res.setHeader('Cache-Control','no-store');let body=fs.readFileSync(target);if(candidateVersion&&/\.(js|html)$/.test(target))body=Buffer.from(body.toString().replaceAll('1.35.2',candidateVersion));if(wrongStretch&&target.endsWith('stretches.js'))body=Buffer.from(body.toString().replace(/const FORGE_STRETCH_VERSION="[^"]+"/,'const FORGE_STRETCH_VERSION="0.0.0"'));res.end(body)}catch(e){res.statusCode=404;res.end('not found')}});
+const server=http.createServer((req,res)=>{try{if(req.url.split('?')[0]==='/FUEL/'){res.setHeader('Content-Type','text/html');res.setHeader('Cache-Control','no-store');res.statusCode=fuelUnavailable?503:200;res.end(fuelUnavailable?'Unavailable':'<h1>FUEL</h1><nav id="nav"><button>Recipes</button></nav>');return}let target=path.join(serving,decodeURI(req.url.split('?')[0]));if(fs.statSync(target).isDirectory())target=path.join(target,'index.html');if((brokenAsset&&target.endsWith('engine.js'))||(missingStretch&&target.endsWith('stretches.js'))){res.statusCode=503;res.end('interrupted deployment');return}res.setHeader('Content-Type',target.endsWith('.js')?'application/javascript':target.endsWith('.svg')?'image/svg+xml':target.endsWith('.webmanifest')?'application/manifest+json':'text/html');res.setHeader('Cache-Control','no-store');let body=fs.readFileSync(target);if(candidateVersion&&/\.(js|html)$/.test(target))body=Buffer.from(body.toString().replaceAll('1.36.0',candidateVersion));if(wrongStretch&&target.endsWith('stretches.js'))body=Buffer.from(body.toString().replace(/const FORGE_STRETCH_VERSION="[^"]+"/,'const FORGE_STRETCH_VERSION="0.0.0"'));res.end(body)}catch(e){res.statusCode=404;res.end('not found')}});
 const check=async(name,f)=>{await f();results.push(name);console.log('PASS',name)};
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({headless:true,executablePath:process.env.FORGE_CHROME||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});
@@ -53,6 +53,59 @@ try{
    await launch.click();
    assert(await frame.getByRole('heading',{name:'FUEL',exact:true}).isVisible());
   }finally{fuelUnavailable=false;await fuelPage.close();}
+ });
+ await check('manual steps follow the athlete and calendar week across edits, backups and midnight',async()=>{
+  const ctx=await browser.newContext({viewport:{width:393,height:852},isMobile:true,timezoneId:'Europe/London'});
+  try{
+   const page=await ctx.newPage();
+   page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+   const button=name=>page.getByRole('button',{name,exact:true}),input=page.locator('#dailyStepCount');
+   const total=()=>page.locator('.steps-total').innerText();
+   const enter=async value=>{await input.fill(value);await button('Save steps').click()};
+   await page.clock.setFixedTime(new Date('2027-01-03T23:55:00Z'));
+   await page.goto(url);await page.evaluate(()=>dismissWalkthroughForever());
+   await button('Steps').click();
+   for(const width of [393,320]){
+    await page.setViewportSize({width,height:width===320?568:852});
+    const stretch=await button('Stretching').boundingBox(),steps=await button('Steps').boundingBox();
+    assert.equal(stretch.width,44);assert(steps.x>=stretch.x+stretch.width&&steps.height>=44);
+    assert((await input.boundingBox()).width>=100);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   }
+   const rows=page.locator('.steps-day');
+   assert.equal(await rows.count(),7);assert.match(await rows.first().innerText(),/Mon,? 28 Dec/);
+   assert.match(await rows.last().innerText(),/Sun,? 3 Jan/);assert(await button('Next week').isDisabled());
+   assert.equal(await total(),'0');await enter('6,000');await enter('8000');assert.equal(await total(),'8,000');
+   await rows.first().click();await enter('2500');assert.equal(await total(),'10,500');
+   await rows.nth(1).click();await enter('0');assert.equal(await rows.nth(1).locator('b').innerText(),'0');
+   assert.match(await rows.nth(2).innerText(),/Not logged/);
+   for(const invalid of ['-10','2.5','1,00','1000000']){
+    await enter(invalid);assert.equal(await input.evaluate(el=>el.checkValidity()),false);
+    assert.equal(await total(),'10,500');
+   }
+   await button('Steps').click();await input.fill('8450');
+   await page.clock.setFixedTime(new Date('2027-01-04T00:02:00Z'));
+   await page.evaluate(()=>refreshWorkoutDate());assert.equal(await input.inputValue(),'8450');
+   await button('Save steps').click();assert.equal(await total(),'0');assert.equal(await input.inputValue(),'');
+   assert(await rows.nth(1).isDisabled());
+   await button('Previous week').click();assert.equal(await total(),'10,950');
+   await button('Next week').click();await enter('400');
+   await page.reload();await button('Steps').click();assert.equal(await total(),'400');
+   const backup=await page.evaluate(()=>JSON.stringify(state));
+   assert(await page.evaluate(()=>validBackup(state)));
+   assert(await page.evaluate(()=>!validBackup({...state,dailySteps:{'2027-02-30':120}})));
+   assert(await page.evaluate(()=>!validBackup({...state,dailySteps:{[today()]:-1}})));
+   await page.evaluate(()=>{enablePartner();go('Settings')});
+   await page.locator('#partnerName').fill('Second');await page.evaluate(()=>{addPartner();switchAthlete()});
+   await button('Steps').click();assert.equal(await total(),'0');await enter('1500');
+   await page.evaluate(()=>switchAthlete());await button('Steps').click();assert.equal(await total(),'400');
+   await page.evaluate(raw=>restore(new File([raw],'steps-backup.json')),backup);
+   await button('Steps').click();await button('Previous week').click();assert.equal(await total(),'10,950');
+   await page.evaluate(()=>{localStorage.setItem(KEY,JSON.stringify({...state,dailySteps:{[today()]:999}}))});
+   await enter('3200');assert(await page.locator('#reloadSavedCopy').isVisible());
+   assert.equal(await total(),'10,950');
+   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem(KEY)).dailySteps[today()]),999);
+  }finally{await ctx.close()}
  });
  const context=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true,timezoneId:'Europe/London',acceptDownloads:true});
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());await page.clock.setFixedTime(new Date('2026-12-01T12:00:00Z'));await page.goto(url);
@@ -324,15 +377,22 @@ try{
  await check('interrupted update keeps prior installed shell usable',async()=>{await swpage.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update().catch(()=>{});if(r.installing){const w=r.installing;await new Promise(resolve=>{w.addEventListener('statechange',()=>{if(['redundant','activated'].includes(w.state))resolve()})})}});await swctx.setOffline(true);await swpage.reload();assert.equal(await swpage.evaluate(()=>VERSION),baselineVersion);assert.equal(await swpage.evaluate(()=>state.profile.name),'Upgrade audit');await swctx.setOffline(false)});
  brokenAsset=false;
  for(const fault of ['missing','mismatched']){missingStretch=fault==='missing';wrongStretch=fault==='mismatched';await check(fault+' stretching asset cannot replace a working offline release',async()=>{await swpage.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update().catch(()=>{});if(r.installing){const w=r.installing;await new Promise(resolve=>w.addEventListener('statechange',()=>{if(['redundant','activated'].includes(w.state))resolve()}))}});await swctx.setOffline(true);await swpage.reload();assert.equal(await swpage.evaluate(()=>VERSION),baselineVersion);assert.equal(await swpage.evaluate(()=>state.profile.name),'Upgrade audit');await swctx.setOffline(false)})}missingStretch=false;wrongStretch=false;
- await check('real update button upgrades old release and preserves profile',async()=>{await swpage.evaluate(()=>{void updateApp()});await swpage.waitForFunction(()=>VERSION==='1.35.2',{},{timeout:20000});assert.equal(await swpage.evaluate(()=>E.version),'1.35.2');assert.equal(await swpage.evaluate(()=>state.profile.name),'Upgrade audit');await swpage.waitForFunction(async()=>{const r=await navigator.serviceWorker.getRegistration();return r?.active?.state==='activated'&&!r.installing&&!r.waiting&&await caches.has('forge-1.35.2')})});
- await check('new installed release reopens offline with matching engine',async()=>{await swctx.setOffline(true);await swpage.reload();assert.equal(await swpage.evaluate(()=>VERSION),'1.35.2');assert.equal(await swpage.evaluate(()=>E.version),'1.35.2');assert.equal(await swpage.evaluate(()=>state.profile.name),'Upgrade audit');await swpage.evaluate(()=>scrollTo(0,0));await swpage.screenshot({path:path.join(out,'offline-upgraded-iphone15.png'),fullPage:true});await swctx.setOffline(false)});
- await check('stretch library illustrations and instructions reopen fully offline after upgrading',async()=>{await swctx.setOffline(true);await swpage.reload();await swpage.evaluate(()=>{openStretching();chooseStretchGroup(ForgeStretch.groups.find(g=>g.name==='Chest').id);chooseStretch('chest-seated')});assert.equal(await swpage.evaluate(()=>ForgeStretch.version),'1.35.2');assert(await swpage.getByRole('img',{name:'Position guide: Seated chest opener',exact:true}).isVisible());assert.equal(await swpage.locator('.stretch-steps li').count(),3);assert(await swpage.evaluate(()=>ForgeStretch.groups.every(g=>ForgeStretch.items.filter(x=>x.groups.includes(g.name)).length===10)));await swpage.evaluate(()=>{for(const g of ForgeStretch.groups){chooseStretchGroup(g.id);for(const x of ForgeStretch.items.filter(x=>x.groups.includes(g.name))){chooseStretch(x.id);if(!document.querySelector('.stretch-picture')||document.querySelectorAll('.stretch-steps li').length!==3)throw Error('Offline detail failed '+x.id)}}});await swctx.setOffline(false)});
+ await check('real update button upgrades old release and preserves profile',async()=>{await swpage.evaluate(()=>{void updateApp()});await swpage.waitForFunction(()=>VERSION==='1.36.0',{},{timeout:20000});assert.equal(await swpage.evaluate(()=>E.version),'1.36.0');assert.equal(await swpage.evaluate(()=>state.profile.name),'Upgrade audit');await swpage.waitForFunction(async()=>{const r=await navigator.serviceWorker.getRegistration();return r?.active?.state==='activated'&&!r.installing&&!r.waiting&&await caches.has('forge-1.36.0')})});
+ await check('new installed release reopens offline with matching engine',async()=>{await swctx.setOffline(true);await swpage.reload();assert.equal(await swpage.evaluate(()=>VERSION),'1.36.0');assert.equal(await swpage.evaluate(()=>E.version),'1.36.0');assert.equal(await swpage.evaluate(()=>state.profile.name),'Upgrade audit');await swpage.evaluate(()=>scrollTo(0,0));await swpage.screenshot({path:path.join(out,'offline-upgraded-iphone15.png'),fullPage:true});await swctx.setOffline(false)});
+ await check('step entries save and reopen offline after upgrading',async()=>{
+  await swctx.setOffline(true);await swpage.getByRole('button',{name:'Log steps',exact:true}).click();
+  await swpage.locator('#dailyStepCount').fill('9500');await swpage.getByRole('button',{name:'Save steps'}).click();
+  await swpage.reload();await swpage.getByRole('button',{name:'Log steps',exact:true}).click();assert.equal(await swpage.locator('#dailyStepCount').inputValue(),'9500');
+  assert.equal(await swpage.locator('.steps-total').innerText(),'9,500');
+  await swpage.getByRole('button',{name:'Train',exact:true}).click();assert(await swpage.locator('#recoveryDialog').isVisible());await swctx.setOffline(false);
+ });
+ await check('stretch library illustrations and instructions reopen fully offline after upgrading',async()=>{await swctx.setOffline(true);await swpage.reload();await swpage.evaluate(()=>{openStretching();chooseStretchGroup(ForgeStretch.groups.find(g=>g.name==='Chest').id);chooseStretch('chest-seated')});assert.equal(await swpage.evaluate(()=>ForgeStretch.version),'1.36.0');assert(await swpage.getByRole('img',{name:'Position guide: Seated chest opener',exact:true}).isVisible());assert.equal(await swpage.locator('.stretch-steps li').count(),3);assert(await swpage.evaluate(()=>ForgeStretch.groups.every(g=>ForgeStretch.items.filter(x=>x.groups.includes(g.name)).length===10)));await swpage.evaluate(()=>{for(const g of ForgeStretch.groups){chooseStretchGroup(g.id);for(const x of ForgeStretch.items.filter(x=>x.groups.includes(g.name))){chooseStretch(x.id);if(!document.querySelector('.stretch-picture')||document.querySelectorAll('.stretch-steps li').length!==3)throw Error('Offline detail failed '+x.id)}}});await swctx.setOffline(false)});
  await check('both partner profiles survive installed offline reload and switching',async()=>{await swpage.evaluate(()=>{enablePartner();state.partnerData={...initial(),athleteId:newPartnerId(),walkthroughOnLaunch:false};state.partnerData.profile.name='Offline partner';save();go('Settings')});await swctx.setOffline(true);await swpage.reload();assert.equal(await swpage.evaluate(()=>state.partnerData.profile.name),'Offline partner');await swpage.evaluate(()=>{switchAthlete();document.getElementById('recoveryDialog').close();go('Settings')});assert.equal(await swpage.evaluate(()=>state.profile.name),'Offline partner');await swpage.reload();assert.equal(await swpage.evaluate(()=>state.profile.name),'Offline partner');await swpage.evaluate(()=>{switchAthlete();document.getElementById('recoveryDialog').close();go('Settings')});assert.equal(await swpage.evaluate(()=>state.profile.name),'Upgrade audit');assert(await swpage.evaluate(()=>validBackup(state)));await swctx.setOffline(false)});
  candidateVersion='1.99.0';brokenAsset=true;
- await check('current update button waits for complete install and rejects failed upgrade',async()=>{await swpage.evaluate(()=>updateApp());assert.equal(await swpage.evaluate(()=>VERSION),'1.35.2');assert.match(await swpage.locator('#notice').innerText(),/Could not verify/);await swctx.setOffline(true);await swpage.reload();assert.equal(await swpage.evaluate(()=>VERSION),'1.35.2');assert.equal(await swpage.evaluate(()=>E.version),'1.35.2');await swctx.setOffline(false)});
+ await check('current update button waits for complete install and rejects failed upgrade',async()=>{await swpage.evaluate(()=>updateApp());assert.equal(await swpage.evaluate(()=>VERSION),'1.36.0');assert.match(await swpage.locator('#notice').innerText(),/Could not verify/);await swctx.setOffline(true);await swpage.reload();assert.equal(await swpage.evaluate(()=>VERSION),'1.36.0');assert.equal(await swpage.evaluate(()=>E.version),'1.36.0');await swctx.setOffline(false)});
  brokenAsset=false;
  await check('current update button activates a complete matching shell',async()=>{await swpage.evaluate(()=>{void updateApp()});await swpage.waitForFunction(()=>VERSION==='1.99.0');assert.equal(await swpage.evaluate(()=>E.version),'1.99.0');assert.equal(await swpage.evaluate(()=>state.profile.name),'Upgrade audit');await swctx.setOffline(true);await swpage.reload();assert.equal(await swpage.evaluate(()=>VERSION),'1.99.0');assert.equal(await swpage.evaluate(()=>E.version),'1.99.0');await swctx.setOffline(false)});
- await check('worker keeps only current and preceding complete release',async()=>assert.deepEqual((await swpage.evaluate(()=>caches.keys())).filter(k=>k.startsWith('forge-')).sort(),['forge-1.35.2','forge-1.99.0']));
+ await check('worker keeps only current and preceding complete release',async()=>assert.deepEqual((await swpage.evaluate(()=>caches.keys())).filter(k=>k.startsWith('forge-')).sort(),['forge-1.36.0','forge-1.99.0']));
  candidateVersion=null;
  await swctx.close();assert.deepEqual(errors,[]);results.push('no uncaught browser errors');
 }finally{await browser.close();server.close();fs.writeFileSync(path.join(out,'browser-audit-results.json'),JSON.stringify({date:new Date().toISOString(),passed:results.length,results,errors},null,2))}

@@ -1,4 +1,6 @@
-# FORGE 1.35.1
+# FORGE 1.36.0
+
+Use Steps beside Stretching to enter a daily total, correct an earlier day and see the Monday–Sunday total for each week. Step history is saved locally with the selected athlete and included in backups.
 
 Pause and resume the weights clock from an active session. In Progress, set lift goals for your gym, edit a saved cardio entry, or copy a logged weights session into My Workouts. Coach plans now have a weekly muscle balance table alongside the training week.
 
