@@ -1,5 +1,5 @@
-/* FORGE v1.36.1 – independent local coaching rules */
-const FORGE_ENGINE_VERSION="1.36.1";
+/* FORGE v1.37.0 – independent local coaching rules */
+const FORGE_ENGINE_VERSION="1.37.0";
 const Forge = (function engine(){
 const rows=[
 ["Chest","push","Machine","Seated chest press|Incline chest press|Decline chest press|Pec deck|Converging chest press"],
@@ -1391,7 +1391,8 @@ function adaptiveWeek(p,schedule,history=[],checks=[],date,sessions=[],gym="main
   return slot.date<date&&!slot.light&&validSorenessRatings(c?.muscleSoreness)&&readiness(c,[]).level==="normal"&&exerciseSoreness(x,c)>=7&&(!actual||actual===slot.date&&hasTracked(actual))&&(!actualOn(slot.date).length||hasTracked(slot.date));
  };
  for(const slot of slots){
-  const items=(base.find(r=>r.day===slot.day)?.items||[]).map(x=>({...x,adaptiveOrigin:key(slot,x),adaptiveSourceDay:slot.day,adaptiveSourceDate:slot.date}));
+  const template=slot.workoutDay??slot.day;
+  const items=(base.find(r=>r.day===template)?.items||[]).map(x=>({...x,adaptiveOrigin:key(slot,x),adaptiveSourceDay:template,adaptiveSourceDate:slot.date}));
   const pending=items.filter(x=>!loggedOrigins.has(x.adaptiveOrigin));
   if(slot.date<date||done.has(slot.day)){
    for(const x of pending)if(canDefer(slot,x))deferred.push(x);
@@ -1455,7 +1456,7 @@ function adaptiveWeek(p,schedule,history=[],checks=[],date,sessions=[],gym="main
     for(const x of choices){
      if(!healthy(x)||!spaced(x,current)||groups(x).some(g=>rated.some(c=>sorenessRating(c,g)>2)))continue;
      if(groups(x).some(g=>actual[g].equivalent+count(g,planned)+(g===m?1:.5)>8))continue;
-     const [min,max]=repRange(p,x),item={...x,min,max,sets:1,volumeTrial:true,adaptiveBonus:true,adaptiveOrigin:week+":bonus:"+m,adaptiveSourceDate:date,adaptiveSourceDay:current.day,recoveryReason:"One controlled extra set for a lower-volume muscle with repeated good recovery and logged spare capacity."};
+     const [min,max]=repRange(p,x),item={...x,min,max,sets:1,volumeTrial:true,adaptiveBonus:true,adaptiveOrigin:week+":bonus:"+m,adaptiveSourceDate:date,adaptiveSourceDay:current.workoutDay??current.day,recoveryReason:"One controlled extra set for a lower-volume muscle with repeated good recovery and logged spare capacity."};
      if(!fits(current.items,item)){
       // Make room for an earned trial by releasing optional later rehearsals.
       // Keep the first lift's warm-up, working sets and rest prescription.
@@ -1475,7 +1476,12 @@ function adaptiveWeek(p,schedule,history=[],checks=[],date,sessions=[],gym="main
  // A changed gym, unavailable exercise or custom session may change origin IDs.
  // Actual logged sets always consume the week's dose, even if a slot was renamed.
  // One earned extra set is separate from the normal allocated target.
- const actual=muscleLoad(working),baseItems=base.flatMap(r=>r.items);
+ const actual=muscleLoad(working);
+ // A deliberate replacement can repeat a workout in a week. Allocate its own
+ // prescribed sets while keeping the normal recovery and logged-volume checks.
+ const baseItems=slots.some(s=>s.workoutDay!==undefined)
+  ?slots.filter(s=>s.date>=date||done.has(s.day)).flatMap(s=>base.find(r=>r.day===(s.workoutDay??s.day))?.items||[])
+  :base.flatMap(r=>r.items);
  const remaining=Object.fromEntries(muscles.map(m=>[m,Math.max(0,baseItems.filter(x=>x.muscle===m).reduce((n,x)=>n+x.sets,0)+(working.some(h=>h.adaptiveBonus===true&&library.find(x=>x.id===h.id)?.muscle===m)||output.some(r=>r.items.some(x=>x.muscle===m&&x.adaptiveBonus))?1:0)-actual[m].direct)]));
  for(const row of output.sort((a,b)=>a.date.localeCompare(b.date))){
   row.items=row.items.flatMap(x=>{
@@ -1485,7 +1491,7 @@ function adaptiveWeek(p,schedule,history=[],checks=[],date,sessions=[],gym="main
  }
  return output.map(row=>{
   const forToday=row.date===date||row.catchup===true;
-  const items=adaptedPlan(safe,row.day,history,forToday?check:{forecast:true},forToday?recent:[],date,checks,gym,sessions,block,row.items).map(x=>({...x,recoveryReason:(x.adaptiveMoved||x.adaptiveBonus)&&!x.adapted?row.items.find(y=>y.adaptiveOrigin===x.adaptiveOrigin)?.recoveryReason||x.recoveryReason:x.recoveryReason,rir:x.adaptiveBonus?Math.max(3,x.rir||3):x.rir}));
+  const items=adaptedPlan(safe,row.workoutDay??row.day,history,forToday?check:{forecast:true},forToday?recent:[],date,checks,gym,sessions,block,row.items).map(x=>({...x,recoveryReason:(x.adaptiveMoved||x.adaptiveBonus)&&!x.adapted?row.items.find(y=>y.adaptiveOrigin===x.adaptiveOrigin)?.recoveryReason||x.recoveryReason:x.recoveryReason,rir:x.adaptiveBonus?Math.max(3,x.rir||3):x.rir}));
   return {...row,items:orderProgramme(p,items)};
  });
 }
@@ -2099,7 +2105,10 @@ function templateCompletions(schedule,sessions=[],history=[],date=shiftDate(sche
  const end=shiftDate(schedule.week,6),inside=d=>validDate(d)&&d>=schedule.week&&d<=end&&d<=date;
  const allowed=schedule.signature?schedule.signature.split(",").map(Number):[],done=sessions.filter(s=>s&&s.sets>0&&inside(s.date));
  const result=new Map();
- for(const s of done)if((s.kind==="planned"||!s.kind)&&allowed.includes(s.day)&&!result.has(s.day))result.set(s.day,s.date);
+ for(const s of done){
+  const slot=s.scheduleDay??s.day;
+  if((s.kind==="planned"||!s.kind)&&allowed.includes(slot)&&!result.has(slot))result.set(slot,s.date);
+ }
  for(const x of schedule.entries){
   const rows=done.filter(s=>s.date===x.date);
   const legacy=rows.length>0&&rows.every(s=>!s.kind&&!Number.isInteger(s.day));
@@ -2160,7 +2169,7 @@ function missedWorkoutPlan(p,date,missDate,reason,flex,record,sessions=[],histor
    const x=templates[i];
    // Each date belongs to seven adjacent windows, starting six days before it.
    const date=available[j],offset=windowOffsets.get(date),updated=windows.slice();
-   if(windows.slice(offset,offset+7).some(count=>count>=6))continue;
+   if(windows.slice(offset,offset+7).some(count=>count>=(calendar.twoRest?5:6)))continue;
    for(let k=offset;k<offset+7;k++)updated[k]++;
    visit(i+1,j+1,[...chosen,{day:x.day,date,original:x.date,light:x.light,plan:x.plan}],updated);
   }

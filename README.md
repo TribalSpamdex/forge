@@ -1,4 +1,6 @@
-# FORGE 1.36.1
+# FORGE 1.37.0
+
+In Coach plans, **Next workout** shows the next strength session and date. **Train a different workout** replaces that occurrence and keeps the other workouts in order. A missed session carries to the next training date, including across weeks. A missed-day replan can reserve two days off weights in each rolling seven-day window.
 
 Coach keeps at least one day off weights in every rolling seven days. When all remaining workouts can fit with two days off, it favours that schedule. In an already adjusted week, use **Replan remaining workouts** to apply the new rule.
 

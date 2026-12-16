@@ -117,6 +117,97 @@ const server=http.createServer((req,res)=>{
   await page.clock.setFixedTime(new Date('2026-12-15T00:01Z'));
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
   await page.reload();assert.equal(await page.evaluate(()=>JSON.stringify(state.draft)),before);
+  page.setDefaultTimeout(7000);
+  async function at(date){
+   await page.clock.setFixedTime(new Date(date+'T12:00Z'));
+   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  }
+  async function athlete(days,done){
+   await page.evaluate(({days,done})=>{
+    document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+    state={...initial(),profile:{...E.defaults(),name:'Split test',days,minutes:70,splitPreference:'ppl'},walkthroughOnLaunch:false};
+    for(const m of E.muscles)state.profile.muscles[m]='develop';
+    state.sessions=done.map(([date,day])=>({date,day,kind:'planned',sets:3,reps:24,volume:400,cardioMinutes:0,coachSchedule:coachPreferences()}));
+    state.checkins=[{date:today(),level:'normal',sleep:8,fatigue:'normal',workload:'normal',soreness:'low',ill:false,detailed:true,muscleSoreness:Object.fromEntries(E.muscles.map(m=>[m,0]))}];
+    missedOpen=false;save();go('Train');
+   },{days,done});
+  }
+  async function replace(day){
+   await page.getByText('Train a different workout',{exact:true}).click();
+   await page.locator('#substituteDay').selectOption(String(day));
+   await page.getByRole('button',{name:'Replace next workout',exact:true}).click();
+  }
+  async function next(){
+   return page.evaluate(()=>{const e=nextCoachSlot();return [e.date,workoutLabel(workoutDay(e))]});
+  }
+  async function miss(date,flex,twoRest=false){
+   await page.getByRole('button',{name:'I missed / cannot do a workout'}).click();
+   await page.locator('#missedDate').selectOption(date);
+   await page.locator('#missedFlex').selectOption(flex);
+   if(twoRest)await page.locator('#missedTwoRest').check();
+   await page.getByRole('button',{name:'Replan my week',exact:true}).click();
+  }
+  await at('2026-12-17');
+  await athlete([1,2,4],[['2026-12-14',1],['2026-12-15',2]]);
+  assert.deepEqual(await next(),['2026-12-17','Legs']);
+  await replace(1);
+  assert.deepEqual(await next(),['2026-12-17','Push']);
+  await page.getByRole('button',{name:'Start session',exact:true}).click();
+  assert(await page.evaluate(()=>state.draft.day===1&&state.draft.scheduleDay===4&&state.draft.entries.some(x=>E.library.find(y=>x.id===y.id)?.pattern==='push')));
+  await page.evaluate(()=>{editSet(0,0,'weight','20');editSet(0,0,'reps','10');editSet(0,0,'rir','3');completeSet(0,0,true);closeRest();state.draft.reviewOpen=true;state.draft.cardio.status='skipped';finish(true)});
+  assert.deepEqual(await next(),['2026-12-21','Pull']);
+  await page.reload();
+  assert(await page.evaluate(()=>validBackup(state)&&state.sessions.at(-1).day===1&&state.sessions.at(-1).scheduleDay===4));
+  assert.deepEqual(await next(),['2026-12-21','Pull']);
+  console.log('PASS Legs replaced by Push after a day off, correct draft, log and next Pull after reload');
+  await at('2026-12-21');await athlete([1,3,5],[]);
+  await replace(5);
+  assert.deepEqual(await next(),['2026-12-21','Legs']);
+  assert.equal(await page.evaluate(()=>workoutLabel(workoutDay(coachSchedule(today()).entries[1]))),'Pull');
+  console.log('PASS replacing Push with Legs keeps the outstanding Pull');
+  await at('2026-12-23');await athlete([1,3,5],[['2026-12-21',1]]);
+  await miss('2026-12-23','fixed',true);
+  assert.deepEqual(await next(),['2026-12-25','Pull']);
+  await at('2026-12-25');await page.reload();await page.evaluate(()=>{
+   state.checkins.push({...state.checkins.at(-1),date:today()});save();
+   document.querySelectorAll('dialog[open]').forEach(d=>d.close());go('Train');
+  });
+  await miss('2026-12-25','fixed',true);
+  assert.deepEqual(await next(),['2026-12-28','Pull']);
+  assert(await page.evaluate(()=>[3,5,1].every((d,i)=>workoutDay(coachSchedule('2026-12-28').entries[i])===d)));
+  await at('2027-01-04');await page.reload();
+  assert.deepEqual(await next(),['2027-01-04','Pull']);
+  assert(await page.evaluate(()=>state.sessions.length===1&&validBackup(state)));
+  console.log('PASS two reported misses, then an unreported week and New Year retain the entire sequence');
+  await at('2026-12-28');await athlete([1,3,5],[['2026-12-21',1],['2026-12-23',3]]);
+  assert.deepEqual(await next(),['2026-12-28','Legs']);
+  assert.equal(await page.evaluate(()=>workoutLabel(workoutDay(coachSchedule('2026-12-30').entries[1]))),'Push');
+  await page.evaluate(()=>{state.cardio.push({date:today(),type:'Bike',minutes:20});save()});
+  assert.deepEqual(await next(),['2026-12-28','Legs']);
+  console.log('PASS an unreported final Friday rolls to Monday and cardio does not consume it');
+  await at('2026-12-16');await athlete([1,2,3,4,5],[['2026-12-14',1],['2026-12-15',2]]);
+  assert.deepEqual(await page.locator('#substituteDay option').evaluateAll(opts=>opts.map(o=>[o.value,o.textContent])),[['4','Push · Thu plan'],['5','Pull · Fri plan']]);
+  await replace(4);
+  assert.equal(await page.evaluate(()=>workoutDay(coachSchedule(today()).entries.find(e=>e.date==='2026-12-17'))),5);
+  console.log('PASS five-day PPL offers the next Push variation, followed by Pull');
+  await athlete([1,2,3,4,5],[['2026-12-14',1],['2026-12-15',2]]);
+  await miss('2026-12-16','flexible',true);
+  assert(await page.evaluate(()=>{
+   const dates=[...E.strengthDates(state.sessions,state.history),...weekSchedule().entries.map(e=>e.date),...coachSchedule('2026-12-21').entries.map(e=>e.date)];
+   return weekSchedule().twoRest&&weekSchedule().entries.filter(e=>e.date>today()).every(e=>E.minimumRestDays(dates,e.date)>=2)&&workoutDay(nextCoachSlot())===3;
+  }));
+  assert(await page.evaluate(()=>{
+   const rows=[...weekSchedule().entries,...coachSchedule('2026-12-21').entries].filter(e=>e.date>today());
+   return rows.slice(0,5).map(workoutDay).join(',')==='3,4,5,1,2';
+  }));
+  console.log('PASS reserving two rest days across Sunday retains every outstanding workout in order');
+  await at('2026-12-21');await athlete([1,3,5],[]);await replace(5);
+  await page.evaluate(()=>{
+   document.getElementById('coachMove1').value='2026-12-23';moveCoachDay(1);
+  });
+  assert.deepEqual(await next(),['2026-12-21','Pull']);
+  assert(await page.evaluate(()=>workoutDay(coachSchedule(today()).entries[1])===5&&validBackup(state)));
+  console.log('PASS a calendar swap moves the actual workout after a substitution');
   assert.deepEqual(errors,[]);console.log('PASS overnight draft reload without browser errors');
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1});
