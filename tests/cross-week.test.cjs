@@ -15,10 +15,10 @@ assert(dayOff.entries.every(e=>e.date>shift(week,2)));
 const friday=shift(week,4),fridayMiss=E.missedWorkoutPlan(profile,friday,friday,'time','flexible',ordinary,ordinary.entries.slice(0,4).map(complete),[],false,{nextDates:[]});
 assert.equal(fridayMiss.entries.length,5,'uses a free weekend when next week is clear');
 const locked=E.replanMissedWeek(profile,friday,'flexible',fridayMiss,ordinary.entries.slice(0,4).map(complete),[],{nextDates:ordinary.entries.map(e=>shift(e.date,7))});
-assert.equal(locked.entries.length,4,'does not create a sixth strength day across Monday');
+assert.equal(locked.entries.length,5,'retains a weekend workout across a five-day next week');
 let scenarios=0,moves=0,replans=0;
 for(let mask=1;mask<128;mask++){
- const days=[1,2,3,4,5,6,0].filter(d=>mask&(1<<d));if(days.length>5)continue;
+ const days=[1,2,3,4,5,6,0].filter(d=>mask&(1<<d));if(days.length>6)continue;
  const p={...profile,days};
  for(let weekday=0;weekday<7;weekday++){
   const anchor={start:shift(week,weekday),days,firstDays:days,signature:[...days].sort().join(','),priorEntries:[]};
@@ -30,7 +30,7 @@ for(let mask=1;mask<128;mask++){
    const actual=E.moveCoachWorkout(p,w.week,from.date,to,w,[],[],outside);
    const projected=new Set([...outside,...w.entries.map(e=>e.date)]);
    if(!other){projected.delete(from.date);projected.add(to)}
-   const allowed=from.date!==to&&[...projected].every(d=>[...projected].filter(y=>y>=d&&y<=shift(d,6)).length<=5);
+   const allowed=from.date!==to&&[...projected].every(d=>[...projected].filter(y=>y>=d&&y<=shift(d,6)).length<=6);
    assert.equal(!!actual,allowed);
    if(actual)assert(E.validWeekSchedule(actual)&&actual.entries.find(e=>e.date===to).day===from.day);
    moves++;

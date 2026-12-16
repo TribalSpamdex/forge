@@ -26,8 +26,8 @@ const server=http.createServer((req,res)=>{
    try{assert.equal(await page.evaluate(test),true);assert(await page.evaluate(()=>validBackup(state)));console.log('PASS',name)}
    catch(e){console.error('FAIL',name,e.message);process.exitCode=1}
   };
-  await check('Five strength days still allow cardio and prevent adding weights to it',()=>{
-   state.sessions=weekDates().slice(0,5).map((date,i)=>({date,day:i+1,kind:'planned',sets:3,reps:24,volume:500,cardioMinutes:0}));
+  await check('Six strength days still allow cardio and prevent adding weights to it',()=>{
+   state.sessions=Array.from({length:6},(_,i)=>ownDay(today(),-6+i)).map(date=>({date,day:new Date(date+"T12:00Z").getUTCDay(),kind:'planned',sets:3,reps:24,volume:500,cardioMinutes:0}));
    save();startToday();if(!state.draft||state.draft.entries.length||!hasCardioPlan(state.draft.cardio.plan))return false;
    const visible=!!document.querySelector('#extraExercise');
    if(!visible){const node=document.createElement('select');node.id='extraExercise';node.add(new Option('exercise',extraChoices()[0].id));app.append(node)}
@@ -65,10 +65,25 @@ const server=http.createServer((req,res)=>{
   });
   await check('Custom missed day stays recorded even when every move would breach rest',()=>{
    state.trainingMode='own';state.customRoutines=[{id:'routine-1',name:'Routine',cardio:'auto',items:[{id:E.library[0].id,sets:3,min:8,max:12,weight:null,rest:null}]}];
-   state.ownTemplate=[0,1,2,3,4].map(day=>({day,routineId:'routine-1'}));
+   state.ownTemplate=[0,1,2,3,4,6].map(day=>({day,routineId:'routine-1'}));
    const date='2026-12-11';save();ownMiss(date+':routine-1',date,'work','flexible');
    return state.ownRestDates.includes(date)&&!ownWeekRows(ownWeek(today())).some(e=>e.date===today()&&!e.cancelled);
   });
+  await page.clock.setFixedTime(new Date('2026-12-16T12:00Z'));
+  await check('Saved missed Wednesday can be replanned with the same availability',()=>{
+   const base=weekSchedule(),[mon,tue,wed,thu,fri]=base.entries;
+   state.sessions=[mon,tue].map(e=>({date:e.date,day:e.day,kind:'planned',sets:3,reps:24,volume:500,cardioMinutes:0}));
+   const saved=JSON.stringify(state.sessions);
+   state.weekSchedules=[{...base,entries:[mon,tue,{...wed,date:thu.date},fri],missed:[{date:wed.date,day:wed.day,reason:'work',flex:'flexible'}],dropped:[thu.day]}];
+   save();go('Coach');
+   const replan=[...document.querySelectorAll('button')].find(b=>b.textContent==='Replan remaining workouts');
+   if(!replan)return false;
+   replan.click();
+   return weekSchedule().entries.map(e=>e.date).join(',')==='2026-12-14,2026-12-15,2026-12-17,2026-12-18,2026-12-19'&&
+    state.sessions.length===2&&JSON.stringify(state.sessions)===saved&&coachSchedule('2026-12-21').entries[0].date==='2026-12-21';
+  });
+  await page.reload();
+  assert(await page.evaluate(()=>weekSchedule().entries.some(e=>e.date==='2026-12-19')&&validBackup(state)));
   await page.clock.setFixedTime(new Date('2026-12-13T23:59Z'));
   await check('Train ready at midnight',()=>{go('Train');return trainDay===0});
   await page.clock.setFixedTime(new Date('2026-12-14T00:01Z'));

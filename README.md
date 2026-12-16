@@ -1,4 +1,6 @@
-# FORGE 1.36.0
+# FORGE 1.36.1
+
+Coach keeps at least one day off weights in every rolling seven days. When all remaining workouts can fit with two days off, it favours that schedule. In an already adjusted week, use **Replan remaining workouts** to apply the new rule.
 
 Use Steps beside Stretching to enter a daily total, correct an earlier day and see the Monday–Sunday total for each week. Step history is saved locally with the selected athlete and included in backups.
 
