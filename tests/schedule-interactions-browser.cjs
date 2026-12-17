@@ -5,7 +5,7 @@ const server=http.createServer((req,res)=>{
  const pathname=new URL(req.url,'http://localhost').pathname;
  const file=path.join(root,pathname==='/'?'index.html':pathname);
  if(!file.startsWith(root+path.sep)||!fs.existsSync(file)){res.writeHead(404);res.end();return}
- res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript':'text/html');
+ res.setHeader('Content-Type',({'.js':'application/javascript','.woff':'font/woff','.css':'text/css','.webp':'image/webp'})[path.extname(file)]||'text/html');
  res.end(fs.readFileSync(file));
 });
 (async()=>{
@@ -141,7 +141,7 @@ const server=http.createServer((req,res)=>{
    return page.evaluate(()=>{const e=nextCoachSlot();return [e.date,workoutLabel(workoutDay(e))]});
   }
   async function miss(date,flex,twoRest=false){
-   await page.getByRole('button',{name:'I missed / cannot do a workout'}).click();
+   await page.getByRole('button',{name:'Can’t train',exact:true}).click();
    await page.locator('#missedDate').selectOption(date);
    await page.locator('#missedFlex').selectOption(flex);
    if(twoRest)await page.locator('#missedTwoRest').check();
@@ -217,8 +217,23 @@ const server=http.createServer((req,res)=>{
   assert.deepEqual(await forecast(),expected);
   await page.reload();assert.deepEqual(await forecast(),expected);assert.equal(await savedRecords(),oldRecords);
   await page.evaluate(()=>go('Today'));
-  const summary=page.locator('section').filter({has:page.getByRole('heading',{name:'Adjusted training week'})});
-  assert.match(await summary.innerText(),/Sat 19 Dec\s+Legs/);
+  const summary=page.locator('.gAdjust');
+  assert.equal(await summary.getByRole('heading',{name:'Adjusted training week'}).count(),1);
+  assert.equal(await summary.locator('.card').count(),0);
+  assert.deepEqual(await summary.locator('.gWeekSession').evaluateAll(rows=>rows.map(row=>[row.dataset.date,row.querySelector('strong').textContent])),expected.slice(0,3).map(([d,n])=>[d,({4:'Push',5:'Pull',3:'Legs'})[n]]));
+  assert.equal(await summary.locator('#remainingMissedFlex').isVisible(),false);
+  await summary.getByText('Replan week',{exact:true}).click();
+  await summary.locator('#remainingMissedFlex').selectOption('weekdays');
+  await summary.locator('#remainingTwoRest').check();
+  assert.equal(await savedRecords(),oldRecords);
+  await summary.getByText('Missed workouts',{exact:true}).click();
+  assert.match(await summary.locator('.gWeekMiss').innerText(),/Wed 16 Dec/);
+  assert.equal(await summary.locator('#remainingMissedFlex').isVisible(),false);
+  await summary.getByRole('button',{name:/Sat 19 Dec · Legs · View in calendar/}).click();
+  assert(await page.evaluate(()=>calendarOpen&&calendarDate==='2026-12-19'));
+  await page.getByRole('button',{name:'‹ Back to Today'}).click();
+  assert.equal(await savedRecords(),oldRecords);
+  assert.match(await summary.innerText(),/Sat 19 Dec\s+Legs/i);
   console.log('PASS saved Wednesday miss, Thursday Push, Friday Pull, Saturday Legs, Monday Push across screens and reload');
   // Load the saved 1.37.1 swap with original dates, adjusted dates and undated templates.
   for(const sources of [['2026-12-17','2026-12-18'],['2026-12-18','2026-12-19'],[]]){
@@ -244,7 +259,7 @@ const server=http.createServer((req,res)=>{
   // until the athlete requests the correction for a specific date.
   const compact={version:2,pending:[{day:4}],next:5};
   await loadQueue(baseline,compact);
-  assert.match(await summary.innerText(),/Sat 19 Dec\s+Push · Mon plan/);
+  assert.match(await summary.innerText(),/Sat 19 Dec\s+Push\s+Mon plan/i);
   await summary.getByRole('button',{name:'Restore Legs on Sat 19 Dec'}).click();
   assert.deepEqual(await forecast(),expected);assert.equal(await savedRecords(),oldRecords);
   const stored=await page.evaluate(()=>localStorage.getItem(KEY));
@@ -252,6 +267,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.evaluate(()=>localStorage.getItem(KEY)),stored);
   await page.reload();assert.deepEqual(await forecast(),expected);
   await page.evaluate(()=>go('Train'));
+  await summary.getByText('Replan week',{exact:true}).click();
   await page.getByRole('button',{name:'Replan remaining workouts'}).click();
   assert.deepEqual(await forecast(),expected);
   console.log('PASS restoring from the adjusted week updates the schedule, survives reload and replan, and ignores duplicate taps');

@@ -1,4 +1,6 @@
-# FORGE 1.38.1
+# FORGE 1.38.2
+
+The adjusted week in Today, Train and Coach shows upcoming workouts in date order. Tap a workout to view it in the calendar. Use **Can’t train** to report a missed session. Under **Replan week**, choose your availability and rest days, then tap **Replan remaining workouts** to apply both together.
 
 The panels beneath the workout photo on Today and Train now share a near-black glass finish.
 

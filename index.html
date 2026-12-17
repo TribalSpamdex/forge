@@ -119,13 +119,13 @@ body:has(#exerciseFeedbackDialog[open]){overflow:hidden;overscroll-behavior:none
  #restCoach p{font-size:14px}
  .timer-controls{margin:7px 0}
 }
-</style><link rel="stylesheet" href="forge.css?forge_asset=1.38.1"></head><body><header><div class="gBrand"><button class="brand" aria-label="FORGE Today" onclick="go('Today')"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#ff2b49" d="M3 18 16 4H38L30 12H19L3 29Z"/><path fill="#f8173d" d="M6 36 17 17H31L23 25H18Z"/></svg><b>FORGE</b></button></div><div class="header-actions"><button class="subtle stretch-launch" onclick="openStretching()" aria-label="Stretching" title="Stretching"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="4" r="2"/><path d="m3 7 9 4 9-4M12 11v5m0 0-6 6m6-6 6 6"/></svg></button><button class="subtle steps-launch" aria-label="Steps" onclick="openSteps()" title="Steps"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><g transform="rotate(-15 7 12)"><ellipse cx="7" cy="10" rx="3" ry="5"/><ellipse cx="7" cy="18" rx="2.4" ry="2"/></g><g transform="rotate(15 17 9)"><ellipse cx="17" cy="6" rx="3" ry="5"/><ellipse cx="17" cy="14" rx="2.4" ry="2"/></g></svg></button><button class="subtle fuel-launch" onclick="openFuel()" aria-label="Fuel" title="Fuel" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 3v6a3 3 0 0 0 6 0V3M7 3v18m13 0V3a6 6 0 0 0-5 6v4h5"/></svg></button><button class="subtle" onclick="go('Settings')" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 3h4l.6 2.5 2 .9L19 5l2 3.5-1.8 1.8v2.4l1.8 1.8-2 3.5-2.4-1.4-2 .9L14 20h-4l-.6-2.5-2-.9L5 18l-2-3.5 1.8-1.8v-2.4L3 8.5 5 5l2.4 1.4 2-.9Z"/><circle cx="12" cy="11.5" r="3"/></svg></button></div></header><dialog id="sessionOptions" oncancel="this.replaceChildren()" aria-labelledby="gdTitle" onclick="if(event.target===this && (event.clientY<this.getBoundingClientRect().top || event.clientX<this.getBoundingClientRect().left || event.clientX>this.getBoundingClientRect().right))gClose()"></dialog><aside id="saveIssue" class="card" aria-label="Save problem" hidden><p id="saveIssueText" role="alert"></p><button id="retryLocalSave" onclick="retryLocalSave()">Retry save</button><button id="reloadSavedCopy" hidden onclick="location.reload()">Open latest saved copy</button> <button onclick="exportData()">Export a copy</button></aside><main id="app"></main><nav class="nav" id="nav"></nav><div id="notice" role="status"></div><div id="restOverlay" class="timer-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="restTitle"><div class="timer-dialog"><div class="timer-top"><div><div class="eyebrow">Rest between sets</div><h2 id="restTitle">Rest timer</h2></div><button onclick="closeRest()" aria-label="Close rest timer">×</button></div><div id="restProgress" class="rest-ring"><div class="rest-ring-content"><div id="restDigits" class="timer-digits" role="timer">00:00</div><div id="restTotal" class="timer-total">of 2:00</div></div></div><div id="restCoach" class="live-coach" aria-live="polite"></div><p id="restMessage" class="muted">Recover fully before the next set.</p><div class="timer-controls"><button onclick="adjustRest(-30)">−30s</button><button id="pauseRestButton" class="primary" onclick="toggleRestPause()">Pause</button><button onclick="adjustRest(30)">+30s</button></div><button class="primary" onclick="closeRest()">Back to workout</button><div class="grid" style="margin-top:8px"><button onclick="restartRest()">Restart</button><button onclick="stopRest()">End timer</button></div></div></div><dialog id="recoveryDialog" aria-labelledby="recoveryTitle"></dialog><dialog id="exerciseFeedbackDialog" aria-labelledby="exerciseFeedbackTitle"></dialog><dialog id="fuelDialog" class="fuel-dialog" aria-label="Fuel meal planner">
+</style><link rel="stylesheet" href="forge.css?forge_asset=1.38.2"></head><body><header><div class="gBrand"><button class="brand" aria-label="FORGE Today" onclick="go('Today')"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#ff2b49" d="M3 18 16 4H38L30 12H19L3 29Z"/><path fill="#f8173d" d="M6 36 17 17H31L23 25H18Z"/></svg><b>FORGE</b></button></div><div class="header-actions"><button class="subtle stretch-launch" onclick="openStretching()" aria-label="Stretching" title="Stretching"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="4" r="2"/><path d="m3 7 9 4 9-4M12 11v5m0 0-6 6m6-6 6 6"/></svg></button><button class="subtle steps-launch" aria-label="Steps" onclick="openSteps()" title="Steps"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><g transform="rotate(-15 7 12)"><ellipse cx="7" cy="10" rx="3" ry="5"/><ellipse cx="7" cy="18" rx="2.4" ry="2"/></g><g transform="rotate(15 17 9)"><ellipse cx="17" cy="6" rx="3" ry="5"/><ellipse cx="17" cy="14" rx="2.4" ry="2"/></g></svg></button><button class="subtle fuel-launch" onclick="openFuel()" aria-label="Fuel" title="Fuel" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 3v6a3 3 0 0 0 6 0V3M7 3v18m13 0V3a6 6 0 0 0-5 6v4h5"/></svg></button><button class="subtle" onclick="go('Settings')" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 3h4l.6 2.5 2 .9L19 5l2 3.5-1.8 1.8v2.4l1.8 1.8-2 3.5-2.4-1.4-2 .9L14 20h-4l-.6-2.5-2-.9L5 18l-2-3.5 1.8-1.8v-2.4L3 8.5 5 5l2.4 1.4 2-.9Z"/><circle cx="12" cy="11.5" r="3"/></svg></button></div></header><dialog id="sessionOptions" oncancel="this.replaceChildren()" aria-labelledby="gdTitle" onclick="if(event.target===this && (event.clientY<this.getBoundingClientRect().top || event.clientX<this.getBoundingClientRect().left || event.clientX>this.getBoundingClientRect().right))gClose()"></dialog><aside id="saveIssue" class="card" aria-label="Save problem" hidden><p id="saveIssueText" role="alert"></p><button id="retryLocalSave" onclick="retryLocalSave()">Retry save</button><button id="reloadSavedCopy" hidden onclick="location.reload()">Open latest saved copy</button> <button onclick="exportData()">Export a copy</button></aside><main id="app"></main><nav class="nav" id="nav"></nav><div id="notice" role="status"></div><div id="restOverlay" class="timer-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="restTitle"><div class="timer-dialog"><div class="timer-top"><div><div class="eyebrow">Rest between sets</div><h2 id="restTitle">Rest timer</h2></div><button onclick="closeRest()" aria-label="Close rest timer">×</button></div><div id="restProgress" class="rest-ring"><div class="rest-ring-content"><div id="restDigits" class="timer-digits" role="timer">00:00</div><div id="restTotal" class="timer-total">of 2:00</div></div></div><div id="restCoach" class="live-coach" aria-live="polite"></div><p id="restMessage" class="muted">Recover fully before the next set.</p><div class="timer-controls"><button onclick="adjustRest(-30)">−30s</button><button id="pauseRestButton" class="primary" onclick="toggleRestPause()">Pause</button><button onclick="adjustRest(30)">+30s</button></div><button class="primary" onclick="closeRest()">Back to workout</button><div class="grid" style="margin-top:8px"><button onclick="restartRest()">Restart</button><button onclick="stopRest()">End timer</button></div></div></div><dialog id="recoveryDialog" aria-labelledby="recoveryTitle"></dialog><dialog id="exerciseFeedbackDialog" aria-labelledby="exerciseFeedbackTitle"></dialog><dialog id="fuelDialog" class="fuel-dialog" aria-label="Fuel meal planner">
 <div class="fuel-bar"><form method="dialog"><button class="subtle" autofocus>‹ Back to FORGE</button></form></div>
 <div id="fuelStatus" class="fuel-status"><p id="fuelMessage" role="status">Loading Fuel…</p><button id="fuelRetry" class="subtle" onclick="loadFuel()" hidden>Try again</button></div>
 <iframe id="fuelFrame" class="fuel-frame" title="Fuel meal planner" hidden></iframe>
-</dialog><script src="engine.js?forge_asset=1.38.1"></script><script src="stretches.js?forge_asset=1.38.1"></script><script>
+</dialog><script src="engine.js?forge_asset=1.38.2"></script><script src="stretches.js?forge_asset=1.38.2"></script><script>
 "use strict";
-const VERSION="1.38.1",KEY="forge.local.v1",E=Forge,app=document.getElementById("app"),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],modes=["develop","priority","maintain","exclude"],cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"];
+const VERSION="1.38.2",KEY="forge.local.v1",E=Forge,app=document.getElementById("app"),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],modes=["develop","priority","maintain","exclude"],cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"];
 const initial=()=>({schema:1,profile:E.defaults(),history:[],cardio:[],weigh:[],draft:null,recovery:"good",recoveryDate:"",machineNotes:{},sessions:[],checkins:[],loadSteps:{},walkthroughSeen:false,walkthroughOnLaunch:true,activeGym:"main",gyms:{},measurements:[],habits:[],coachMemory:[],coachResponses:[],weekSchedules:[],customRoutines:[],customBuilder:null,ownTemplate:[],ownWeeks:[],ownRestDates:[],ownScheduleMode:"scheduled",trainingMode:"coach",cardioTargetVersion:1});
 let unreadableSnapshot=null;
 let lastStoredRaw=null,loadedStateRaw=null;
@@ -887,6 +887,16 @@ function adjustedWorkoutChoices(week,rows){
  const borrowed=rows.find(e=>{const day=workoutDay(e);if(seen.has(day))return true;seen.add(day);return false});
  return {options,missing,borrowed};
 }
+function showWeekOption(panel){
+ if(!panel.open)return;
+ const report=document.querySelector('[aria-controls="gMissForm"][aria-expanded="true"]');
+ if(report)toggleMissedWorkout(report);
+ panel.scrollIntoView({block:"nearest"});
+}
+function weekDisclosure(icon,title,content,detail=""){
+ return '<details class="gWeekOption" name="weekOptions" ontoggle="showWeekOption(this)"><summary>'+uiIcon(icon)+'<span>'+esc(title)+'</span>'+
+  (detail?'<small>'+esc(detail)+'</small>':'')+uiIcon('chevron')+'</summary><div class="gWeekForm">'+content+'</div></details>';
+}
 function postponedWorkoutControl(week,rows){
  if(!rows.length)return "";
  const {options,missing,borrowed}=adjustedWorkoutChoices(week,rows);
@@ -894,10 +904,14 @@ function postponedWorkoutControl(week,rows){
  let suggested="";
  if(missing.length===1&&borrowed){
   const day=missing[0];
-  suggested='<button data-date="'+borrowed.date+'" data-day="'+day+'" onclick="restoreAdjustedWorkout(this.dataset.date,Number(this.dataset.day))">Restore '+esc(workoutLabel(day))+' on '+esc(ownLabel(borrowed.date))+'</button>';
+  suggested='<button class="gWeekRestore" data-date="'+borrowed.date+'" data-day="'+day+'" onclick="restoreAdjustedWorkout(this.dataset.date,Number(this.dataset.day))">'+uiIcon('restore')+'Restore '+esc(workoutLabel(day))+' on '+esc(ownLabel(borrowed.date))+'</button>';
  }
  if(suggested&&options.length===1)return suggested;
- return suggested+'<details><summary>Restore a postponed workout</summary><label>Training date<select id="postponedDate">'+rows.map(e=>'<option value="'+e.date+'" '+(e===(borrowed||rows.at(-1))?'selected':'')+'>'+esc(ownLabel(e.date)+' · '+workoutLabel(workoutDay(e)))+'</option>').join('')+'</select></label><label>Workout to restore<select id="postponedDay">'+options.map(d=>'<option value="'+d+'" '+(d===missing[0]?'selected':'')+'>'+esc(workoutLabel(d))+'</option>').join('')+'</select></label><p class="compact muted">The workout currently on that date and the ones after it move to the following training dates.</p><button onclick="restoreAdjustedFromForm(this)">Restore workout</button></details>';
+ return suggested+weekDisclosure('restore','Restore a postponed workout',
+  '<label>Training date<select id="postponedDate">'+rows.map(e=>'<option value="'+e.date+'" '+(e===(borrowed||rows.at(-1))?'selected':'')+'>'+esc(ownLabel(e.date)+' · '+workoutLabel(workoutDay(e)))+'</option>').join('')+'</select></label>'+
+  '<label>Workout to restore<select id="postponedDay">'+options.map(d=>'<option value="'+d+'" '+(d===missing[0]?'selected':'')+'>'+esc(workoutLabel(d))+'</option>').join('')+'</select></label>'+
+  '<p>This moves the current workout and those after it to the next training dates.</p>'+
+  '<button class="primary" onclick="restoreAdjustedFromForm(this)">Restore workout</button>');
 }
 function restoreAdjustedFromForm(button){
  const panel=button.closest("details");
@@ -918,19 +932,73 @@ function restoreAdjustedWorkout(date,day){
  const item=tail<0?{day,source:slot?.date||ownDay(week.week,(day+6)%7),light:!!slot?.light}:original.pending[index+tail];
  const seq=insertPostponed({...base,from:rows[0].date},index,item,splitDays());
  if(!validCoachSequence(seq)){toast("The saved workout list is full. Finish a session before restoring another.");return}
- if(saveTrainingSettings({coachSequence:seq}))toast(workoutLabel(day)+" restored on "+ownLabel(date)+".");
+ if(saveTrainingSettings({coachSequence:seq})){showAdjustedWeek();toast(workoutLabel(day)+" restored on "+ownLabel(date)+".")}
+}
+function adjustedSessionHTML(row){
+ const day=workoutDay(row),label=workoutLabel(day),[title,plan]=label.split(" · ");
+ const date=gDate(row.date),isToday=row.date===today();
+ const variation=plan&&new Date(row.date+"T12:00:00").getDay()!==day?plan:"";
+ const extra=[variation,row.light?"Lighter":""].filter(Boolean).join(" · ");
+ return '<li><button class="gWeekSession" data-date="'+row.date+'" onclick="gOpenDate(this.dataset.date)" aria-label="'+
+  esc((isToday?"Today, ":"")+date+" · "+label+(row.light?" · Lighter":"")+" · View in calendar")+'">'+
+  '<span aria-hidden="true" class="gWeekPhoto '+gSessionArt(title)+'"></span>'+
+  '<span class="gWeekName"><time datetime="'+row.date+'">'+esc(date)+'</time><strong>'+esc(title)+'</strong>'+
+  (extra?'<small>'+esc(extra)+'</small>':'')+'</span>'+
+  (isToday?'<span class="gWeekToday">Today</span>':'')+uiIcon('chevron')+'</button></li>';
+}
+function weekAvailabilityHTML(remaining){
+ const flex=remaining?.missed.at(-1).flex;
+ return '<label>Available days<select id="'+(remaining?'remainingMissedFlex':'missedFlex')+'">'+
+  Object.entries(E.missedFlex).map(([v,t])=>'<option value="'+v+'" '+(v===flex?'selected':'')+'>'+esc(t)+'</option>').join("")+'</select></label>'+
+  '<label class="gWeekRest"><span>Keep two rest days<small>Two days off weights in every seven.</small></span>'+
+  '<input type="checkbox" role="switch" id="'+(remaining?'remainingTwoRest':'missedTwoRest')+'" '+(remaining?.twoRest?'checked':'')+'></label>';
+}
+function weekOptionsHTML(w,rows){
+ const flex=w.missed.at(-1).flex;
+ const note=w.note.endsWith("Your normal schedule resumes next week.")&&state.coachSequence&&unfinishedSequence()?carryNote(w):w.note;
+ const hint=note===carryNote(w)?"Unfinished workouts stay in order, even if they carry over to next week.":note;
+ return weekDisclosure('sliders','Replan week',
+  (hint?'<p>'+esc(hint)+'</p>':'')+weekAvailabilityHTML(w)+
+  '<button class="primary" onclick="changeMissedAvailability(document.getElementById(\'remainingMissedFlex\').value)">Replan remaining workouts</button>'+
+  '<button class="gWeekReset" onclick="undoMissedWeek()">Return to normal schedule</button>',
+  {flexible:"Mon–Sun",weekdays:"Mon–Fri",fixed:"Usual days"}[flex])+
+  postponedWorkoutControl(w,rows)+
+  weekDisclosure('history','Missed workouts',w.missed.map(m=>'<div class="gWeekMiss"><time datetime="'+m.date+'">'+esc(gDate(m.date))+'</time><span>'+esc(E.missedReasons[m.reason])+'</span></div>').join(""),String(w.missed.length));
 }
 function missedWorkoutHTML(){
  if(trainingMode()==="own"||state.draft)return "";
- const w=weekSchedule(),candidates=missedCandidates(),label=d=>new Date(d+"T12:00:00").toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
- if(!candidates.length&&!w.missed.length)return "";
+ const w=weekSchedule(),candidates=missedCandidates(),adjusted=w.missed.length>0;
+ if(!candidates.length&&!adjusted)return "";
  const done=completedTemplateDays(),rows=w.entries.filter(r=>r.date>=today()&&!done.has(r.day));
- const summary=w.missed.length?'<p>'+esc(w.note.endsWith("Your normal schedule resumes next week.")&&state.coachSequence&&unfinishedSequence()?carryNote(w):w.note)+'</p><div class="list">'+rows.map(r=>'<div class="row"><b>'+esc(label(r.date))+'</b><small>'+esc(workoutLabel(workoutDay(r)))+(r.light?' · lighter':'')+'</small></div>').join("")+'</div>'+postponedWorkoutControl(w,rows)+'<details><summary>Reported missed workouts</summary>'+w.missed.map(m=>'<p class="compact">'+esc(label(m.date))+' · '+esc(E.missedReasons[m.reason])+'</p>').join("")+'</details>':'<p class="muted compact">Tell the coach if you cannot train today or missed an earlier session. Both weights and cardio are cancelled for that date.</p>';
- return '<section class="card"><h2>'+ (w.missed.length?'Adjusted training week':'Missed a workout?')+'</h2>'+summary+(candidates.length?'<button class="alternative" onclick="toggleMissedWorkout()">'+(missedOpen?'Close':'I missed / cannot do a workout')+'</button>':'')+(missedOpen&&candidates.length?'<div class="stack"><label>Workout day<select id="missedDate">'+candidates.slice().reverse().map(r=>'<option value="'+esc(r.date)+'">'+esc(label(r.date))+'</option>').join("")+'</select></label><label>Reason<select id="missedReason">'+Object.entries(E.missedReasons).map(([v,t])=>'<option value="'+v+'">'+esc(t)+'</option>').join("")+'</select></label><label>Availability<select id="missedFlex">'+Object.entries(E.missedFlex).map(([v,t])=>'<option value="'+v+'">'+esc(t)+'</option>').join("")+'</select></label><label class="check"><input id="missedTwoRest" type="checkbox"> Keep two days off weights in every seven for this replan</label><button class="primary" onclick="reportMissedWorkout()">Replan my week</button></div>':'')+(w.missed.length?'<label>Availability for the rest of this week<select id="remainingMissedFlex" onchange="changeMissedAvailability(this.value)">'+Object.entries(E.missedFlex).map(([v,t])=>'<option value="'+v+'" '+(v===w.missed.at(-1).flex?"selected":"")+'>'+esc(t)+'</option>').join("")+'</select></label><label class="check"><input id="remainingTwoRest" type="checkbox" '+(w.twoRest?"checked":"")+'> Keep two days off weights in every seven for this replan</label><button onclick="changeMissedAvailability(document.getElementById(\'remainingMissedFlex\').value)">Replan remaining workouts</button>':"")+(w.missed.length?'<button class="subtle" onclick="undoMissedWeek()">Return to normal schedule</button>':'')+'</section>';
+ const schedule=!adjusted?"":rows.length?'<ol class="gWeekSessions" aria-label="Remaining workouts">'+rows.map(adjustedSessionHTML).join("")+'</ol>':
+  '<p class="gWeekEmpty">No more weights sessions scheduled this week.</p>';
+ const report=candidates.length?'<div id="gMissForm" class="gWeekForm" '+(missedOpen?'':'hidden')+'>'+
+  '<p>Marking a day as missed cancels both weights and cardio for that date.</p>'+
+  '<label>Workout day<select id="missedDate">'+candidates.slice().reverse().map(r=>'<option value="'+esc(r.date)+'">'+esc(gDate(r.date))+'</option>').join("")+'</select></label>'+
+  '<label>Reason<select id="missedReason">'+Object.entries(E.missedReasons).map(([v,t])=>'<option value="'+v+'">'+esc(t)+'</option>').join("")+'</select></label>'+
+  weekAvailabilityHTML()+'<button class="primary" onclick="reportMissedWorkout()">Replan my week</button></div>':'';
+ return '<details class="gAdjust gSurface" '+(tab!=="Today"||adjusted||missedOpen?'open':'')+'>'+
+  '<summary>'+uiIcon('switch')+'<h2>'+(adjusted?'Adjusted training week':'Move or miss a workout')+'</h2>'+uiIcon('chevron')+'</summary>'+
+  schedule+'<div class="gWeekActions">'+
+  '<button onclick="gShowMoves()">'+uiIcon('date')+'Move a day</button>'+
+  (report?'<button aria-controls="gMissForm" aria-expanded="'+missedOpen+'" onclick="toggleMissedWorkout(this)">'+uiIcon('miss')+'Can’t train</button>':'')+
+  '</div>'+report+(adjusted?weekOptionsHTML(w,rows):'')+'</details>';
 }
-function toggleMissedWorkout(){missedOpen=!missedOpen;render()}
+function toggleMissedWorkout(button){
+ const form=document.getElementById("gMissForm");
+ missedOpen=form.hidden;
+ form.hidden=!missedOpen;
+ button.setAttribute("aria-expanded",String(missedOpen));
+ if(missedOpen){
+  for(const panel of document.querySelectorAll(".gWeekOption[open]"))panel.open=false;
+  button.closest(".gWeekActions").scrollIntoView({block:"start"});
+ }
+}
 function missedCalendar(){
  return {unavailable:weekDates().filter(d=>awayOn(d)),nextDates:coachSchedule(ownDay(today(),7)).entries.map(e=>e.date)};
+}
+function showAdjustedWeek(){
+ document.querySelector(".gAdjust")?.scrollIntoView({block:"start"});
 }
 function reportMissedWorkout(){
  if(state.draft||trainingMode()==="own")return;
@@ -954,7 +1022,7 @@ function reportMissedWorkout(){
  if(["tired","sore","ill"].includes(miss.reason)){const check=E.missedRecovery({...((state.checkins||[]).find(c=>c.date===miss.date)||{}),missedReviewed:false},result,miss.date);check.date=miss.date;check.level=E.readiness(check).level;state.checkins=[...(state.checkins||[]).filter(c=>c.date!==miss.date),check].sort((a,b)=>a.date.localeCompare(b.date)).slice(-90)}
  state.weekSchedules=[...(prev||[]).filter(w=>w.week!==result.week),result].sort((a,b)=>a.week.localeCompare(b.week)).slice(-26);
  if(!save()){state.weekSchedules=prev;state.checkins=prevChecks;state.coachSequence=prevSequence;return}
- missedOpen=false;trainDay=new Date().getDay();render();toast("Training week adjusted.");
+ missedOpen=false;trainDay=new Date().getDay();render();showAdjustedWeek();toast("Training week adjusted.");
 }
 function carryNote(result){
  const last=result.missed.at(-1);
@@ -970,12 +1038,12 @@ function changeMissedAvailability(flex){
  if(seq){result.twoRest=twoRest;result.note=carryNote(result)}
  const previous=state.weekSchedules,oldSequence=state.coachSequence;if(seq)state.coachSequence=seq;
  state.weekSchedules=[...(previous||[]).filter(w=>w.week!==result.week),result].sort((a,b)=>a.week.localeCompare(b.week)).slice(-26);
- if(!save()){state.weekSchedules=previous;state.coachSequence=oldSequence;render();return}render();toast("Remaining week replanned.");
+ if(!save()){state.weekSchedules=previous;state.coachSequence=oldSequence;render();return}render();showAdjustedWeek();toast("Remaining week replanned.");
 }
 function undoMissedWeek(){
  if(state.draft||!confirm("Return to the usual training days for this week? Saved workouts will remain. Completed session templates will not be repeated."))return;
  const prev=state.weekSchedules,seq=state.coachSequence,reset=state.coachSequenceReset;state.coachSequenceReset=today();delete state.coachSequence;state.weekSchedules=(prev||[]).filter(w=>w.week!==weekDates()[0]);
- if(!save()){state.weekSchedules=prev;state.coachSequence=seq;state.coachSequenceReset=reset;return}missedOpen=false;render();toast("Normal schedule restored.");
+ if(!save()){state.weekSchedules=prev;state.coachSequence=seq;state.coachSequenceReset=reset;return}missedOpen=false;render();showAdjustedWeek();toast("Normal schedule restored.");
 }
 
 function currentPlan(day=new Date().getDay()){
@@ -3498,6 +3566,11 @@ Object.assign(iconPaths,{
   pulse:'<path d="M1 12h5l3-8 5 16 3-8h6"/>',
   check:'<path d="m5 12 4 4L19 6" stroke-width="3"/>',
   close:'<path d="m6 6 12 12M6 18 18 6"/>',
+  chevron:'<path d="m9 6 6 6-6 6"/>',
+  sliders:'<path d="M3 7h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="7" r="2.3"/><circle cx="14" cy="17" r="2.3"/>',
+  restore:'<path d="M4 12h11a5 5 0 0 1 0 10h-3M9 7l-5 5 5 5" transform="translate(0 -2)"/>',
+  history:'<path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/>',
+  miss:'<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
   switch:'<path d="M4 7h16l-4-4M20 17H4l4 4"/>',
   pause:'<path d="M8 5v14M16 5v14" stroke-width="4"/>',
   play:'<path d="M6 4.4Q6 2 8 3.2l12 7.4q2 1.4 0 2.8L8 20.8Q6 22 6 19.6Z" fill="currentColor" stroke="none"/>',
@@ -3527,7 +3600,7 @@ function gShowMoves(){
 }
 function gShowMissed(){
   gDay=null;missedOpen=true;go('Today');
-  const details=document.querySelector('.gAdjust');if(details){details.open=true;details.scrollIntoView({block:'start'})}
+  document.querySelector('.gWeekActions')?.scrollIntoView({block:'start'});
 }
 function gChoose(date){gDay=date===today()?null:date;render()}
 function gOpenDate(date){calendarDate=date;calendarOpen=true;render();window.scrollTo(0,0)}
@@ -3548,6 +3621,7 @@ function gSelectName(day,items){
   }
   const title=workoutFocus(items);return title==='Lower body'?'Legs':title;
 }
+function gSessionArt(title){return /legs|lower/i.test(title)?'legs':/pull|back/i.test(title)?'pull':'push'}
 function gSession(date,week){
   const day=new Date(date+'T12:00:00').getDay(),isToday=date===today(),draft=isToday&&state.draft,done=week.strength.has(date)&&!draft;
   const own=trainingMode()==='own',skip=!draft&&(awayOn(date)||missedDay(day)),past=date<today();
@@ -3561,7 +3635,7 @@ function gSession(date,week){
   const dur=draft?draftDuration():estimateDuration(done?[]:list,cardio),count=list.reduce((n,x)=>n+x.sets,0);
   const heading=draft?.name||(draft?.entries?.length&&draft.kind==='planned'?workoutLabel(draft.day).split(' · ')[0]:'')||(done?(log.length?workoutFocus(log):'Complete'):skip||isRest?'Rest day':own&&!draft?(ownRoutine(slot?.routineId)?.name||'My workout'):list.length?gSelectName(day,list):aerobic||actual.length?'Cardio':'Rest day');
   const title=String(!draft&&!done&&past&&!actual.length?'No session':heading==='Lower body'?'Legs':heading);
-  const art=/legs|lower/i.test(title)?'legs':/pull|back/i.test(title)?'pull':'push';
+  const art=gSessionArt(title);
   let label=draft?(draft.date===today()?'In progress':'Workout from '+gDate(draft.date)):done?(aerobic?'Weights logged':'Session logged'):isToday?'Today’s session':gDate(date);
   if(!draft&&!done&&past)label=(actual.length?'Logged · ':'')+gDate(date);
   const muscles=[...new Set(list.map(x=>x.muscle).filter(Boolean))].slice(0,3);
@@ -3624,10 +3698,9 @@ function home(){
   if(calendarOpen)return calendarScreen();
   const week=weeklySummary(),date=week.dates.includes(gDay)?gDay:today(),q=gSession(date,week),hour=new Date().getHours();
   const greeting=hour<12?'Good morning':hour<18?'Good afternoon':'Good evening';
-  const changes=missedWorkoutHTML(),adjusted=changes&&weekSchedule().missed.length>0;
   return '<div class="gHome"><div class="gWelcome"><div><div class="gDateLabel">'+esc(gDate(today(),true))+'</div><h1>'+greeting+(p().name?', '+esc(p().name.split(' ')[0]):'')+'<em>.</em></h1></div><button aria-label="Four-week calendar" class="gCal" onclick="openCalendar()">'+uiIcon('date')+'</button></div>'+
     gWeek(week,date)+'<div class="gLayout"><div class="gLead">'+q.hero+'</div><div class="gSide">'+gStats(week)+gBrief(q)+
-    (changes?'<details class="gAdjust gSurface" '+(adjusted||missedOpen?'open':'')+'><summary>'+uiIcon('switch')+(adjusted?'Adjusted training week':'Move or miss a workout')+'</summary>'+changes+'<button class="alternative" onclick="gShowMoves()">Move a training day</button></details>':'')+
+    missedWorkoutHTML()+
     catchUpPanel()+coachingPromptHTML()+'</div><div class="gLower">'+gPlanList(q)+'</div></div></div>'
 }
 function workoutSummary(){
