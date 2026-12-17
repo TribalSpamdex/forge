@@ -1,4 +1,4 @@
-const VERSION="1.37.3",CACHE="forge-"+VERSION,ASSETS=["./","./index.html","./engine.js","./stretches.js","./manifest.webmanifest","./icon.svg"];
+const VERSION="1.38.0",CACHE="forge-"+VERSION,ASSETS=["./","./index.html","./engine.js","./stretches.js","./manifest.webmanifest","./icon.svg","./forge.css","./assets/ui/BarlowCondensed_700Bold_Italic.woff","./assets/ui/Inter_400Regular.woff","./assets/ui/Inter_700Bold.woff","./assets/ui/other.webp","./assets/ui/push.webp"];
 // Publish a complete, matching shell before activating. Runtime requests never
 // overwrite its individual files with a different release.
 self.addEventListener("install",e=>e.waitUntil((async()=>{
@@ -8,6 +8,10 @@ self.addEventListener("install",e=>e.waitUntil((async()=>{
   if(a==="./"||a==="./index.html"){if(!(await response.clone().text()).includes('const VERSION="'+VERSION+'"'))throw Error("Document version mismatch")}
   if(a==="./engine.js"){if(!(await response.clone().text()).includes('const FORGE_ENGINE_VERSION="'+VERSION+'"'))throw Error("Engine version mismatch")}
   if(a==="./stretches.js"){if(!(await response.clone().text()).includes('const FORGE_STRETCH_VERSION="'+VERSION+'"'))throw Error("Stretch library version mismatch")}
+  if(a==="./forge.css"&&!(await response.clone().text()).startsWith("/* FORGE "+VERSION+" */"))throw Error("Style version mismatch");
+  // Finish every response body during install. Unread files can occupy all
+  // download slots and prevent the rest of the shell from being fetched.
+  if(a.startsWith("./assets/")||a==="./manifest.webmanifest"||a==="./icon.svg")await response.clone().arrayBuffer();
   return [request,response];
  }));
  const cache=await caches.open(CACHE);await Promise.all(responses.map(([q,r])=>cache.put(q,r)));await self.skipWaiting();

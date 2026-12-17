@@ -1,4 +1,12 @@
-# FORGE 1.37.3
+# FORGE 1.38.0
+
+Today now previews each day of the training week. Resume a session from the dashboard, switch between focused and full workout views, and explore weekly volume, sets and reps in Progress. The new photos and typefaces are bundled for offline use.
+
+Update through **Settings → Check for updates** in your existing installation. **Export backup** first if you want an extra copy. The app keeps the same install address, local storage key and backup format. Leave the installed app and its website data in place.
+
+Run `node tests/in-place-upgrade.cjs` from a full checkout to test saved profiles, history and an unfinished session from 1.37.3. A shallow checkout can set `FORGE_PREVIOUS_DIR` to the earlier release directory.
+
+## Training and scheduling
 
 The Coach calendar carries the next workout through booked time away. Moving a session preserves other workouts hidden by a holiday, and a session completed early counts once across the week boundary.
 
