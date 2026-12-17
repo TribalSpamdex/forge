@@ -1,4 +1,4 @@
-/* FORGE 1.38.2 */
+/* FORGE 1.38.3 */
 @font-face{font-family:UI;font-weight:400;font-style:normal;src:url("assets/ui/Inter_400Regular.woff") format("woff");font-display:swap}
 @font-face{font-family:UI;font-weight:700;font-style:normal;src:url("assets/ui/Inter_700Bold.woff") format("woff");font-display:swap}
 @font-face{font-family:Sprint;font-weight:700;font-style:italic;src:url("assets/ui/BarlowCondensed_700Bold_Italic.woff") format("woff");font-display:swap}
@@ -89,10 +89,10 @@ body .nav button span{margin:0 0 4px}body .nav button svg{width:23px;height:23px
 .gWeekForm select{min-height:46px;background-color:#ffffff07;padding:10px;border-radius:12px;text-overflow:ellipsis}
 .gWeekForm .gWeekRest{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:14px;cursor:pointer;color:var(--white);font-size:.91rem}
 .gWeekRest small{display:block;font-size:.79rem;margin-top:4px;line-height:1.35;color:#b6b8c3}
-.gWeekRest input[type=checkbox]{appearance:none;-webkit-appearance:none;width:46px;height:28px;flex:none;margin:0;padding:3px;border:none;border-radius:30px;background:#42444e;cursor:pointer}
-.gWeekRest input:checked{background:var(--ruby)}
-.gWeekRest input:before{content:"";display:block;width:22px;height:22px;background:white;box-shadow:0 1px 4px #0005;border-radius:100%}
-.gWeekRest input:checked:before{transform:translateX(18px)}
+:is(.gWeekRest,.gPrefSwitch) input[type=checkbox]{appearance:none;-webkit-appearance:none;width:46px;height:28px;flex:none;margin:0;padding:3px;border:none;border-radius:30px;background:#42444e;cursor:pointer}
+:is(.gWeekRest,.gPrefSwitch) input:checked{background:var(--ruby)}
+:is(.gWeekRest,.gPrefSwitch) input:before{content:"";display:block;width:22px;height:22px;background:white;box-shadow:0 1px 4px #0005;border-radius:100%}
+:is(.gWeekRest,.gPrefSwitch) input:checked:before{transform:translateX(18px)}
 .gWeekForm .gWeekReset{color:#cccdd5;background:none;box-shadow:none;border:0;font-size:.863rem;margin:-8px 0}
 .gWeekMiss{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:.86rem;line-height:1.35}
 .gWeekMiss time{flex:none;color:#b6b8c3}.gWeekMiss span{text-align:right}
@@ -101,7 +101,7 @@ body .nav button span{margin:0 0 4px}body .nav button svg{width:23px;height:23px
  .gWeekPhoto{width:54px;height:42px}.gWeekActions button{gap:5px;font-size:.8rem}
 }
 @media(prefers-reduced-motion:no-preference){
- .gAdjust summary>.ui-icon:last-child,.gWeekRest input:before{transition:transform .18s ease}
+ .gAdjust summary>.ui-icon:last-child,:is(.gWeekRest,.gPrefSwitch) input:before{transition:transform .18s ease}
 }
 .gLiftList{padding:0 15px}.gLift+.gLift,.gLift+.gAerobic{border-top:1px solid var(--line)}.gLift summary,.gAerobic{padding:14px 0;gap:11px}.gLift summary .ui-icon,.gAerobic>.ui-icon{width:17px;height:17px;color:#a3a6af}.gLift[open] summary .ui-icon{transform:rotate(45deg);color:var(--accent)}.gIndex{font-size:.794rem;color:#838691;font-variant-numeric:tabular-nums}.gLiftName,.gAerobic span{font-size:.925rem;font-weight:700}.gLift small,.gAerobic small{display:block;margin-top:4px;font-weight:400;font-size:.81rem}.gReps,.gAerobic span.gReps{flex-shrink:0;color:#c4c6ce;font-size:.834rem;font-weight:400;margin-left:auto;white-space:nowrap}.gLiftInfo{padding:0 5px 12px 24px;color:#c2c5cd;font-size:.94rem}.gLiftInfo b{color:white}
 #sessionOptions{position:fixed;max-height:88dvh;overflow:auto;inset:auto 0 0;margin:0 auto;background:#111215;color:#fcfcfc;border:1px solid #ffffff1a;width:min(100%,480px);border-radius:28px 28px 0 0;padding:0 20px calc(22px + env(safe-area-inset-bottom));overscroll-behavior:contain}body:has(dialog[open]){overflow:hidden}
@@ -159,7 +159,7 @@ body:has(dialog[open]){overflow:hidden}
 
 /* The workout photograph sets the black point for the panels below it. */
 .gHome :is(.gSurface, .card):not(.gHero),
-#app .gAdjust,
+#app :is(.gAdjust,.gPrefGroup),
 #app[data-view="Train"] .card,
 .gTrainPlan .gPast .gLiftList {
   background:
@@ -173,7 +173,7 @@ body:has(dialog[open]){overflow:hidden}
 
 /* A single frosted layer per panel keeps long exercise lists light to scroll. */
 .gHome .gSurface,
-#app .gAdjust,
+#app :is(.gAdjust,.gPrefGroup),
 #app[data-view="Train"] .card {
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
@@ -185,7 +185,7 @@ body:has(dialog[open]){overflow:hidden}
 }
 @media (prefers-reduced-transparency: reduce) {
   .gHome :is(.gSurface, .card):not(.gHero),
-  #app .gAdjust,
+  #app :is(.gAdjust,.gPrefGroup),
   #app[data-view="Train"] .card,
   .gTrainPlan .gPast .gLiftList {
     background: #101114;
@@ -193,3 +193,76 @@ body:has(dialog[open]){overflow:hidden}
     backdrop-filter: none;
   }
 }
+
+/* Settings: one open section at a time, with current values in the list. */
+#app[data-view="Settings"]{padding-top:7px;padding-bottom:calc(87px + env(safe-area-inset-bottom))}
+.gSettingsHead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 1px 12px}
+.gSettingsHead h1{margin:0;font-size:1.8rem;line-height:1.12}
+.gSettingsHead .eyebrow{font-size:.68rem;letter-spacing:.1em;margin:0 0 3px}
+.gSettingsHead .gLink{gap:6px;min-height:44px;color:#ff6169}
+.gSettingsHead .ui-icon{width:17px;height:17px;stroke-width:2}
+.gPrefGroup{padding:0 15px}
+.gPrefGroup+.gPrefGroup{margin-top:11px}
+.gPref{min-width:0;scroll-margin-top:calc(env(safe-area-inset-top) - 20px);overflow-wrap:anywhere}
+.gPref+.gPref,.gPrefBody>:not(.gPref)+.gPref{border-top:1px solid var(--line)}
+.gPref>summary{display:flex;align-items:center;gap:10px;min-height:46px;padding:8px 0;list-style:none;font-size:.921875rem;font-weight:700;line-height:1.35;letter-spacing:-.023em}
+.gPref>summary::-webkit-details-marker{display:none}
+.gPref>summary:focus-visible{outline:2px solid var(--accent);border-radius:8px}
+.gPref>summary .ui-icon:first-child{width:19px;height:19px;color:var(--accent)}
+.gPref>summary span{flex:none;max-width:calc(100% - 62px)}
+.gPref>summary small{font-size:.815rem;font-weight:400;color:#adafba;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+.gPref>summary .ui-icon:last-child{margin-left:auto;width:16px;height:16px;color:#9396a2}
+.gPref[open]>summary .ui-icon:last-child{transform:rotate(90deg);color:var(--accent)}
+.gPrefBody{display:grid;grid-template-columns:minmax(0,1fr);padding:4px 0 15px;row-gap:10px}
+.gPrefBody>:is(.grid,.stack),.gPrefBody label,.gPrefBody .row>*{min-width:0}
+.gPrefBody .stack{grid-template-columns:minmax(0,1fr)}
+.gPrefBody p{margin:0;color:#bfc0ca;font-size:.87rem;line-height:1.45}
+.gPrefBody .compact{font-size:.816rem;color:#b2b4bd}
+.gPrefBody :is(input,select):not([type=checkbox]){min-height:44px;width:100%;font-size:1rem}
+.gPrefBody select{padding:9px;text-overflow:ellipsis}
+.gPrefBody .check{color:#e7e8ef;gap:10px}
+.gPrefBody .gPrefSwitch{display:flex;align-items:center;justify-content:space-between;gap:13px;flex-direction:row-reverse;min-height:44px;cursor:pointer;color:var(--white)}
+.gPrefBody .check input{accent-color:var(--red);flex:none;padding:0;margin:0;width:21px;height:21px;border-radius:6px}
+.gPrefBody .row.list{padding:6px 0;gap:8px;font-size:.89rem;min-height:52px}
+.gPrefBody .row.list button{max-width:48%}
+.gPrefBody .gPref>summary{color:#e0e1e7;font-weight:400;font-size:.895rem}
+.gPrefBody .gPref>summary span{max-width:calc(100% - 34px)}
+.gPrefBody .gPref+.gPref{margin-top:-10px}
+.gPrefBody>.gPref:last-child{margin-bottom:-9px}
+.gPrefBody .gPref .gPrefBody{padding-bottom:12px}
+.gPrefBody .partner-bar{padding:0;margin:0;box-shadow:none;background:none;border:0}
+.gPrefBody .partner-bar p,.gPrefBody .reset-zone p{margin:8px 0}
+#resetOptions>summary{color:#ff858b}
+.gPrefBody a{color:#ff737b}
+#gymEquipment>.gPrefBody,#musclePrefs>.gPrefBody,#coachMachines>.gPrefBody{row-gap:0}
+#cardioPrefs>.gPrefBody>.check+.check{margin-top:-10px}
+#dayPrefs>.gPrefBody>.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#dayPrefs .grid button{padding:7px 3px}
+#trainingDaysError:empty,#shareFallback:empty{display:none}
+@media(max-width:899px){
+ .gPref,.gPref :is(button,input,select,summary){scroll-margin-bottom:calc(87px + env(safe-area-inset-bottom))}
+}
+@media(max-width:359px){
+ .gPrefGroup{padding-inline:12px}.gPref>summary{font-size:.86rem;gap:7px}.gPref>summary small{font-size:.76rem}
+ .gSettingsHead .gLink{font-size:.79rem}.gSettingsHead h1{font-size:1.62rem}.gPrefBody .days{gap:3px}
+}
+@media(min-width:650px){
+ .gPrefGroup{padding-inline:20px}.gPref>summary{min-height:52px;font-size:1rem}
+ .gPref>summary small{font-size:.9rem}.gPrefBody{padding-inline:1px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .gPref>summary .ui-icon:last-child{transition:transform .16s ease}
+}
+
+#profilePrefs>.gPrefBody{row-gap:8px}
+.gProfileGrid{align-items:end;row-gap:7px}
+.gProfileGrid label{font-size:.815rem;gap:4px}
+.gProfileGrid input,.gProfileGrid select{padding:8px 9px}
+.gPrefGroup>.gPref[open]>summary{
+ position:sticky;top:calc(60px + env(safe-area-inset-top));z-index:1;
+ background:linear-gradient(120deg,#16171bf7,#0d0e10fc);
+ margin-inline:-12px;padding-inline:12px;border-radius:14px;
+}
+.gPrefBody :is(.gPref,summary,select,input,button){scroll-margin-top:calc(44px + env(safe-area-inset-top))}
+@media(min-width:900px){.gPrefGroup>.gPref[open]>summary{top:73px}}
+@media(max-width:359px){.gProfileGrid label{font-size:.785rem}.gProfileGrid{column-gap:6px}}

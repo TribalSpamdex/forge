@@ -119,13 +119,13 @@ body:has(#exerciseFeedbackDialog[open]){overflow:hidden;overscroll-behavior:none
  #restCoach p{font-size:14px}
  .timer-controls{margin:7px 0}
 }
-</style><link rel="stylesheet" href="forge.css?forge_asset=1.38.2"></head><body><header><div class="gBrand"><button class="brand" aria-label="FORGE Today" onclick="go('Today')"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#ff2b49" d="M3 18 16 4H38L30 12H19L3 29Z"/><path fill="#f8173d" d="M6 36 17 17H31L23 25H18Z"/></svg><b>FORGE</b></button></div><div class="header-actions"><button class="subtle stretch-launch" onclick="openStretching()" aria-label="Stretching" title="Stretching"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="4" r="2"/><path d="m3 7 9 4 9-4M12 11v5m0 0-6 6m6-6 6 6"/></svg></button><button class="subtle steps-launch" aria-label="Steps" onclick="openSteps()" title="Steps"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><g transform="rotate(-15 7 12)"><ellipse cx="7" cy="10" rx="3" ry="5"/><ellipse cx="7" cy="18" rx="2.4" ry="2"/></g><g transform="rotate(15 17 9)"><ellipse cx="17" cy="6" rx="3" ry="5"/><ellipse cx="17" cy="14" rx="2.4" ry="2"/></g></svg></button><button class="subtle fuel-launch" onclick="openFuel()" aria-label="Fuel" title="Fuel" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 3v6a3 3 0 0 0 6 0V3M7 3v18m13 0V3a6 6 0 0 0-5 6v4h5"/></svg></button><button class="subtle" onclick="go('Settings')" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 3h4l.6 2.5 2 .9L19 5l2 3.5-1.8 1.8v2.4l1.8 1.8-2 3.5-2.4-1.4-2 .9L14 20h-4l-.6-2.5-2-.9L5 18l-2-3.5 1.8-1.8v-2.4L3 8.5 5 5l2.4 1.4 2-.9Z"/><circle cx="12" cy="11.5" r="3"/></svg></button></div></header><dialog id="sessionOptions" oncancel="this.replaceChildren()" aria-labelledby="gdTitle" onclick="if(event.target===this && (event.clientY<this.getBoundingClientRect().top || event.clientX<this.getBoundingClientRect().left || event.clientX>this.getBoundingClientRect().right))gClose()"></dialog><aside id="saveIssue" class="card" aria-label="Save problem" hidden><p id="saveIssueText" role="alert"></p><button id="retryLocalSave" onclick="retryLocalSave()">Retry save</button><button id="reloadSavedCopy" hidden onclick="location.reload()">Open latest saved copy</button> <button onclick="exportData()">Export a copy</button></aside><main id="app"></main><nav class="nav" id="nav"></nav><div id="notice" role="status"></div><div id="restOverlay" class="timer-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="restTitle"><div class="timer-dialog"><div class="timer-top"><div><div class="eyebrow">Rest between sets</div><h2 id="restTitle">Rest timer</h2></div><button onclick="closeRest()" aria-label="Close rest timer">×</button></div><div id="restProgress" class="rest-ring"><div class="rest-ring-content"><div id="restDigits" class="timer-digits" role="timer">00:00</div><div id="restTotal" class="timer-total">of 2:00</div></div></div><div id="restCoach" class="live-coach" aria-live="polite"></div><p id="restMessage" class="muted">Recover fully before the next set.</p><div class="timer-controls"><button onclick="adjustRest(-30)">−30s</button><button id="pauseRestButton" class="primary" onclick="toggleRestPause()">Pause</button><button onclick="adjustRest(30)">+30s</button></div><button class="primary" onclick="closeRest()">Back to workout</button><div class="grid" style="margin-top:8px"><button onclick="restartRest()">Restart</button><button onclick="stopRest()">End timer</button></div></div></div><dialog id="recoveryDialog" aria-labelledby="recoveryTitle"></dialog><dialog id="exerciseFeedbackDialog" aria-labelledby="exerciseFeedbackTitle"></dialog><dialog id="fuelDialog" class="fuel-dialog" aria-label="Fuel meal planner">
+</style><link rel="stylesheet" href="forge.css?forge_asset=1.38.3"></head><body><header><div class="gBrand"><button class="brand" aria-label="FORGE Today" onclick="go('Today')"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#ff2b49" d="M3 18 16 4H38L30 12H19L3 29Z"/><path fill="#f8173d" d="M6 36 17 17H31L23 25H18Z"/></svg><b>FORGE</b></button></div><div class="header-actions"><button class="subtle stretch-launch" onclick="openStretching()" aria-label="Stretching" title="Stretching"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="4" r="2"/><path d="m3 7 9 4 9-4M12 11v5m0 0-6 6m6-6 6 6"/></svg></button><button class="subtle steps-launch" aria-label="Steps" onclick="openSteps()" title="Steps"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><g transform="rotate(-15 7 12)"><ellipse cx="7" cy="10" rx="3" ry="5"/><ellipse cx="7" cy="18" rx="2.4" ry="2"/></g><g transform="rotate(15 17 9)"><ellipse cx="17" cy="6" rx="3" ry="5"/><ellipse cx="17" cy="14" rx="2.4" ry="2"/></g></svg></button><button class="subtle fuel-launch" onclick="openFuel()" aria-label="Fuel" title="Fuel" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 3v6a3 3 0 0 0 6 0V3M7 3v18m13 0V3a6 6 0 0 0-5 6v4h5"/></svg></button><button class="subtle" onclick="go('Settings')" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 3h4l.6 2.5 2 .9L19 5l2 3.5-1.8 1.8v2.4l1.8 1.8-2 3.5-2.4-1.4-2 .9L14 20h-4l-.6-2.5-2-.9L5 18l-2-3.5 1.8-1.8v-2.4L3 8.5 5 5l2.4 1.4 2-.9Z"/><circle cx="12" cy="11.5" r="3"/></svg></button></div></header><dialog id="sessionOptions" oncancel="this.replaceChildren()" aria-labelledby="gdTitle" onclick="if(event.target===this && (event.clientY<this.getBoundingClientRect().top || event.clientX<this.getBoundingClientRect().left || event.clientX>this.getBoundingClientRect().right))gClose()"></dialog><aside id="saveIssue" class="card" aria-label="Save problem" hidden><p id="saveIssueText" role="alert"></p><button id="retryLocalSave" onclick="retryLocalSave()">Retry save</button><button id="reloadSavedCopy" hidden onclick="location.reload()">Open latest saved copy</button> <button onclick="exportData()">Export a copy</button></aside><main id="app"></main><nav class="nav" id="nav"></nav><div id="notice" role="status"></div><div id="restOverlay" class="timer-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="restTitle"><div class="timer-dialog"><div class="timer-top"><div><div class="eyebrow">Rest between sets</div><h2 id="restTitle">Rest timer</h2></div><button onclick="closeRest()" aria-label="Close rest timer">×</button></div><div id="restProgress" class="rest-ring"><div class="rest-ring-content"><div id="restDigits" class="timer-digits" role="timer">00:00</div><div id="restTotal" class="timer-total">of 2:00</div></div></div><div id="restCoach" class="live-coach" aria-live="polite"></div><p id="restMessage" class="muted">Recover fully before the next set.</p><div class="timer-controls"><button onclick="adjustRest(-30)">−30s</button><button id="pauseRestButton" class="primary" onclick="toggleRestPause()">Pause</button><button onclick="adjustRest(30)">+30s</button></div><button class="primary" onclick="closeRest()">Back to workout</button><div class="grid" style="margin-top:8px"><button onclick="restartRest()">Restart</button><button onclick="stopRest()">End timer</button></div></div></div><dialog id="recoveryDialog" aria-labelledby="recoveryTitle"></dialog><dialog id="exerciseFeedbackDialog" aria-labelledby="exerciseFeedbackTitle"></dialog><dialog id="fuelDialog" class="fuel-dialog" aria-label="Fuel meal planner">
 <div class="fuel-bar"><form method="dialog"><button class="subtle" autofocus>‹ Back to FORGE</button></form></div>
 <div id="fuelStatus" class="fuel-status"><p id="fuelMessage" role="status">Loading Fuel…</p><button id="fuelRetry" class="subtle" onclick="loadFuel()" hidden>Try again</button></div>
 <iframe id="fuelFrame" class="fuel-frame" title="Fuel meal planner" hidden></iframe>
-</dialog><script src="engine.js?forge_asset=1.38.2"></script><script src="stretches.js?forge_asset=1.38.2"></script><script>
+</dialog><script src="engine.js?forge_asset=1.38.3"></script><script src="stretches.js?forge_asset=1.38.3"></script><script>
 "use strict";
-const VERSION="1.38.2",KEY="forge.local.v1",E=Forge,app=document.getElementById("app"),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],modes=["develop","priority","maintain","exclude"],cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"];
+const VERSION="1.38.3",KEY="forge.local.v1",E=Forge,app=document.getElementById("app"),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],modes=["develop","priority","maintain","exclude"],cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"];
 const initial=()=>({schema:1,profile:E.defaults(),history:[],cardio:[],weigh:[],draft:null,recovery:"good",recoveryDate:"",machineNotes:{},sessions:[],checkins:[],loadSteps:{},walkthroughSeen:false,walkthroughOnLaunch:true,activeGym:"main",gyms:{},measurements:[],habits:[],coachMemory:[],coachResponses:[],weekSchedules:[],customRoutines:[],customBuilder:null,ownTemplate:[],ownWeeks:[],ownRestDates:[],ownScheduleMode:"scheduled",trainingMode:"coach",cardioTargetVersion:1});
 let unreadableSnapshot=null;
 let lastStoredRaw=null,loadedStateRaw=null;
@@ -248,7 +248,8 @@ function weightsEditor(key){
  return '<label>Available settings (kg)<input class="installed-weights" value="'+esc(values.join(", "))+'" placeholder="e.g. 10, 12.5, 15, 20"></label><button onclick="saveWeightList('+arg+',this.previousElementSibling.querySelector(\'input\').value)">Save weight list</button><p class="muted compact">Separate settings with commas. Clear the list to use the default.</p>';
 }
 function inventoryPanel(){
- return '<details class="card"><summary>Available weights at '+esc(gymName())+'</summary><p>Use the weight on one dumbbell, the total on a bar, or the number on a stack. An exercise can have its own list in Weight progression settings.</p>'+E.equipment.filter(e=>e!=="Bodyweight"&&e!=="Bands").map(e=>'<details><summary>'+esc(e)+'</summary>'+weightsEditor("equipment:"+e)+'</details>').join("")+'</details>';
+ return '<p class="muted">Use the weight of one dumbbell, the total on a bar or the number on a stack. Set individual lists in Weight progression settings.</p>'+
+  E.equipment.filter(e=>e!=="Bodyweight"&&e!=="Bands").map((e,i)=>prefRow("gymWeights"+i,e,weightsEditor("equipment:"+e),"","","weightLists")).join("");
 }
 function saveWeightList(key,value){
  const values=value.trim()?value.split(/[,;\n]/).map(v=>v.trim()):[];
@@ -321,7 +322,7 @@ function removeBlockSwap(i){
  saveTrainingSettings({blockSwaps:(state.blockSwaps||[]).filter((_,index)=>index!==i)});
 }
 
-function gymPanel(){let all={...(state.gyms||{}),[gymId()]:gymSnapshot()};return '<section class="card"><h2>Gym profiles</h2><p class="muted">Equipment, unavailable machines, setup notes and load increments are remembered separately. Training and pain history stay with you.</p><label>Current gym<select onchange="switchGym(this.value)">'+Object.entries(all).map(([id,g])=>'<option value="'+esc(id)+'" '+(id===gymId()?"selected":"")+'>'+esc(g.name)+'</option>').join("")+'</select></label><label>Gym name<input id="gymName" maxlength="50" value="'+esc(gymName())+'"></label><button onclick="renameGym()">Rename current gym</button><label>New gym<input id="newGym" maxlength="50" placeholder="e.g. Work gym"></label><button class="alternative" onclick="createGym()">Add gym</button></section>'}
+function gymPanel(){let all={...(state.gyms||{}),[gymId()]:gymSnapshot()};return '<p class="muted">Each gym remembers its equipment, setup notes and weight increments. Your history stays with you.</p><label>Current gym<select onchange="switchGym(this.value)">'+Object.entries(all).map(([id,g])=>'<option value="'+esc(id)+'" '+(id===gymId()?"selected":"")+'>'+esc(g.name)+'</option>').join("")+'</select></label><label>Gym name<input id="gymName" maxlength="50" value="'+esc(gymName())+'"></label><button onclick="renameGym()">Rename current gym</button><label>New gym<input id="newGym" maxlength="50" placeholder="e.g. Work gym"></label><button class="alternative" onclick="createGym()">Add gym</button>'}
 function gymChangeAllowed(){if(state.draft){toast("Finish or discard the current workout first.");return false}return true}
 function persistGym(nextId,nextGym){
  if(!gymChangeAllowed()||!storageOK)return false;
@@ -1064,7 +1065,7 @@ function lastPain(id){return !![...state.history,...(state.draft?.replaced||[])]
 const fmt=n=>Number(n).toLocaleString("en-GB",{maximumFractionDigits:2});
 const opts=(items,val)=>items.map(v=>'<option '+(v===val?'selected':'')+' value="'+esc(v)+'">'+esc(v)+'</option>').join("");
 const metric=(label,val)=>'<div class="metric"><small>'+esc(label)+'</small><strong>'+esc(val)+'</strong></div>';
-function go(t){if(t==="Today")gDay=null;if(t==="Train"&&!state.draft)trainDay=new Date().getDay();calendarOpen=false;tab=t;render();window.scrollTo(0,0)}
+function go(t){if(t==="Settings")closeSettingsPanels();if(t==="Today")gDay=null;if(t==="Train"&&!state.draft)trainDay=new Date().getDay();calendarOpen=false;tab=t;render();window.scrollTo(0,0)}
 const fuelPath="/FUEL/";
 let fuelReady=false,fuelLoadTimer=0;
 function openFuel(){
@@ -1167,7 +1168,7 @@ function render(){
   gDay=null;trainDay=new Date().getDay();ownWeekView="";coachMoveOffset=0;missedOpen=false;
   if(calendarDate===renderedDate)calendarDate=today();
  }
- renderedDate=today();scheduleFrame=new Map();setupCustomCatalogue(state);try{policyFrame=storageOK&&state.profile.name&&["Today","Train","Coach"].includes(tab)?E.periodisation(state.history,state.checkins||[],today(),state.sessions||[],coachingProfile(),gymId()):null;document.getElementById("nav").innerHTML=[["Today","home"],["Train","train"],["Cardio","cardio"],["Progress","progress"],["Coach","coach"]].map(([t,i])=>'<button class="'+(tab===t?'active':'')+'" aria-current="'+(tab===t?'page':'false')+'" onclick="go(\''+t+'\')"><span>'+uiIcon(i)+'</span>'+t+'</button>').join("");app.dataset.view=calendarOpen?"Calendar":tab;app.innerHTML=partnerBar()+gRenderPage();showTimer();syncRecoveryDialog();syncExerciseFeedback();syncProgrammeSetup()}finally{policyFrame=null;adaptiveFrame=null;scheduleFrame=null}}
+ renderedDate=today();scheduleFrame=new Map();setupCustomCatalogue(state);try{policyFrame=storageOK&&state.profile.name&&["Today","Train","Coach"].includes(tab)?E.periodisation(state.history,state.checkins||[],today(),state.sessions||[],coachingProfile(),gymId()):null;document.getElementById("nav").innerHTML=[["Today","home"],["Train","train"],["Cardio","cardio"],["Progress","progress"],["Coach","coach"]].map(([t,i])=>'<button class="'+(tab===t?'active':'')+'" aria-current="'+(tab===t?'page':'false')+'" onclick="go(\''+t+'\')"><span>'+uiIcon(i)+'</span>'+t+'</button>').join("");app.dataset.view=calendarOpen?"Calendar":tab;app.innerHTML=(tab==="Settings"?"":partnerBar())+gRenderPage();showTimer();syncRecoveryDialog();syncExerciseFeedback();syncProgrammeSetup()}finally{policyFrame=null;adaptiveFrame=null;scheduleFrame=null}}
 function weekDates(){let d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7);return Array.from({length:7},(_,i)=>{let x=new Date(d);x.setDate(x.getDate()+i);return dateKey(x)})}
 let calendarDate=null,calendarOpen=false;
 function openCalendar(){calendarOpen=true;render();window.scrollTo(0,0)}
@@ -1370,7 +1371,108 @@ function walkthrough(){
  let a=walkPages[walkStep],last=walkStep===walkPages.length-1;
  return '<section class="walk-screen" aria-label="FORGE walkthrough"><div class="walk-shell"><div class="walk-top"><div class="walk-brand"><span>FORGE</span><small>QUICK GUIDE</small></div><button class="walk-close" onclick="closeWalkthrough()" aria-label="Skip walkthrough for now">×</button></div><div class="walk-position"><small>Page '+(walkStep+1)+' of '+walkPages.length+'</small><select aria-label="Choose walkthrough page" onchange="walkJump(this.value)">'+walkPages.map((p,i)=>'<option value="'+i+'" '+(i===walkStep?"selected":"")+'>'+(i+1)+'. '+esc(p[0])+'</option>').join("")+'</select></div><div class="bar walk-progress"><i style="width:'+((walkStep+1)/walkPages.length*100)+'%"></i></div><div class="walk-content"><section class="card walk-card"><div class="walk-heading"><div class="walk-symbol">'+uiIcon(a[2])+'</div><div><div class="eyebrow">'+esc(a[1])+'</div><h1>'+esc(a[0])+'</h1></div></div>'+a[3].map((v,i)=>'<div class="walk-step"><span class="walk-number">'+(i+1)+'</span><p>'+esc(v)+'</p></div>').join("")+'</section></div><footer class="walk-footer"><div class="walk-arrows"><button class="walk-arrow" onclick="walkNext(-1)" aria-label="Previous page" '+(walkStep===0?"disabled":"")+'>'+walkArrow(false)+'</button><div class="walk-counter"><strong>'+(walkStep+1)+' / '+walkPages.length+'</strong><small>'+(last?"Finish guide":"Next page")+'</small></div><button class="walk-arrow walk-next" onclick="'+(last?"closeWalkthrough()":"walkNext(1)")+'" aria-label="'+(last?"Finish walkthrough":"Next page")+'">'+(last?uiIcon("check"):walkArrow(true))+'</button></div><div class="walk-dismiss"><button onclick="closeWalkthrough()">Skip for now</button><button onclick="dismissWalkthroughForever()">Do not show again</button></div></footer></div></section>';
 }
-function settings(){return '<div class="eyebrow">Your preferences</div><h1>Settings</h1><section class="card"><h2>Programme setup</h2><p>Edit training days, split, goals and cardio.</p><button onclick="openProgrammeSetup()">Edit programme & cardio</button>'+restoreCoachScheduleHTML()+'</section>'+partnerSettings()+'<section class="card"><h2>FORGE walkthrough</h2><p class="muted">'+walkPages.length+' short pages covering setup, familiarisation, training, feedback and keeping your data safe.</p><button class="primary" onclick="openWalkthrough()">Open walkthrough</button><label class="check" style="margin-top:10px"><input type="checkbox" '+(state.walkthroughOnLaunch!==false?"checked":"")+' onchange="toggleWalkthroughLaunch(this.checked)">Show walkthrough on launch</label></section><section class="card"><h2>Profile</h2><div class="stack"><label>Name<input id="name" value="'+esc(p().name)+'" maxlength="60"></label><div class="grid"><label>Age (18+)<input id="age" type="number" min="18" max="100" value="'+esc(p().age)+'"></label><label>Height (cm)<input id="height" type="number" value="'+esc(p().height)+'"></label><label>Weight (kg)<input id="weight" type="number" step=".1" value="'+esc(p().weight)+'"></label><label>Initial weights time (min)<input id="minutes" type="number" value="'+esc(p().minutes)+'"></label></div><p class="muted compact">Used to build your starting programme. Estimated session duration follows the actual sets, reps, rest and cardio, and may be longer.</p><label>Primary training goal<select id="goal">'+opts(E.goals,p().goal||"balanced")+'</select></label><label>Weight objective<select id="weightGoal">'+opts(["none","loss","maintain"],p().weightGoal||"none")+'</select></label><p class="muted compact">Optional weight trend guidance; no calorie target or automatic food restriction.</p><label>Repetition preference<select id="repStyle">'+opts(E.repStyles,p().repStyle||"auto")+'</select></label><p class="muted compact">Higher favours 12–18 compound and 15–20 isolation reps. Auto follows your training goal.</p><label>Experience<select id="experience">'+opts(["new","experienced"],p().experience)+'</select></label><label>Work activity<select id="work">'+opts(["sedentary","active","manual"],p().work)+'</select></label><label>Normal cardio target (min)<input id="cardioTarget" type="number" value="'+esc(p().cardio)+'"></label><button class="primary" onclick="profileSave()">Save profile</button></div></section><section class="card"><h2>Training days</h2><div id="trainingDaysError" role="alert"></div><div class="grid" style="margin-bottom:12px">'+[1,2,3,4,5,6].map(n=>'<button class="'+(p().days.length===n?'active':'')+'" onclick="trainingFrequency('+n+')">'+n+(n===1?' day':' days')+'</button>').join('')+'</div><p class="muted">Choose your available days. Coach fits the split to your schedule.</p><div class="days">'+[1,2,3,4,5,6,0].map(d=>'<button class="'+(p().days.includes(d)?'active':'')+'" onclick="toggleDay('+d+')">'+days[d]+'</button>').join("")+'</div></section><section class="card"><h2>Muscle priorities</h2>'+E.muscles.map(m=>'<div class="row list"><span>'+esc(m)+'</span><select style="width:48%" aria-label="'+esc(m)+' priority" onchange="setMuscle(\''+m+'\',this.value)">'+opts(modes,p().muscles[m])+'</select></div>').join("")+'<button onclick="noLegs()" class="subtle" style="width:100%;margin-top:10px">Exclude all leg training</button><p class="muted compact">Cardio is not a full substitute for lower-body resistance training. Exclusions are respected for direct training.</p></section>'+gymPanel()+inventoryPanel()+'<section class="card"><h2>Available equipment</h2>'+E.equipment.map(x=>'<label class="check"><input type="checkbox" '+(p().equipment.includes(x)?"checked":"")+' onchange="toggleEquip(\''+x+'\')">'+esc(x)+'</label>').join("")+'</section><section class="card"><h2>Unavailable at my gym</h2><p class="muted">These individual exercises are not prescribed. Restore them if equipment becomes available.</p>'+unavailableRows()+'</section><section class="card"><h2>Paused exercises</h2><p class="muted">Previously painful movements stay out of prescriptions. Only resume if pain has resolved and it is appropriate to return.</p>'+pausedRows()+'</section><section class="card"><h2>Coach cardio equipment & preferences</h2><p class="muted compact">These preferences apply only in Coach cardio mode. Custom machines and minutes are edited in Programme setup above.</p><p class="muted">The coach chooses an activity and duration. 30 minutes is the standard target. The coach may recommend longer steady sessions with good evidence, or shorter sessions for HIIT or recovery. Your selected target remains editable.</p><label class="check"><input type="checkbox" '+(p().allowHIIT===true?"checked":"")+' onchange="setHIIT(this.checked)">Allow vigorous intervals when eligible</label><p class="muted compact">Only enable if vigorous exercise is appropriate for you. If you have symptoms, a relevant medical condition or uncertainty, seek professional advice first. HIIT is optional.</p>'+E.cardioModes.map(x=>'<label class="check"><input type="checkbox" '+(cardioAvailable().includes(x.type)?"checked":"")+' onchange="toggleCardioEquipment(\''+x.type+'\')">'+esc(x.type)+'</label>').join("")+'</section><section class="card"><h2>Exercise library</h2><p>'+E.library.length+' exercises · '+p().excluded.length+' excluded</p><button class="primary" onclick="go(\'Library\')">Manage exercise preferences</button></section><section class="card"><h2>Share FORGE</h2><p class="muted">Send the app link to friends. Your training records and personal information are never included.</p><button class="primary" onclick="shareApp()">Share app</button><button style="width:100%;margin-top:8px" onclick="copyAppLink()">Copy app link</button><p class="muted compact"><a href="https://tribalspamdex.github.io/forge/">tribalspamdex.github.io/forge/</a></p><p id="shareFallback" class="compact"></p></section><section class="card"><h2>Data & updates</h2><p>Version '+VERSION+' · Local device storage</p><div class="stack"><button onclick="exportData()">Export backup</button><label>Restore backup<input type="file" accept=".json,application/json" onchange="restore(this.files[0])"></label><button onclick="updateApp()">Check for updates</button></div></section><section class="card reset-zone"><h2>Reset FORGE</h2><p class="muted">Resetting a session only clears the current unsaved workout. A full reset deletes BOTH people\'s profiles, drafts, preferences, training history, cardio, weight records and coaching memory on this device.</p><div class="stack"><button onclick="exportData()">Export backup first</button><button onclick="resetSession()" '+(!state.draft?"disabled":"")+'>Reset current session</button><details><summary class="warning">Full app reset</summary><p>This cannot be undone without a backup. Type RESET to unlock the full reset.</p><label>Confirmation<input id="resetConfirm" autocomplete="off" autocapitalize="characters" placeholder="RESET" oninput="document.getElementById(\'fullResetButton\').disabled=this.value.trim()!==\'RESET\'"></label><button class="danger reset-danger" id="fullResetButton" disabled onclick="fullReset()">Delete all local data & restart</button></details></div></section><section class="card"><h2>Getting started</h2><p>Save your profile, choose muscles and equipment, then open Train. Record each set with actual load, reps and optional reps in reserve (RIR). Prescribed cardio is included in each workout; additional activity can be logged in Cardio. The coach uses previous completed sets.</p><p class="muted">For healthy adults. Stop exercise if you experience concerning symptoms; get medical advice where appropriate.</p></section>'}
+// Keep the current section open through saves, only for this visit to Settings.
+// The open state belongs to the view and is never written to the athlete record.
+function closeSettingsPanels(){
+ for(const panel of document.querySelectorAll(".gPref[open]"))panel.open=false;
+}
+function revealSetting(panel){
+ requestAnimationFrame(()=>{
+  if(!panel.isConnected)return;
+  if(!panel.open){
+   panel.querySelector("summary").scrollIntoView({block:"nearest"});
+   return;
+  }
+  // Older WebKit versions don't group disclosures by name.
+  for(const other of document.querySelectorAll(".gPref[open]")){
+   if(other!==panel&&other.getAttribute("name")===panel.getAttribute("name"))other.open=false;
+  }
+  panel.scrollIntoView({block:panel.offsetHeight>window.innerHeight-235?"start":"nearest"});
+ });
+}
+function prefRow(id,title,body,icon="",value="",group="settingsMain"){
+ const keep=document.getElementById(id)?.open===true;
+ return '<details class="gPref" name="'+group+'" id="'+id+'" '+(keep?'open':'')+
+  (id==="backupPrefs"||id==="resetOptions"?' ontoggle="if(!this.open)clearResetConfirmation()"':'')+'>'+
+  '<summary onclick="revealSetting(this.parentElement)">'+(icon?uiIcon(icon):'')+
+  '<span>'+esc(title)+'</span>'+(value?'<small>'+esc(value)+'</small>':'')+uiIcon('chevron')+'</summary>'+
+  '<div class="gPrefBody">'+body+'</div></details>';
+}
+function profileFields(){
+ const field=(id,title,list,value)=>'<label>'+title+'<select id="'+id+'">'+opts(list,value)+'</select></label>';
+ const numeric=(id,title,value,limits="")=>'<label>'+title+'<input type="number" id="'+id+'" '+limits+' value="'+esc(value)+'"></label>';
+ return '<label>Name<input id="name" value="'+esc(p().name)+'" maxlength="60"></label>'+
+  '<div class="grid gProfileGrid">'+
+  numeric("age","Age (18+)",p().age,'min="18" max="100"')+numeric("height","Height (cm)",p().height)+
+  numeric("weight","Weight (kg)",p().weight,'step=".1"')+field("work","Work activity",["sedentary","active","manual"],p().work)+
+  field("experience","Experience",["new","experienced"],p().experience)+field("goal","Training goal",E.goals,p().goal||"balanced")+
+  field("weightGoal","Weight objective",["none","loss","maintain"],p().weightGoal||"none")+field("repStyle","Rep preference",E.repStyles,p().repStyle||"auto")+
+  numeric("minutes","Weights (min)",p().minutes)+numeric("cardioTarget","Cardio (min)",p().cardio)+'</div>'+
+  prefRow("profileGuide","How targets work",
+   '<p>Weights time sets the starting target. Session estimates follow your sets, reps, rest and cardio. The cardio target applies to Coach cardio.</p>'+
+   '<p>Your weight objective guides trend feedback. It doesn’t set a calorie limit.</p>'+
+   '<p>Higher favours 12–18 reps for compound exercises and 15–20 for isolation exercises. Auto follows your training goal.</p>',"","","profileOptions")+
+  '<button class="primary" onclick="profileSave()">Save profile</button>';
+}
+function trainingDaysFields(){
+ return '<div id="trainingDaysError" role="alert"></div><div class="grid">'+[1,2,3,4,5,6].map(n=>'<button class="'+(p().days.length===n?'active':'')+'" onclick="trainingFrequency('+n+')">'+n+(n===1?' day':' days')+'</button>').join('')+'</div><p class="muted">Choose your available days. Coach fits the split to your schedule.</p><div class="days">'+[1,2,3,4,5,6,0].map(d=>'<button class="'+(p().days.includes(d)?'active':'')+'" onclick="toggleDay('+d+')">'+days[d]+'</button>').join("")+'</div>';
+}
+function muscleFields(){
+ return E.muscles.map(m=>'<div class="row list"><span>'+esc(m)+'</span><select style="width:48%" aria-label="'+esc(m)+' priority" onchange="setMuscle(\''+m+'\',this.value)">'+opts(modes,p().muscles[m])+'</select></div>').join("")+'<button onclick="noLegs()" class="subtle" style="width:100%;margin-top:10px">Exclude all leg training</button><p class="muted compact">Cardio is not a full substitute for lower-body resistance training. Exclusions are respected for direct training.</p>';
+}
+function cardioFields(){
+ const coach='<p class="muted compact">Choose the machines Coach can use. Coach usually aims for 30 minutes and adapts the duration for steady sessions, intervals and recovery. Custom sessions keep your chosen times.</p><label class="gPrefSwitch"><input type="checkbox" role="switch" '+(p().allowHIIT===true?"checked":"")+' onchange="setHIIT(this.checked)">Allow vigorous intervals when eligible</label><p class="muted compact">Only enable if vigorous exercise is appropriate for you. If you have symptoms, a relevant medical condition or uncertainty, seek professional advice first. HIIT is optional.</p>'+E.cardioModes.map(x=>'<label class="check"><input type="checkbox" '+(cardioAvailable().includes(x.type)?"checked":"")+' onchange="toggleCardioEquipment(\''+x.type+'\')">'+esc(x.type)+'</label>').join("");
+ return '<button onclick="openProgrammeSetup()">Edit cardio mode &amp; duration</button>'+
+  (customCardioMode()||onDayCardioMode()?prefRow("coachMachines","Coach cardio equipment",coach,"","","cardioOptions"):coach);
+}
+function exerciseFields(){
+ return '<p>'+E.library.filter(x=>!E.retiredExercise(x)).length+' exercises · '+p().excluded.length+' excluded</p><button class="primary" onclick="go(\'Library\')">Manage exercise preferences</button>'+
+  prefRow("gymUnavailable","Unavailable at my gym",'<p class="muted">These individual exercises are not prescribed. Restore them if equipment becomes available.</p>'+unavailableRows(),"",String(p().unavailable?.length||0),"exerciseOptions")+
+  prefRow("gymPaused","Paused exercises",'<p class="muted">Previously painful movements stay out of prescriptions. Only resume if pain has resolved and it is appropriate to return.</p>'+pausedRows(),"","","exerciseOptions");
+}
+function gymFields(){
+ return prefRow("gymProfiles","Gym profiles",gymPanel(),"",gymName(),"gymOptions")+
+  prefRow("gymEquipment","Available equipment",E.equipment.map(x=>'<label class="check"><input type="checkbox" '+(p().equipment.includes(x)?"checked":"")+' onchange="toggleEquip(\''+x+'\')">'+esc(x)+'</label>').join(""),"",String(p().equipment.length),"gymOptions")+
+  prefRow("gymWeights","Available weights",inventoryPanel(),"","","gymOptions");
+}
+function clearResetConfirmation(){
+ const field=document.getElementById("resetConfirm");
+ if(!field)return;
+ field.value="";
+ document.getElementById("fullResetButton").disabled=true;
+ field.closest("details").open=false;
+}
+function backupFields(){
+ return '<div class="stack"><button class="primary" onclick="exportData()">Export backup</button>'+
+  '<label>Restore backup<input type="file" accept=".json,application/json" onchange="restore(this.files[0])"></label></div>'+
+  '<p class="muted compact">Version '+VERSION+' · Local device storage</p>'+
+  prefRow("resetOptions","Reset FORGE",'<div class="reset-zone"><p class="muted">Resetting a session only clears the current unsaved workout. A full reset deletes BOTH people\'s profiles, drafts, preferences, training history, cardio, weight records and coaching memory on this device.</p><div class="stack"><button onclick="exportData()">Export backup first</button><button onclick="resetSession()" '+(!state.draft?"disabled":"")+'>Reset current session</button><details><summary class="warning">Full app reset</summary><p>This cannot be undone without a backup. Type RESET to unlock the full reset.</p><label>Confirmation<input id="resetConfirm" autocomplete="off" autocapitalize="characters" placeholder="RESET" oninput="document.getElementById(\'fullResetButton\').disabled=this.value.trim()!==\'RESET\'"></label><button class="danger reset-danger" id="fullResetButton" disabled onclick="fullReset()">Delete all local data & restart</button></details></div></div>',"","","backupOptions");
+}
+function settings(){
+ const count=p().days.length;
+ const split=trainingMode()==="own"?"My workouts":E.splitChoices[p().splitPreference]||"Coach picks";
+ const cardio=customCardioMode()?"Custom":onDayCardioMode()?"On the day":"Coach";
+ const priorities=E.muscles.filter(m=>p().muscles[m]==="priority").length;
+ const programme='<p>Edit training days, split, goals and cardio.</p><button onclick="openProgrammeSetup()">Edit programme & cardio</button>'+restoreCoachScheduleHTML();
+ return '<div class="gSettings"><div class="gSettingsHead"><div><div class="eyebrow">FORGE '+VERSION+'</div><h1>Settings</h1></div>'+
+  '<button class="gLink" onclick="updateApp()">'+uiIcon('refresh')+'Check for updates</button></div>'+
+  '<section aria-label="Training preferences" class="gPrefGroup gSurface">'+
+  prefRow("profilePrefs","Profile",profileFields(),"person",state.partnerNeedsSetup||!p().name?"Set up":p().name)+
+  prefRow("programmePrefs","Programme setup",programme,"train",split)+
+  prefRow("dayPrefs","Training days",trainingDaysFields(),"date",count+(count===1?" day":" days"))+
+  prefRow("musclePrefs","Muscle priorities",muscleFields(),"sliders",priorities?String(priorities):"")+
+  prefRow("cardioPrefs","Cardio",cardioFields(),"cardio",cardio)+'</section>'+
+  '<section aria-label="At the gym" class="gPrefGroup gSurface">'+
+  prefRow("gymPrefs","Gym & equipment",gymFields(),"gym",gymName())+
+  prefRow("exercisePrefs","Exercise library",exerciseFields(),"book",p().excluded.length?p().excluded.length+" excluded":"")+
+  prefRow("partnerSettings","Partner workout",partnerSettings(),"people",state.partnerEnabled?"On":"Off")+'</section>'+
+  '<section aria-label="App and data" class="gPrefGroup gSurface">'+
+  prefRow("backupPrefs","Backups & reset",backupFields(),"backup")+
+  prefRow("sharePrefs","Share FORGE",'<p class="muted">Send the app link to friends. Your training records and personal information are never included.</p><button class="primary" onclick="shareApp()">Share app</button><button onclick="copyAppLink()">Copy app link</button><p class="muted compact"><a href="https://tribalspamdex.github.io/forge/">tribalspamdex.github.io/forge/</a></p><p id="shareFallback" class="compact"></p>',"share")+
+  prefRow("helpPrefs","Help & walkthrough",'<p class="muted">'+walkPages.length+' short pages covering setup, familiarisation, training, feedback and keeping your data safe.</p><button class="primary" onclick="openWalkthrough()">Open walkthrough</button><label class="gPrefSwitch"><input type="checkbox" role="switch" '+(state.walkthroughOnLaunch!==false?"checked":"")+' onchange="toggleWalkthroughLaunch(this.checked)">Show walkthrough on launch</label>'+
+   prefRow("gettingStarted","Getting started",'<p>Save your profile, choose muscles and equipment, then open Train. Record each set with actual load, reps and optional reps in reserve (RIR). Prescribed cardio is included in each workout; additional activity can be logged in Cardio. The coach uses previous completed sets.</p><p class="muted">For healthy adults. Stop exercise if you experience concerning symptoms; get medical advice where appropriate.</p>',"","","helpOptions"),"help")+
+  '</section></div>';
+}
 function profileSave(){if(state.draft){toast("Finish or discard the current workout first.");return}let get=id=>document.getElementById(id).value;let a=get("age"),h=get("height"),w=get("weight"),m=get("minutes"),c=get("cardioTarget");if((a!==""&&!num(a,18,100))||(h!==""&&!num(h,100,250))||(w!==""&&!num(w,30,350))||!num(m,15,120)||!num(c,0,120)||!Number.isInteger(+m)||!Number.isInteger(+c)){toast("Check age, height and weight. Enter durations in whole minutes.");return}const profile={...p(),name:get("name").trim(),age:a,height:h,weight:w,minutes:+m,cardio:+c,goal:E.goals.includes(get("goal"))?get("goal"):"balanced",weightGoal:["none","loss","maintain"].includes(get("weightGoal"))?get("weightGoal"):"none",repStyle:E.repStyles.includes(get("repStyle"))?get("repStyle"):"auto",experience:get("experience"),work:get("work")};const next={...state,profile};if(next.partnerNeedsSetup)next.partnerNeedsSetup=false;try{writeState(next)}catch{toast("Profile could not be saved.");return}state=next;toast("Profile saved");render()}
 function trainingFrequency(n){
  if(state.draft){toast("Finish or discard the current workout first.");return}
@@ -3323,6 +3425,7 @@ function partnerCommit(next){
  state=next;return true;
 }
 function resetAthleteView(destination){
+ closeSettingsPanels();
  gDay=null;gMetric="Volume";
  journal=null;calendarOpen=false;calendarDate=null;trainDay=new Date().getDay();coachMoveOffset=0;
  setupCustomCatalogue(state);upgradeSavedProgrammes();
@@ -3339,7 +3442,12 @@ function addPartner(){
  if(!state.partnerEnabled||state.partnerData)return;
  const name=document.getElementById("partnerName").value.trim().slice(0,60);if(!name){toast("Enter your partner's name.");return}
  const other={...initial(),athleteId:newPartnerId(),partnerNeedsSetup:true,walkthroughOnLaunch:false};other.profile.name=name;
- if(partnerCommit({...state,partnerData:other})){resetAthleteView("Settings");toast("Partner added. Switch to their name to set up their profile.")}
+ if(partnerCommit({...state,partnerData:other})){
+  resetAthleteView("Settings");
+  const panel=document.getElementById("partnerSettings");
+  if(panel){panel.open=true;panel.scrollIntoView({block:"start"})}
+  toast("Partner added. Switch to their name to set up their profile.");
+ }
 }
 function switchAthlete(){
  if(!state.partnerEnabled||!state.partnerData)return;
@@ -3398,16 +3506,16 @@ function partnerBar(){
  return '<section class="card partner-bar" aria-label="Partner workout"><div class="eyebrow">Partner workout · logging for</div><div class="grid"><button class="active" aria-pressed="true">'+esc(state.profile.name||"You")+'</button><button onclick="switchAthlete()" aria-label="Switch to partner">'+esc(state.partnerData.profile.name||"Partner")+'</button></div><p class="muted compact">'+esc(partnerSummary(state))+'</p><p class="muted compact">'+esc(state.partnerData.profile.name)+': '+esc(partnerSummary(state.partnerData))+'</p>'+(!state.draft&&partnerWorkoutSource()?'<button class="primary" onclick="startPartnerWorkout()">Use partner\'s exercises</button><p class="muted compact">Same movements, your own loads and sets. Sore muscles get lighter work; unsafe movements are skipped without substitution. This is a custom session.</p>':'')+'</section>';
 }
 function partnerSettings(){
- let html='<section class="card" id="partnerSettings"><h2>Partner workout</h2><p class="muted">Optional training for two people. Separate profiles, recovery, weights, progress and saved workouts.</p>';
- if(!state.partnerEnabled)return html+'<button class="primary" onclick="enablePartner()">Enable partner mode</button>'+(state.partnerData?'<p class="muted compact">Your second profile is saved and will return when enabled.</p>':'')+'</section>';
- html+='<p><b>Current person: '+esc(state.profile.name||"Set your name below")+'</b></p>';
- if(state.partnerData)html+='<p>Partner: '+esc(state.partnerData.profile.name)+'</p><button class="alternative" onclick="switchAthlete()">Switch to partner</button>';
- else html+='<p class="muted compact">Already using FORGE on another phone? Import their update below. Otherwise create their profile here, then switch to their name to set their goals and details.</p><label>New partner name<input id="partnerName" maxlength="60"></label><button onclick="addPartner()">Add new partner</button>';
- html+='<h3 style="margin-top:18px">Share between partners</h3><p class="muted compact">Send one person\'s completed records and settings. Unsaved workouts stay on this phone. Switch names to share the other person. Import the received file on the other phone; updates are manual.</p><button class="primary" onclick="sharePartner()">Share '+esc(state.profile.name||"current person")+' update</button><label style="margin-top:12px">Import partner update<input id="partnerImport" type="file" accept=".json,application/json" onchange="readPartnerUpdate(this.files[0]);this.value=\'\'"></label><p class="muted compact">Files include personal stats, recovery and training history. Choose who receives them. A full backup in Settings includes both people.</p>'+partnerImportHTML()+'<button class="subtle" style="margin-top:12px" onclick="disablePartner()">Turn partner mode off</button></section>';
+ let html='<p class="muted">Train together with separate profiles, recovery, weights and progress.</p>';
+ if(!state.partnerEnabled)return html+'<button class="primary" onclick="enablePartner()">Enable partner mode</button>'+(state.partnerData?'<p class="muted compact">Your second profile is saved and will return when enabled.</p>':'');
+ if(state.partnerData)html+=partnerBar();
+ else html+='<p class="muted compact">Create a profile here or import one from another phone under Share between partners.</p><label>New partner name<input id="partnerName" maxlength="60"></label><button onclick="addPartner()">Add new partner</button>';
+ html+=prefRow("partnerSharing","Share between partners",'<p class="muted compact">Send one person\'s completed records and settings. Unsaved workouts stay on this phone. Switch names to share the other person. Import the received file on the other phone.</p><button class="primary" onclick="sharePartner()">Share '+esc(state.profile.name||"current person")+' update</button><label style="margin-top:12px">Import partner update<input id="partnerImport" type="file" accept=".json,application/json" onchange="readPartnerUpdate(this.files[0]);this.value=\'\'"></label><p class="muted compact">Files include personal stats, recovery and training history. Choose who receives them. A full backup in Settings includes both people.</p>'+partnerImportHTML(),"","","partnerOptions")+
+  '<button class="subtle" onclick="disablePartner()">Turn partner mode off</button>';
  return html;
 }
 function partnerFile(){
- if(!state.partnerEnabled||!partnerIdOK(state.athleteId)||!state.profile.name||state.partnerNeedsSetup)throw Error("Set up your name and enable partner mode first.");
+ if(!state.partnerEnabled||!partnerIdOK(state.athleteId)||!state.profile.name||state.partnerNeedsSetup)throw Error("Save your name in Profile and enable partner mode first.");
  const payload={kind:"forge-partner-update",version:1,athleteId:state.athleteId,transferId:crypto.randomUUID(),exportedAt:new Date().toISOString(),data:sharedAthlete(state)};
  if(!validBackup(payload.data))throw Error("Export a full backup and check your records before sharing.");return payload;
 }
@@ -3442,7 +3550,11 @@ async function readPartnerUpdate(file){
  partnerPending=null;
  if(!state.partnerEnabled||!file)return;
  const original=JSON.stringify(state),sequence=++partnerReadSequence;partnerReading=true;
- try{if(file.size>15*1024*1024)throw Error("Partner file is too large (maximum 15 MB).");const v=JSON.parse(await file.text());if(sequence!==partnerReadSequence)return;if(JSON.stringify(state)!==original)throw Error("Profile changed while reading the file. Select the file again.");if(!validatePartnerFile(v))throw Error("Invalid partner update. Use Share update on the other phone, rather than a full backup.");const error=partnerTransferError(v);if(error)throw Error(error);partnerPending={payload:v,before:original};tab="Settings";render();document.getElementById("partnerPreview")?.scrollIntoView({block:"center"});
+ try{if(file.size>15*1024*1024)throw Error("Partner file is too large (maximum 15 MB).");const v=JSON.parse(await file.text());if(sequence!==partnerReadSequence)return;if(JSON.stringify(state)!==original)throw Error("Profile changed while reading the file. Select the file again.");if(!validatePartnerFile(v))throw Error("Invalid partner update. Use Share update on the other phone, rather than a full backup.");const error=partnerTransferError(v);if(error)throw Error(error);partnerPending={payload:v,before:original};tab="Settings";render();
+  for(const id of ["partnerSettings","partnerSharing"]){
+   const panel=document.getElementById(id);if(panel)panel.open=true;
+  }
+  document.getElementById("partnerPreview")?.scrollIntoView({block:"center"});
  }catch(e){if(sequence===partnerReadSequence){render();toast(e.message||"Invalid partner update. Existing records retained.")}}finally{if(sequence===partnerReadSequence)partnerReading=false}
 }
 function partnerImportHTML(){
@@ -3566,6 +3678,13 @@ Object.assign(iconPaths,{
   pulse:'<path d="M1 12h5l3-8 5 16 3-8h6"/>',
   check:'<path d="m5 12 4 4L19 6" stroke-width="3"/>',
   close:'<path d="m6 6 12 12M6 18 18 6"/>',
+  person:'<circle cx="12" cy="7" r="3.8"/><path d="M4.5 21v-1.7a7.8 6 0 0 1 15 0V21Z"/>',
+  people:'<circle cx="9" cy="7.5" r="3.5"/><path d="M2 20v-1.5c0-6.7 14-6.7 14 0V20Zm14-16c4 0 4 7 0 7m2 3c3 .6 4 2.8 4 6"/>',
+  refresh:'<path d="M20 10a8.3 8.3 0 0 0-14-4L3 9m0-6v6h6m-5 5a8.3 8.3 0 0 0 14 4l3-3m0 6v-6h-6"/>',
+  gym:'<path d="M3 21h18M5 21V5l9-2v18m0-13h5v13M9 8h1m-1 4h1m-1 4h1"/>',
+  backup:'<path d="M12 3v12m-4-4 4 4 4-4M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>',
+  share:'<path d="M8 9H5v12h14V9h-3M12 15V2M8 6l4-4 4 4"/>',
+  help:'<circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.7 2.7 0 1 1 4.4 2.1C12.4 12 12 12.4 12 14m0 2.8v.2"/>',
   chevron:'<path d="m9 6 6 6-6 6"/>',
   sliders:'<path d="M3 7h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="7" r="2.3"/><circle cx="14" cy="17" r="2.3"/>',
   restore:'<path d="M4 12h11a5 5 0 0 1 0 10h-3M9 7l-5 5 5 5" transform="translate(0 -2)"/>',

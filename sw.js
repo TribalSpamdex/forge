@@ -1,4 +1,4 @@
-const VERSION="1.38.2",CACHE="forge-"+VERSION,ASSETS=["./","./index.html","./engine.js","./stretches.js","./manifest.webmanifest","./icon.svg","./forge.css","./assets/ui/BarlowCondensed_700Bold_Italic.woff","./assets/ui/Inter_400Regular.woff","./assets/ui/Inter_700Bold.woff","./assets/ui/other.webp","./assets/ui/push.webp"];
+const VERSION="1.38.3",CACHE="forge-"+VERSION,ASSETS=["./","./index.html","./engine.js","./stretches.js","./manifest.webmanifest","./icon.svg","./forge.css","./assets/ui/BarlowCondensed_700Bold_Italic.woff","./assets/ui/Inter_400Regular.woff","./assets/ui/Inter_700Bold.woff","./assets/ui/other.webp","./assets/ui/push.webp"];
 // Publish a complete, matching shell before activating. Runtime requests never
 // overwrite its individual files with a different release.
 self.addEventListener("install",e=>e.waitUntil((async()=>{

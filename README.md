@@ -1,4 +1,6 @@
-# FORGE 1.38.2
+# FORGE 1.38.3
+
+Settings opens with all sections closed. Tap a row to see its controls. The active section stays open when you change a preference. **Check for updates** is at the top, and **Backups & reset** contains export, restore and reset options.
 
 The adjusted week in Today, Train and Coach shows upcoming workouts in date order. Tap a workout to view it in the calendar. Use **Can’t train** to report a missed session. Under **Replan week**, choose your availability and rest days, then tap **Replan remaining workouts** to apply both together.
 
