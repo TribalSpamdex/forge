@@ -86,11 +86,17 @@ const server = http.createServer((req, res) => {
               totals.reportedMisses++;continue;
             }
             if (started && order.length>=2 && mask%2===0 && (i+mask)%37===0) {
-              const chosen=queue[1];field('substituteDay',chosen);
+              const selected=queue.findIndex((id,index)=>index>0&&id!==queue[0]);
+              const chosen=queue[selected];field('substituteDay',chosen);
+              const week=coachBaseSchedule(date),done=E.completedTemplateDays(week,state.sessions,state.history,date);
+              const remaining=week.entries.filter(e=>e.date>=date&&!done.has(e.day)).length+
+                week.dropped.filter(id=>!week.omitted?.includes(id)&&!done.has(id)).length;
+              const end=Math.max(remaining,selected+1);
               const history=JSON.stringify(state.sessions);
               substituteWorkout();
               if(history!==JSON.stringify(state.sessions))throw Error('Replacement altered completed history');
-              queue.shift();expected=queue[0];actual=dayEntry(day);totals.substitutions++;
+              const displaced=queue.shift();queue.splice(selected-1,1);queue.unshift(chosen);queue.splice(end-1,0,displaced);
+              expected=queue[0];actual=dayEntry(day);totals.substitutions++;
               if(workoutDay(actual)!==expected)throw Error('Wrong substitute at '+date+' in '+mask);
             }
             const seq=unfinishedSequence();
@@ -186,6 +192,13 @@ const server = http.createServer((req, res) => {
     assert.deepEqual(await snapshot(),before);
     assert.equal(await page.evaluate(()=>validBackup(state)),true);
     console.log('PASS real export, reload and restore preserve the manual swap, logged weight, reps, volume and steps');
+    await edge('a long imported queue remains a valid backup when a change would overflow it',()=>{
+      state.coachSequence=newSequence(today(),Array.from({length:80},()=>({day:1})),1);
+      save();go('Train');
+      const before=localStorage.getItem(KEY);
+      document.getElementById('substituteDay').value='2';substituteWorkout();
+      return validBackup(state)&&before===localStorage.getItem(KEY)?null:'Oversized rotation was saved';
+    });
     assert.deepEqual(errors,[]);
   } finally {await browser.close();server.close();}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1});

@@ -123,9 +123,9 @@ body:has(#exerciseFeedbackDialog[open]){overflow:hidden;overscroll-behavior:none
 <div class="fuel-bar"><form method="dialog"><button class="subtle" autofocus>‹ Back to FORGE</button></form></div>
 <div id="fuelStatus" class="fuel-status"><p id="fuelMessage" role="status">Loading Fuel…</p><button id="fuelRetry" class="subtle" onclick="loadFuel()" hidden>Try again</button></div>
 <iframe id="fuelFrame" class="fuel-frame" title="Fuel meal planner" hidden></iframe>
-</dialog><script src="engine.js?forge_asset=1.37.1"></script><script src="stretches.js?forge_asset=1.37.1"></script><script>
+</dialog><script src="engine.js?forge_asset=1.37.2"></script><script src="stretches.js?forge_asset=1.37.2"></script><script>
 "use strict";
-const VERSION="1.37.1",KEY="forge.local.v1",E=Forge,app=document.getElementById("app"),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],modes=["develop","priority","maintain","exclude"],cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"];
+const VERSION="1.37.2",KEY="forge.local.v1",E=Forge,app=document.getElementById("app"),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],modes=["develop","priority","maintain","exclude"],cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"];
 const initial=()=>({schema:1,profile:E.defaults(),history:[],cardio:[],weigh:[],draft:null,recovery:"good",recoveryDate:"",machineNotes:{},sessions:[],checkins:[],loadSteps:{},walkthroughSeen:false,walkthroughOnLaunch:true,activeGym:"main",gyms:{},measurements:[],habits:[],coachMemory:[],coachResponses:[],weekSchedules:[],customRoutines:[],customBuilder:null,ownTemplate:[],ownWeeks:[],ownRestDates:[],ownScheduleMode:"scheduled",trainingMode:"coach",cardioTargetVersion:1});
 let unreadableSnapshot=null;
 let lastStoredRaw=null,loadedStateRaw=null;
@@ -619,7 +619,7 @@ function validCoachSequence(seq){
    (e.source===undefined||E.validDate(e.source))&&(e.light===undefined||typeof e.light==="boolean"));
 }
 function newSequence(from,pending,next){
- return {schedule:coachPreferences(),from,pending,next};
+ return {version:2,schedule:coachPreferences(),from,pending,next};
 }
 function sequenceItem(seq,index){
  if(index<seq.pending.length)return seq.pending[index];
@@ -764,7 +764,7 @@ function changeWorkoutPanel(){
   const candidate=sequenceItem(seq,i).day,key=grouped?names[order.indexOf(candidate)]:candidate;
   if(!seen.has(key)){seen.add(key);options.push(candidate)}
  }
- const choice=options.length?'<details><summary>Train a different workout</summary><label>Replace '+esc(workoutLabel(day))+' with<select id="substituteDay">'+options.map(d=>'<option value="'+d+'">'+esc(workoutLabel(d))+'</option>').join("")+'</select></label><p class="compact muted">Only this occurrence is skipped. Other workouts keep their order.</p><button onclick="substituteWorkout()">Replace next workout</button></details>':"";
+ const choice=options.length?'<details><summary>Train a different workout</summary><label>Bring forward<select id="substituteDay">'+options.map(d=>'<option value="'+d+'">'+esc(workoutLabel(d))+'</option>').join("")+'</select></label><p class="compact muted">Your original workout moves to the end of the remaining workouts for this week. If it falls beyond the weekend, it carries over.</p><button onclick="substituteWorkout()">Bring workout forward</button></details>':"";
  return '<section class="card"><h2>Next workout · '+esc(workoutLabel(day))+'</h2><p class="compact muted">'+esc(ownLabel(slot.date))+'</p>'+choice+'</section>';
 }
 function substituteWorkout(){
@@ -774,14 +774,21 @@ function substituteWorkout(){
  const day=Number(field.value),order=splitDays();
  if(!order.includes(day)||workoutDay(slot)===day)return;
  const original=upcomingSequence(slot);
- const pending=[];
- let i=1;
- while(sequenceItem(original,i).day!==day)pending.push(sequenceItem(original,i++));
- const chosen=sequenceItem(original,i++);
- pending.unshift(chosen);
- pending.push(...original.pending.slice(i));
- const next=i<original.pending.length?original.next:sequenceItem(original,i).day;
+ const week=coachBaseSchedule(slot.date);
+ const done=E.completedTemplateDays(week,state.sessions||[],state.history,today());
+ const slots=week.entries.filter(e=>e.date>=slot.date&&!done.has(e.day)).length;
+ const carried=week.dropped.filter(d=>!done.has(d)&&!week.omitted?.includes(d)).length;
+ let selected=1;
+ while(sequenceItem(original,selected).day!==day)selected++;
+ // Use the outstanding slots first. When borrowing from a later week,
+ // the displaced workout takes the borrowed occurrence's place.
+ const length=Math.max(slots+carried,selected+1);
+ const pending=[sequenceItem(original,selected)];
+ for(let i=1;i<length;i++)if(i!==selected)pending.push(sequenceItem(original,i));
+ pending.push(sequenceItem(original,0),...original.pending.slice(length));
+ const next=length<original.pending.length?original.next:sequenceItem(original,length).day;
  const seq=newSequence(slot.date,pending,next);
+ if(!validCoachSequence(seq)){toast("The saved workout list is full. Finish a session before moving another workout forward.");return}
  if(saveTrainingSettings({coachSequence:seq}))toast(workoutLabel(day)+" is next.");
 }
 function awayRows(week,ranges){
@@ -855,7 +862,7 @@ function missedWorkoutHTML(){
  if(trainingMode()==="own"||state.draft)return "";
  const w=weekSchedule(),candidates=missedCandidates(),label=d=>new Date(d+"T12:00:00").toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
  if(!candidates.length&&!w.missed.length)return "";
- const summary=w.missed.length?'<p>'+esc(w.note)+'</p><div class="list">'+w.entries.filter(r=>r.date>=today()&&!completedTemplateDays().has(r.day)).map(r=>'<div class="row"><b>'+esc(label(r.date))+'</b><small>'+esc(workoutLabel(workoutDay(r)))+(r.light?' · lighter':'')+'</small></div>').join("")+'</div><details><summary>Reported missed workouts</summary>'+w.missed.map(m=>'<p class="compact">'+esc(label(m.date))+' · '+esc(E.missedReasons[m.reason])+'</p>').join("")+'</details>':'<p class="muted compact">Tell the coach if you cannot train today or missed an earlier session. Both weights and cardio are cancelled for that date.</p>';
+ const summary=w.missed.length?'<p>'+esc(w.note.endsWith("Your normal schedule resumes next week.")&&state.coachSequence&&unfinishedSequence()?carryNote(w):w.note)+'</p><div class="list">'+w.entries.filter(r=>r.date>=today()&&!completedTemplateDays().has(r.day)).map(r=>'<div class="row"><b>'+esc(label(r.date))+'</b><small>'+esc(workoutLabel(workoutDay(r)))+(r.light?' · lighter':'')+'</small></div>').join("")+'</div><details><summary>Reported missed workouts</summary>'+w.missed.map(m=>'<p class="compact">'+esc(label(m.date))+' · '+esc(E.missedReasons[m.reason])+'</p>').join("")+'</details>':'<p class="muted compact">Tell the coach if you cannot train today or missed an earlier session. Both weights and cardio are cancelled for that date.</p>';
  return '<section class="card"><h2>'+ (w.missed.length?'Adjusted training week':'Missed a workout?')+'</h2>'+summary+(candidates.length?'<button class="alternative" onclick="toggleMissedWorkout()">'+(missedOpen?'Close':'I missed / cannot do a workout')+'</button>':'')+(missedOpen&&candidates.length?'<div class="stack"><label>Workout day<select id="missedDate">'+candidates.slice().reverse().map(r=>'<option value="'+esc(r.date)+'">'+esc(label(r.date))+'</option>').join("")+'</select></label><label>Reason<select id="missedReason">'+Object.entries(E.missedReasons).map(([v,t])=>'<option value="'+v+'">'+esc(t)+'</option>').join("")+'</select></label><label>Availability<select id="missedFlex">'+Object.entries(E.missedFlex).map(([v,t])=>'<option value="'+v+'">'+esc(t)+'</option>').join("")+'</select></label><label class="check"><input id="missedTwoRest" type="checkbox"> Keep two days off weights in every seven for this replan</label><button class="primary" onclick="reportMissedWorkout()">Replan my week</button></div>':'')+(w.missed.length?'<label>Availability for the rest of this week<select id="remainingMissedFlex" onchange="changeMissedAvailability(this.value)">'+Object.entries(E.missedFlex).map(([v,t])=>'<option value="'+v+'" '+(v===w.missed.at(-1).flex?"selected":"")+'>'+esc(t)+'</option>').join("")+'</select></label><label class="check"><input id="remainingTwoRest" type="checkbox" '+(w.twoRest?"checked":"")+'> Keep two days off weights in every seven for this replan</label><button onclick="changeMissedAvailability(document.getElementById(\'remainingMissedFlex\').value)">Replan remaining workouts</button>':"")+(w.missed.length?'<button class="subtle" onclick="undoMissedWeek()">Return to normal schedule</button>':'')+'</section>';
 }
 function toggleMissedWorkout(){missedOpen=!missedOpen;render()}
@@ -1233,7 +1240,7 @@ function home(){
  return '<div class="eyebrow">'+greeting+'</div><h1>'+esc(p().name?"Let’s train, "+p().name+".":"Your training.")+'</h1><p class="muted">'+esc(new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"}))+'</p><section class="card hero"><div class="hero-plan"><div><div class="eyebrow">'+esc(planLabel)+'</div><h2>'+heading+'</h2><p class="muted compact">'+(savedLifts.length?savedCount+(savedCount===1?" exercise":" exercises")+" · "+savedSets+(savedSets===1?" working set logged":" working sets logged"):finished?"Cardio complete":!state.draft&&missedDay()?"No training scheduled today":trainingMode()==="own"&&!state.draft?"Open your weekly planner or a saved routine.":r.length+(r.length===1?" exercise · ":" exercises · ")+r.reduce((n,x)=>n+x.sets,0)+" working sets")+'</p></div>'+((missedDay()&&!state.draft)||finished?'':'<button class="play-button" onclick="startToday()" aria-label="Start or resume today’s session">'+uiIcon("play")+'</button>')+'</div>'+(savedCardio?'<p class="compact"><b>'+ (state.draft?'Cardio completed':'Cardio logged')+'</b> · '+esc(savedCardio)+'</p>':draftCardio?.status==="skipped"?'<p class="compact">Cardio skipped</p>':cardioPreview(c))+(finished||trainingMode()==="own"&&!state.draft?"":'<p class="muted compact"><b>'+(savedLifts.length?'Estimated remaining: ':'Estimated total: ')+duration.total+' min</b></p>')+'</section>'+changeWorkoutPanel()+missedWorkoutHTML()+coachingPromptHTML()+catchUpPanel()+'<section class="card"><div class="row"><h2 style="margin:0">This week</h2><small>'+week.strength.size+(trainingMode()==="own"?" days logged":" of "+p().days.length+" days")+'</small></div>'+'<div class="week-strip">'+weekHTML+'</div>'+calendarButton()+'<p class="muted compact">Cardio logged on '+week.cardioDates.size+' '+(week.cardioDates.size===1?'day':'days')+' this week</p></section><section class="card"><div class="row"><h2 style="margin:0">Progress & recovery</h2><button onclick="go(\'Coach\')" aria-label="Open coach">›</button></div>'+readinessHTML()+'</section><section class="card"><div class="row"><div><h2 style="margin:0">Your progress</h2><p class="muted compact">Workout history, measurements and personal bests</p></div><button onclick="go(\'Progress\')" aria-label="Open progress">›</button></div></section>';
 }
 function setRecovery(v){if(state.draft){toast("Finish or discard the active workout first.");return}saveCheckin({...todayCheck(),manualPoor:v==="poor",...(v==="good"?{ill:false}:{} )}); }
-const walkPages=[["Make it your plan","Settings · profile and gym","home",["Set your goal, experience, training days and available time.","Choose which muscles to develop, prioritise, maintain or exclude.","Save your gym’s weight lists in Settings. Add a named machine or watch a demonstration in Exercise library."]],["Choose how to train","Train · Coach plan or My workouts","train",["Coach plan builds your sessions. Ready-made programmes and your own routines are available in Train.","Start or resume from Today or Train; use alternatives for unavailable exercises.","Choose on the day reserves cardio time and lets you pick the activity when you’re ready."]],["Your introduction","One introduction week","coach",["Spend one calendar week getting back into training and learning the app.","Your first completed strength session starts the week. There is no six-session minimum.","Then choose goals, muscles and how you want to handle cardio in Programme setup."]],["Check your recovery","Today · before training","cardio",["Each day, record sleep, tiredness, workload and soreness for every muscle.","Soreness runs from 0 (none) to 10 (extreme). Rate honestly, including untrained muscles.","Pain is separate from normal muscle burn. Stop a painful movement."]],["Record each set","Train · weights, repetitions and reserve","train",["Enter the weight, repetitions and optional RIR, then tick Done.","RIR means good repetitions left: 2 RIR means you could do two more.","Three working sets is the starting point. Tap Rest at the top right or tick a set to see Coach tips in the timer."]],["Tell the coach how it felt","After exercises · then save your session","coach",["After the final working set, rate workload, rest, target-muscle pump and burn.","More weight or reps at similar effort count as progress, whatever the pump or burn.","Finish weights and cardio, review the session, then save to retain your progress."]],["Build, recover, repeat","Coach · training blocks and missed days","coach",["The coach adjusts reps, loads, sets and spacing using performance and recovery.","A new block starts after a completed deload. Established main lifts carry over.","Miss a day and your workout rolls forward, even across Monday. In Train, choose a different workout to skip ahead in your split."]],["Train with a partner","Settings · enable partner mode","train",["Add a new partner or import their profile. Switch names to log for the right person.","Use partner’s exercises keeps shared movements with individual weights and sets.","Sore muscles get lighter work. Pain or severe soreness can skip a movement."]],["Share partner updates","Settings · manual share and import","book",["Share the selected person’s update, then import the file on the other phone.","Check the named person before accepting. Import replaces their saved records; it does not merge edits.","Drafts stay on this phone. Full backups include both people; partner mode is optional."]],["Review and protect your data","Progress and Settings","book",["Review training in Progress. Tap Steps beside Stretching to log a day and see your weekly total.","Tap a date in the four-week calendar to preview training and change planned exercises.","Backups include both people. Session reset clears unsaved work; full reset deletes local data."]]];
+const walkPages=[["Make it your plan","Settings · profile and gym","home",["Set your goal, experience, training days and available time.","Choose which muscles to develop, prioritise, maintain or exclude.","Save your gym’s weight lists in Settings. Add a named machine or watch a demonstration in Exercise library."]],["Choose how to train","Train · Coach plan or My workouts","train",["Coach plan builds your sessions. Ready-made programmes and your own routines are available in Train.","Start or resume from Today or Train; use alternatives for unavailable exercises.","Choose on the day reserves cardio time and lets you pick the activity when you’re ready."]],["Your introduction","One introduction week","coach",["Spend one calendar week getting back into training and learning the app.","Your first completed strength session starts the week. There is no six-session minimum.","Then choose goals, muscles and how you want to handle cardio in Programme setup."]],["Check your recovery","Today · before training","cardio",["Each day, record sleep, tiredness, workload and soreness for every muscle.","Soreness runs from 0 (none) to 10 (extreme). Rate honestly, including untrained muscles.","Pain is separate from normal muscle burn. Stop a painful movement."]],["Record each set","Train · weights, repetitions and reserve","train",["Enter the weight, repetitions and optional RIR, then tick Done.","RIR means good repetitions left: 2 RIR means you could do two more.","Three working sets is the starting point. Tap Rest at the top right or tick a set to see Coach tips in the timer."]],["Tell the coach how it felt","After exercises · then save your session","coach",["After the final working set, rate workload, rest, target-muscle pump and burn.","More weight or reps at similar effort count as progress, whatever the pump or burn.","Finish weights and cardio, review the session, then save to retain your progress."]],["Build, recover, repeat","Coach · training blocks and missed days","coach",["The coach adjusts reps, loads, sets and spacing using performance and recovery.","A new block starts after a completed deload. Established main lifts carry over.","Miss a day and your workout rolls forward, even across Monday. In Train, bring a different workout forward and keep the original for later."]],["Train with a partner","Settings · enable partner mode","train",["Add a new partner or import their profile. Switch names to log for the right person.","Use partner’s exercises keeps shared movements with individual weights and sets.","Sore muscles get lighter work. Pain or severe soreness can skip a movement."]],["Share partner updates","Settings · manual share and import","book",["Share the selected person’s update, then import the file on the other phone.","Check the named person before accepting. Import replaces their saved records; it does not merge edits.","Drafts stay on this phone. Full backups include both people; partner mode is optional."]],["Review and protect your data","Progress and Settings","book",["Review training in Progress. Tap Steps beside Stretching to log a day and see your weekly total.","Tap a date in the four-week calendar to preview training and change planned exercises.","Backups include both people. Session reset clears unsaved work; full reset deletes local data."]]];
 let walkthroughReturn="Settings";
 function openWalkthrough(){walkthroughReturn=tab==="Walkthrough"?walkthroughReturn:tab;walkStep=0;go("Walkthrough")}
 function setWalkthroughOnLaunch(value){let before=state.walkthroughOnLaunch;state.walkthroughOnLaunch=!!value;if(!save()){if(before===undefined)delete state.walkthroughOnLaunch;else state.walkthroughOnLaunch=before;return false}return true}
@@ -3358,7 +3365,41 @@ function validReview(v){return v===undefined||!!v&&typeof v==="object"&&!Array.i
 function validCalendarSwaps(swaps){
  return swaps===undefined||Array.isArray(swaps)&&swaps.length<=500&&swaps.every(x=>x&&E.validDate(x.date)&&typeof x.gym==="string"&&x.gym.length<=80&&(x.scope==="coach"||typeof x.scope==="string"&&/^routine-\d+x*$/.test(x.scope))&&[x.from,x.to].every(id=>E.library.some(e=>e.id===id)));
 }
+// The old “Replace” action consumed the displaced template. Recover it only
+// when the saved prefix matches that action on a recorded missed-week replan.
+function repairPostponedWorkout(athlete){
+ const seq=athlete?.coachSequence;
+ if(!seq||seq.version!==undefined||!validCoachSequence(seq)||!athlete.profile?.days||
+    !sameCoachSchedule(seq.schedule,coachPreferences(athlete.profile)))return;
+ const week=athlete.weekSchedules?.find(w=>w.week===ownWeek(seq.from));
+ if(!week?.missed.length||week.rolling||week.dropped.length||week.signature!==[...seq.schedule.days].sort((a,b)=>a-b).join(","))return;
+ const order=[...seq.schedule.days].sort((a,b)=>(a+6)%7-(b+6)%7);
+ const done=E.completedTemplateDays(week,athlete.sessions||[],athlete.history,ownDay(seq.from,-1));
+ const slots=week.entries.filter(e=>e.date>=seq.from&&!done.has(e.day)).sort((a,b)=>a.date.localeCompare(b.date));
+ if(slots.length<2||slots[0].date!==seq.from||seq.next!==order[0])return;
+ const count=slots.length-1,items=seq.pending.slice(0,count);
+ if(items.length!==count||seq.pending.length>=80||seq.pending.slice(count).some(e=>!e.source||e.source<=ownDay(week.week,6)))return;
+ const selected=slots.findIndex(e=>e.day===items[0].day);
+ if(selected<1)return;
+ const expected=[slots[selected],...slots.slice(1).filter((_,i)=>i+1!==selected)];
+ const nominal=e=>ownDay(week.week,(e.day+6)%7);
+ if(!expected.every((e,i)=>items[i].day===e.day))return;
+ // Old replans used either the rearranged dates or the original template dates.
+ const rearranged=expected.every((e,i)=>items[i].source===e.date);
+ const original=expected.every((e,i)=>items[i].source===nominal(e));
+ // Some older carry-overs saved the template alone. The completed earlier
+ // templates and a full, ordered week must corroborate an undated prefix.
+ const undated=items.every(e=>!e.source)&&seq.pending.length===count&&slots.length+done.size===order.length&&
+  order.filter(d=>!done.has(d)).every((d,i)=>d===slots[i]?.day);
+ if(!rearranged&&!original&&!undated)return;
+ const logs=(athlete.sessions||[]).filter(s=>s.kind==="planned"&&s.sets>0&&s.date>=seq.from).sort((a,b)=>a.date.localeCompare(b.date));
+ if(logs.length>count||logs.some((s,i)=>s.day!==items[i].day)||
+    logs.length===count&&athlete.draft?.kind==="planned")return;
+ const displaced=slots[0],item={day:displaced.day,source:rearranged?displaced.date:nominal(displaced),light:displaced.light};
+ athlete.coachSequence={...seq,version:2,pending:[...items,item,...seq.pending.slice(count)]};
+}
 function reviewLegacyRecords(athlete){
+ repairPostponedWorkout(athlete);
  // Older releases copied an early finish onto every exercise. Correct only
  // records with a matching incomplete session and all prescribed working sets.
  const partial=(athlete?.sessions||[]).filter(s=>s.complete===false&&s.sets>0&&Array.isArray(s.exerciseIds));

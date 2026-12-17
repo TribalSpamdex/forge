@@ -1,8 +1,8 @@
-# FORGE 1.37.1
+# FORGE 1.37.2
 
 The Coach calendar carries the next workout through booked time away. Moving a session preserves other workouts hidden by a holiday, and a session completed early counts once across the week boundary.
 
-In Coach plans, **Next workout** shows the next strength session and date. **Train a different workout** replaces that occurrence and keeps the other workouts in order. A missed session carries to the next training date, including across weeks. A missed-day replan can reserve two days off weights in each rolling seven-day window.
+In Coach plans, **Next workout** shows the next strength session and date. **Train a different workout** brings the selected workout forward and moves the original to the end of the remaining workouts for the week. For example, Legs, Push, Pull becomes Push, Pull, Legs. A missed session carries to the next training date, including across weeks. A missed-day replan can reserve two days off weights in each rolling seven-day window.
 
 Coach keeps at least one day off weights in every rolling seven days. When all remaining workouts can fit with two days off, it favours that schedule. In an already adjusted week, use **Replan remaining workouts** to apply the new rule.
 
