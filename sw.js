@@ -1,20 +1,34 @@
-const VERSION="1.38.3",CACHE="forge-"+VERSION,ASSETS=["./","./index.html","./engine.js","./stretches.js","./manifest.webmanifest","./icon.svg","./forge.css","./assets/ui/BarlowCondensed_700Bold_Italic.woff","./assets/ui/Inter_400Regular.woff","./assets/ui/Inter_700Bold.woff","./assets/ui/other.webp","./assets/ui/push.webp"];
+const VERSION="1.39.0",CACHE="forge-"+VERSION,ASSETS=["./","./index.html","./engine.js","./stretches.js","./manifest.webmanifest","./icon.svg","./forge.css","./assets/ui/BarlowCondensed_700Bold_Italic.woff","./assets/ui/Inter_400Regular.woff","./assets/ui/Inter_700Bold.woff","./assets/ui/other.webp","./assets/ui/push.webp",
+ "./fuel/index.html","./fuel/fuel.css","./fuel/recipes.js","./fuel/nutrition.js","./assets/ui/plate.webp"];
 // Publish a complete, matching shell before activating. Runtime requests never
 // overwrite its individual files with a different release.
 self.addEventListener("install",e=>e.waitUntil((async()=>{
  const responses=await Promise.all(ASSETS.map(async a=>{
-  const request=new Request(new URL(a,self.registration.scope),{cache:"reload"}),response=await fetch(request);
+  const url=new URL(a,self.registration.scope),request=new Request(url,{cache:"reload"});
+  // Store canonical keys, but fetch each meal-planner resource for this release.
+  if(a.startsWith("./fuel/")||a==="./assets/ui/plate.webp")url.searchParams.set("forge_asset",VERSION);
+  const response=await fetch(new Request(url,{cache:"reload"}));
   if(!response.ok)throw Error("Asset unavailable: "+a);
   if(a==="./"||a==="./index.html"){if(!(await response.clone().text()).includes('const VERSION="'+VERSION+'"'))throw Error("Document version mismatch")}
   if(a==="./engine.js"){if(!(await response.clone().text()).includes('const FORGE_ENGINE_VERSION="'+VERSION+'"'))throw Error("Engine version mismatch")}
   if(a==="./stretches.js"){if(!(await response.clone().text()).includes('const FORGE_STRETCH_VERSION="'+VERSION+'"'))throw Error("Stretch library version mismatch")}
   if(a==="./forge.css"&&!(await response.clone().text()).startsWith("/* FORGE "+VERSION+" */"))throw Error("Style version mismatch");
+  if(a.startsWith("./fuel/")){
+   const text=await response.clone().text();
+   const matches=a==="./fuel/index.html"?text.includes('data-forge-release="'+VERSION+'"'):text.startsWith("/* FORGE "+VERSION+" */");
+   if(!matches)throw Error("FUEL version mismatch: "+a);
+  }
   // Finish every response body during install. Unread files can occupy all
   // download slots and prevent the rest of the shell from being fetched.
-  if(a.startsWith("./assets/")||a==="./manifest.webmanifest"||a==="./icon.svg")await response.clone().arrayBuffer();
+  if(a.startsWith("./assets/")||a==="./manifest.webmanifest"||a==="./icon.svg"){
+   if(!(await response.clone().arrayBuffer()).byteLength)throw Error("Empty asset: "+a);
+  }
   return [request,response];
  }));
- const cache=await caches.open(CACHE);await Promise.all(responses.map(([q,r])=>cache.put(q,r)));await self.skipWaiting();
+ const existing=await caches.has(CACHE),cache=await caches.open(CACHE);
+ try{await Promise.all(responses.map(([q,r])=>cache.put(q,r)))}
+ catch(error){if(!existing)await caches.delete(CACHE);throw error}
+ await self.skipWaiting();
 })()));
 self.addEventListener("activate",e=>e.waitUntil((async()=>{
  const keys=(await caches.keys()).filter(k=>/^forge-\d+\.\d+\.\d+$/.test(k));
@@ -38,7 +52,9 @@ self.addEventListener("fetch",e=>{
    const matching=/^\d+\.\d+\.\d+$/.test(assetVersion)&&await caches.match(canonical,{cacheName:"forge-"+assetVersion});
    return matching||fetch(e.request,{cache:"no-store"});
   }
-  const cache=await caches.open(CACHE),cached=await cache.match(canonical)||(e.request.mode==="navigate"?await cache.match(new URL("./index.html",base).href):null);
+  const cache=await caches.open(CACHE);
+  const fallback=u.pathname.startsWith(new URL("fuel/",base).pathname)?"./fuel/index.html":"./index.html";
+  const cached=await cache.match(canonical)||(e.request.mode==="navigate"?await cache.match(new URL(fallback,base).href):null);
   return cached||fetch(e.request,{cache:"no-store"});
  })());
 });

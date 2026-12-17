@@ -1,4 +1,14 @@
-# FORGE 1.38.3
+# FORGE 1.39.0
+
+**Settings → Check for updates** now updates the entire app, including FUEL. The fork and knife opens the built-in planner. Close it with the cross to return to the same workout. FUEL keeps its existing meal history, preferences, shopping list, weigh-ins and backup format.
+
+## Maintaining the combined release
+
+Make meal planner changes in this repository under `fuel/`. FORGE owns the only update check, manifest, worker and offline cache for this installation. It installs the meal planner before first use. The internal frame isolates the controls while it shares the app origin. The planner uses `fuel.state.v1` and the training app uses `forge.local.v1`. Their backups and resets remain independent.
+
+For each release, use the same FORGE version in `index.html`, `engine.js`, `stretches.js`, `forge.css`, `sw.js` and the four files under `fuel/`. Include any new offline assets in the worker. Run `node tests/fuel-offline.test.cjs`, `node tests/fuel-plan.test.cjs` and `node tests/fuel-nutrition.test.cjs`. A failed or mixed-version meal download must leave the previous installation usable.
+
+## Training and settings
 
 Settings opens with all sections closed. Tap a row to see its controls. The active section stays open when you change a preference. **Check for updates** is at the top, and **Backups & reset** contains export, restore and reset options.
 
@@ -120,9 +130,9 @@ Temporary maintenance is available in Train and Coach for 1–4 weeks. It retain
 
 The muscle-volume panel now reports productive weeks, recovery-concern weeks and matched performance pairs in its existing eight-week observation window. These remain performance/recovery observations, not measured MV/MEV/MAV/MRV thresholds. Low soreness alone does not justify added volume. The requested session duration guides scheduling; recovery still governs dose.
 
-FUEL remains separate. No food targets, nutrition phases, weigh-ins or FUEL check-ins are passed to the training coach. Source principles: the user-supplied *How Much Should I Train?*, particularly personal volume observations and maintenance volume. Numeric maintenance settings are FORGE policies.
+Meal and training records remain independent. No food targets, nutrition phases, weigh-ins or FUEL check-ins are passed to the training coach. Source principles: the user-supplied *How Much Should I Train?*, particularly personal volume observations and maintenance volume. Numeric maintenance settings are FORGE policies.
 
-Validation: `node tests/maintenance.test.cjs`, the existing regression suite, and `tests/rp-additions-browser.cjs` (requires a sibling FUEL checkout and Playwright).
+Validation: `node tests/maintenance.test.cjs`, the existing regression suite, and `tests/rp-additions-browser.cjs` (requires Playwright and Chromium).
 
 ### V1.34.0 — flexible days with protected rest
 

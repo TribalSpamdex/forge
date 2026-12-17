@@ -43,11 +43,13 @@ header .fuel-launch{width:auto;display:flex;gap:4px;align-items:center;padding:8
 body:has(.fuel-dialog[open]){overflow:hidden}
 .fuel-dialog{position:fixed;inset:0;margin:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;overflow:hidden;box-sizing:border-box;border:0;background:var(--bg);color:var(--white);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 .fuel-dialog[open]{display:flex;flex-direction:column}
-.fuel-bar{display:flex;align-items:center;padding:6px 12px;border-bottom:1px solid var(--line);flex:none}
-.fuel-bar button{min-height:44px}
+.fuel-bar{position:absolute;z-index:2;top:calc(8px + env(safe-area-inset-top));right:max(13px,min(4.3vw,24px),(100% - 670px)/2 + 24px);margin:0}
+.fuel-bar button.subtle{display:grid;place-items:center;border-radius:50%;width:44px;min-height:44px;border:1px solid #ffffff1f;background:linear-gradient(145deg,#26272c,#121316);color:#f4f4f6;padding:0}
+.fuel-bar button svg{width:22px;height:22px}
+.fuel-bar button:focus:not(:focus-visible){outline:none}
 .fuel-frame{display:block;flex:1;min-height:0;width:100%;border:0}
 .fuel-frame[hidden],.fuel-status[hidden]{display:none}
-.fuel-status{padding:18px}
+.fuel-status{padding:16px 70px 16px 18px}
 .header-actions{display:flex;align-items:center;gap:7px}header .steps-launch{align-content:center;gap:1px;padding:2px;font-size:10px}header .steps-launch svg,header .stretch-launch svg{width:20px;height:20px}.stretch-back{margin:14px 0 0;background:transparent;border-color:#ffffff18}.stretch-groups button{padding:17px 13px;text-align:left;min-height:87px}.stretch-groups b{font-size:16px}.stretch-groups small,.stretch-choice small{display:block;color:var(--muted);font-size:12px;margin-top:6px}.stretch-choice{display:flex;align-items:center;gap:12px;text-align:left;padding:12px;min-height:90px}.stretch-choice>span:nth-child(2){flex:1;min-width:0}.stretch-thumb{width:82px;flex:none}.stretch-thumb svg{display:block;width:100%;height:auto}.stretch-picture{display:block;width:100%;height:auto;margin:14px 0}.stretch-dose{display:flex;align-items:center;gap:8px;font-weight:650;color:#ff8c9c}.stretch-dose svg{width:20px;height:20px}.stretch-steps{padding-left:22px;line-height:1.6}.stretch-steps li{padding:5px 0 5px 4px}.stretch-cue{background:#ffffff09;border:1px solid #ffffff19;border-radius:14px;padding:12px;font-size:14px}
 .steps-summary{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .steps-summary button{width:44px;height:44px;padding:0;font-size:22px}
@@ -119,13 +121,13 @@ body:has(#exerciseFeedbackDialog[open]){overflow:hidden;overscroll-behavior:none
  #restCoach p{font-size:14px}
  .timer-controls{margin:7px 0}
 }
-</style><link rel="stylesheet" href="forge.css?forge_asset=1.38.3"></head><body><header><div class="gBrand"><button class="brand" aria-label="FORGE Today" onclick="go('Today')"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#ff2b49" d="M3 18 16 4H38L30 12H19L3 29Z"/><path fill="#f8173d" d="M6 36 17 17H31L23 25H18Z"/></svg><b>FORGE</b></button></div><div class="header-actions"><button class="subtle stretch-launch" onclick="openStretching()" aria-label="Stretching" title="Stretching"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="4" r="2"/><path d="m3 7 9 4 9-4M12 11v5m0 0-6 6m6-6 6 6"/></svg></button><button class="subtle steps-launch" aria-label="Steps" onclick="openSteps()" title="Steps"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><g transform="rotate(-15 7 12)"><ellipse cx="7" cy="10" rx="3" ry="5"/><ellipse cx="7" cy="18" rx="2.4" ry="2"/></g><g transform="rotate(15 17 9)"><ellipse cx="17" cy="6" rx="3" ry="5"/><ellipse cx="17" cy="14" rx="2.4" ry="2"/></g></svg></button><button class="subtle fuel-launch" onclick="openFuel()" aria-label="Fuel" title="Fuel" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 3v6a3 3 0 0 0 6 0V3M7 3v18m13 0V3a6 6 0 0 0-5 6v4h5"/></svg></button><button class="subtle" onclick="go('Settings')" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 3h4l.6 2.5 2 .9L19 5l2 3.5-1.8 1.8v2.4l1.8 1.8-2 3.5-2.4-1.4-2 .9L14 20h-4l-.6-2.5-2-.9L5 18l-2-3.5 1.8-1.8v-2.4L3 8.5 5 5l2.4 1.4 2-.9Z"/><circle cx="12" cy="11.5" r="3"/></svg></button></div></header><dialog id="sessionOptions" oncancel="this.replaceChildren()" aria-labelledby="gdTitle" onclick="if(event.target===this && (event.clientY<this.getBoundingClientRect().top || event.clientX<this.getBoundingClientRect().left || event.clientX>this.getBoundingClientRect().right))gClose()"></dialog><aside id="saveIssue" class="card" aria-label="Save problem" hidden><p id="saveIssueText" role="alert"></p><button id="retryLocalSave" onclick="retryLocalSave()">Retry save</button><button id="reloadSavedCopy" hidden onclick="location.reload()">Open latest saved copy</button> <button onclick="exportData()">Export a copy</button></aside><main id="app"></main><nav class="nav" id="nav"></nav><div id="notice" role="status"></div><div id="restOverlay" class="timer-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="restTitle"><div class="timer-dialog"><div class="timer-top"><div><div class="eyebrow">Rest between sets</div><h2 id="restTitle">Rest timer</h2></div><button onclick="closeRest()" aria-label="Close rest timer">×</button></div><div id="restProgress" class="rest-ring"><div class="rest-ring-content"><div id="restDigits" class="timer-digits" role="timer">00:00</div><div id="restTotal" class="timer-total">of 2:00</div></div></div><div id="restCoach" class="live-coach" aria-live="polite"></div><p id="restMessage" class="muted">Recover fully before the next set.</p><div class="timer-controls"><button onclick="adjustRest(-30)">−30s</button><button id="pauseRestButton" class="primary" onclick="toggleRestPause()">Pause</button><button onclick="adjustRest(30)">+30s</button></div><button class="primary" onclick="closeRest()">Back to workout</button><div class="grid" style="margin-top:8px"><button onclick="restartRest()">Restart</button><button onclick="stopRest()">End timer</button></div></div></div><dialog id="recoveryDialog" aria-labelledby="recoveryTitle"></dialog><dialog id="exerciseFeedbackDialog" aria-labelledby="exerciseFeedbackTitle"></dialog><dialog id="fuelDialog" class="fuel-dialog" aria-label="Fuel meal planner">
-<div class="fuel-bar"><form method="dialog"><button class="subtle" autofocus>‹ Back to FORGE</button></form></div>
+</style><link rel="stylesheet" href="forge.css?forge_asset=1.39.0"></head><body><header><div class="gBrand"><button class="brand" aria-label="FORGE Today" onclick="go('Today')"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#ff2b49" d="M3 18 16 4H38L30 12H19L3 29Z"/><path fill="#f8173d" d="M6 36 17 17H31L23 25H18Z"/></svg><b>FORGE</b></button></div><div class="header-actions"><button class="subtle stretch-launch" onclick="openStretching()" aria-label="Stretching" title="Stretching"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="4" r="2"/><path d="m3 7 9 4 9-4M12 11v5m0 0-6 6m6-6 6 6"/></svg></button><button class="subtle steps-launch" aria-label="Steps" onclick="openSteps()" title="Steps"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><g transform="rotate(-15 7 12)"><ellipse cx="7" cy="10" rx="3" ry="5"/><ellipse cx="7" cy="18" rx="2.4" ry="2"/></g><g transform="rotate(15 17 9)"><ellipse cx="17" cy="6" rx="3" ry="5"/><ellipse cx="17" cy="14" rx="2.4" ry="2"/></g></svg></button><button class="subtle fuel-launch" onclick="openFuel()" aria-label="Fuel" title="Fuel" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 3v6a3 3 0 0 0 6 0V3M7 3v18m13 0V3a6 6 0 0 0-5 6v4h5"/></svg></button><button class="subtle" onclick="go('Settings')" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 3h4l.6 2.5 2 .9L19 5l2 3.5-1.8 1.8v2.4l1.8 1.8-2 3.5-2.4-1.4-2 .9L14 20h-4l-.6-2.5-2-.9L5 18l-2-3.5 1.8-1.8v-2.4L3 8.5 5 5l2.4 1.4 2-.9Z"/><circle cx="12" cy="11.5" r="3"/></svg></button></div></header><dialog id="sessionOptions" oncancel="this.replaceChildren()" aria-labelledby="gdTitle" onclick="if(event.target===this && (event.clientY<this.getBoundingClientRect().top || event.clientX<this.getBoundingClientRect().left || event.clientX>this.getBoundingClientRect().right))gClose()"></dialog><aside id="saveIssue" class="card" aria-label="Save problem" hidden><p id="saveIssueText" role="alert"></p><button id="retryLocalSave" onclick="retryLocalSave()">Retry save</button><button id="reloadSavedCopy" hidden onclick="location.reload()">Open latest saved copy</button> <button onclick="exportData()">Export a copy</button></aside><main id="app"></main><nav class="nav" id="nav"></nav><div id="notice" role="status"></div><div id="restOverlay" class="timer-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="restTitle"><div class="timer-dialog"><div class="timer-top"><div><div class="eyebrow">Rest between sets</div><h2 id="restTitle">Rest timer</h2></div><button onclick="closeRest()" aria-label="Close rest timer">×</button></div><div id="restProgress" class="rest-ring"><div class="rest-ring-content"><div id="restDigits" class="timer-digits" role="timer">00:00</div><div id="restTotal" class="timer-total">of 2:00</div></div></div><div id="restCoach" class="live-coach" aria-live="polite"></div><p id="restMessage" class="muted">Recover fully before the next set.</p><div class="timer-controls"><button onclick="adjustRest(-30)">−30s</button><button id="pauseRestButton" class="primary" onclick="toggleRestPause()">Pause</button><button onclick="adjustRest(30)">+30s</button></div><button class="primary" onclick="closeRest()">Back to workout</button><div class="grid" style="margin-top:8px"><button onclick="restartRest()">Restart</button><button onclick="stopRest()">End timer</button></div></div></div><dialog id="recoveryDialog" aria-labelledby="recoveryTitle"></dialog><dialog id="exerciseFeedbackDialog" aria-labelledby="exerciseFeedbackTitle"></dialog><dialog id="fuelDialog" class="fuel-dialog" aria-label="Fuel meal planner">
+<form method="dialog" class="fuel-bar"><button class="subtle" autofocus aria-label="Back to FORGE" title="Back to FORGE"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button></form>
 <div id="fuelStatus" class="fuel-status"><p id="fuelMessage" role="status">Loading Fuel…</p><button id="fuelRetry" class="subtle" onclick="loadFuel()" hidden>Try again</button></div>
 <iframe id="fuelFrame" class="fuel-frame" title="Fuel meal planner" hidden></iframe>
-</dialog><script src="engine.js?forge_asset=1.38.3"></script><script src="stretches.js?forge_asset=1.38.3"></script><script>
+</dialog><script src="engine.js?forge_asset=1.39.0"></script><script src="stretches.js?forge_asset=1.39.0"></script><script>
 "use strict";
-const VERSION="1.38.3",KEY="forge.local.v1",E=Forge,app=document.getElementById("app"),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],modes=["develop","priority","maintain","exclude"],cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"];
+const VERSION="1.39.0",KEY="forge.local.v1",E=Forge,app=document.getElementById("app"),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],modes=["develop","priority","maintain","exclude"],cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"];
 const initial=()=>({schema:1,profile:E.defaults(),history:[],cardio:[],weigh:[],draft:null,recovery:"good",recoveryDate:"",machineNotes:{},sessions:[],checkins:[],loadSteps:{},walkthroughSeen:false,walkthroughOnLaunch:true,activeGym:"main",gyms:{},measurements:[],habits:[],coachMemory:[],coachResponses:[],weekSchedules:[],customRoutines:[],customBuilder:null,ownTemplate:[],ownWeeks:[],ownRestDates:[],ownScheduleMode:"scheduled",trainingMode:"coach",cardioTargetVersion:1});
 let unreadableSnapshot=null;
 let lastStoredRaw=null,loadedStateRaw=null;
@@ -1066,7 +1068,8 @@ const fmt=n=>Number(n).toLocaleString("en-GB",{maximumFractionDigits:2});
 const opts=(items,val)=>items.map(v=>'<option '+(v===val?'selected':'')+' value="'+esc(v)+'">'+esc(v)+'</option>').join("");
 const metric=(label,val)=>'<div class="metric"><small>'+esc(label)+'</small><strong>'+esc(val)+'</strong></div>';
 function go(t){if(t==="Settings")closeSettingsPanels();if(t==="Today")gDay=null;if(t==="Train"&&!state.draft)trainDay=new Date().getDay();calendarOpen=false;tab=t;render();window.scrollTo(0,0)}
-const fuelPath="/FUEL/";
+// Isolate meal controls from the workout UI, while sharing FORGE's release and offline scope.
+const fuelPath="./fuel/index.html";
 let fuelReady=false,fuelLoadTimer=0;
 function openFuel(){
  const dialog=document.getElementById("fuelDialog");
@@ -1084,13 +1087,17 @@ function loadFuel(){
  frame.hidden=true;
  frame.onload=fuelFrameLoaded;
  fuelLoadTimer=setTimeout(()=>finishFuelLoad(false),12000);
- frame.src=fuelPath;
+ const url=new URL(fuelPath,location.href);
+ url.searchParams.set("forge_asset",VERSION);
+ frame.src=url.href;
 }
 function fuelFrameLoaded(){
  const frame=document.getElementById("fuelFrame");
  if(!frame.hasAttribute("src"))return;
  const doc=frame.contentDocument;
- finishFuelLoad(!!doc&&doc.location.pathname.startsWith(fuelPath)&&!!doc.querySelector("#nav button"));
+ const expected=new URL(fuelPath,location.href);
+ finishFuelLoad(!!doc&&doc.location.origin===expected.origin&&doc.location.pathname===expected.pathname&&
+  doc.documentElement.dataset.forgeRelease===VERSION&&!!doc.querySelector("#nav button"));
 }
 function finishFuelLoad(ready){
  clearTimeout(fuelLoadTimer);
@@ -1099,7 +1106,7 @@ function finishFuelLoad(ready){
  document.getElementById("fuelFrame").hidden=!ready;
  document.getElementById("fuelStatus").hidden=ready;
  if(!ready){
-  document.getElementById("fuelMessage").textContent="Fuel couldn’t load. Check your connection and try again.";
+  document.getElementById("fuelMessage").textContent="FUEL couldn’t load. Try again or check for updates in FORGE Settings.";
   document.getElementById("fuelRetry").hidden=false;
  }
 }
@@ -3879,7 +3886,7 @@ function gRenderPage(){
 const matchingRelease=E.version===VERSION&&ForgeStretch.version===VERSION;
 let updateBusy=false;
 async function updateApp(){
- if(updateBusy)return;updateBusy=true;toast("Checking published version…");
+ if(updateBusy)return;updateBusy=true;toast("Checking FORGE and FUEL…");
  try{
   const u=new URL("./index.html",location.href);u.searchParams.set("forge_update",String(Date.now()));
   const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),15000);
@@ -3893,7 +3900,7 @@ async function updateApp(){
   if(!version)throw Error("No published version marker");
   const compare=(a,b)=>{const x=a.split(".").map(Number),y=b.split(".").map(Number);for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]-y[i];return 0};
   if(compare(version,VERSION)<0){toast("The published site is older than this app. Existing version retained.");return}
-  if(compare(version,VERSION)===0&&matchingRelease){toast("You have the latest published version: "+VERSION);return}
+  if(compare(version,VERSION)===0&&matchingRelease){toast("FORGE "+VERSION+" and FUEL are up to date.");return}
   if(matchingRelease&&(!storageOK||JSON.stringify(state)!==loadedStateRaw)&&!save()){toast("Back up your records before updating.");return}
   if("serviceWorker"in navigator){try{let reg=await navigator.serviceWorker.getRegistration();if(reg){await reg.update();const worker=reg.installing||reg.waiting;if(worker&&worker.state!=="activated")await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("Update installation timed out")),15000);const check=()=>{if(worker.state==="activated"){clearTimeout(timer);resolve()}else if(worker.state==="redundant"){clearTimeout(timer);reject(Error("Update installation failed"))}};worker.addEventListener("statechange",check);check()})}}catch(err){throw err}}
   location.replace(u.href);

@@ -1,8 +1,8 @@
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const {chromium}=require(path.join(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES,'playwright'));
-const root=path.resolve(__dirname,'..'),fuel=path.resolve(root,'../fuel');
+const root=path.resolve(__dirname,'..');
 const E=new Function(fs.readFileSync(root+'/engine.js','utf8')+';return Forge')();
-const errors=[];const server=http.createServer((req,res)=>{try{let url=decodeURI(req.url.split('?')[0]),file=path.join(url.startsWith('/FUEL/')?fuel:root,url.startsWith('/FUEL/')?url.slice(6):url);if(fs.statSync(file).isDirectory())file=path.join(file,'index.html');res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript':'text/html');res.end(fs.readFileSync(file))}catch{res.statusCode=404;res.end('missing')}});
+const errors=[];const server=http.createServer((req,res)=>{try{let url=decodeURI(req.url.split('?')[0]),file=path.join(root,url);if(fs.statSync(file).isDirectory())file=path.join(file,'index.html');res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':file.endsWith('.woff')?'font/woff':file.endsWith('.webp')?'image/webp':'text/html');res.end(fs.readFileSync(file))}catch{res.statusCode=404;res.end('missing')}});
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:process.env.FORGE_CHROME||undefined,headless:true,args:['--no-sandbox']});const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true});const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));
 try{
  const profile={...E.defaults(),name:'Ben',days:[1,2,3,4,5],minutes:70,splitPreference:'ppl',cardioMode:'custom',customCardio:[{type:E.cardioModes[0].type,minutes:30}]};
@@ -18,7 +18,8 @@ try{
  await page.reload();assert.equal(await page.evaluate(()=>state.maintenancePeriods.length),1);assert.equal(await page.evaluate(()=>p().days.length),5);
  await page.evaluate(()=>{document.getElementById('recoveryDialog').close();go('Coach')});await page.getByRole('button',{name:'End maintenance today',exact:true}).click();assert.equal(await page.evaluate(()=>state.maintenancePeriods.length),0);
  console.log('PASS FORGE five-day plan preservation, reduced sessions, restore validity, reload and end maintenance');
- const f=await ctx.newPage();f.on('pageerror',e=>errors.push(e.message));await f.goto(url+'/FUEL/');await f.getByRole('button',{name:'Generate weekly plan',exact:true}).click();
+ const f=await ctx.newPage();f.on('pageerror',e=>errors.push(e.message));await page.evaluate(async()=>{await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready});
+ await f.goto(url+'/fuel/index.html');await f.getByRole('button',{name:'Generate weekly plan',exact:true}).click();
  const oldIds=await f.evaluate(()=>[state.week.b,...state.week.l,state.week.d,state.week.s].map(r=>r.id));
  await f.locator('#cal').fill('1900');await f.getByRole('button',{name:'Repeat meals / adjust portions',exact:true}).click();assert.deepEqual(await f.evaluate(()=>[state.week.b,...state.week.l,state.week.d,state.week.s].map(r=>r.id)),oldIds);
  const forgeData=await page.evaluate(()=>localStorage.getItem('forge.local.v1'));
