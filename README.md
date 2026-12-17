@@ -1,4 +1,6 @@
-# FORGE 1.38.0
+# FORGE 1.38.1
+
+The panels beneath the workout photo on Today and Train now share a near-black glass finish.
 
 Today now previews each day of the training week. Resume a session from the dashboard, switch between focused and full workout views, and explore weekly volume, sets and reps in Progress. The new photos and typefaces are bundled for offline use.
 
