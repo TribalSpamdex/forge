@@ -90,6 +90,17 @@ const root=path.resolve(__dirname,'..'),server=http.createServer((req,res)=>{try
   for(const entry of state.draft.entries)for(const set of entry.sets)Object.assign(set,{done:true,weight:entry.trialFor?20:40,reps:10,rir:2});
   state.draft.cardio.status='skipped';state.draft.reviewOpen=true;finish(true);go('Train');
  });
+ // This is a weekly comparison of the same Monday lift. Train the scheduled
+ // intervening sessions so the carry-forward planner reaches Monday again.
+ async function finishWeek(){
+  const monday=await page.evaluate(()=>today());
+  for(let offset=1;offset<=4;offset++){
+   await page.clock.setFixedTime(new Date(Date.parse(monday+'T12:00Z')+offset*86400000));
+   await page.evaluate(()=>{state.checkins=[{...state.checkins[0],date:today()}];save();go('Train');startToday()});
+   assert.equal(await page.evaluate(()=>state.draft?.day),offset+1);
+   await saveTrialWorkout();
+  }
+ }
  const mainTrialId=liftChanged.ids[0];
  const mainName=await page.evaluate(id=>E.library.find(x=>x.id===id).name,mainTrialId);
  await saveTrialWorkout();
@@ -98,6 +109,7 @@ const root=path.resolve(__dirname,'..'),server=http.createServer((req,res)=>{try
  await choices.locator('summary').click();
  assert(await choices.getByText(/1 \/ 2 trials completed/).first().isVisible());
  assert.equal(await choices.getByRole('button',{name:'Keep '+mainName,exact:true}).count(),0);
+ await finishWeek();
  await page.clock.setFixedTime(new Date('2026-12-28T12:00:00Z'));
  await page.evaluate(()=>{state.checkins=[{...state.checkins[0],date:today()}];save();go('Train');startToday()});
  assert.match(await mainLift.innerText(),/One trial completed/);
@@ -117,6 +129,7 @@ const root=path.resolve(__dirname,'..'),server=http.createServer((req,res)=>{try
  },mainTrialId));
  await page.reload();
  assert(await page.evaluate(id=>slotChoice(1,'seated-chest-press').kept===id,mainTrialId));
+ await finishWeek();
  await page.clock.setFixedTime(new Date('2027-01-04T12:00:00Z'));
  await page.evaluate(()=>{state.checkins=[{...state.checkins[0],date:today()}];save();go('Train')});
  assert.match(await page.locator('#coachPlanChanges').innerText(),/Your saved replacement for this training day/);
