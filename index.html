@@ -123,9 +123,9 @@ body:has(#exerciseFeedbackDialog[open]){overflow:hidden;overscroll-behavior:none
 <div class="fuel-bar"><form method="dialog"><button class="subtle" autofocus>‹ Back to FORGE</button></form></div>
 <div id="fuelStatus" class="fuel-status"><p id="fuelMessage" role="status">Loading Fuel…</p><button id="fuelRetry" class="subtle" onclick="loadFuel()" hidden>Try again</button></div>
 <iframe id="fuelFrame" class="fuel-frame" title="Fuel meal planner" hidden></iframe>
-</dialog><script src="engine.js?forge_asset=1.37.2"></script><script src="stretches.js?forge_asset=1.37.2"></script><script>
+</dialog><script src="engine.js?forge_asset=1.37.3"></script><script src="stretches.js?forge_asset=1.37.3"></script><script>
 "use strict";
-const VERSION="1.37.2",KEY="forge.local.v1",E=Forge,app=document.getElementById("app"),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],modes=["develop","priority","maintain","exclude"],cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"];
+const VERSION="1.37.3",KEY="forge.local.v1",E=Forge,app=document.getElementById("app"),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],modes=["develop","priority","maintain","exclude"],cardioTypes=[...E.cardioModes.map(x=>x.type),"Outdoor running","Outdoor cycling","Other"];
 const initial=()=>({schema:1,profile:E.defaults(),history:[],cardio:[],weigh:[],draft:null,recovery:"good",recoveryDate:"",machineNotes:{},sessions:[],checkins:[],loadSteps:{},walkthroughSeen:false,walkthroughOnLaunch:true,activeGym:"main",gyms:{},measurements:[],habits:[],coachMemory:[],coachResponses:[],weekSchedules:[],customRoutines:[],customBuilder:null,ownTemplate:[],ownWeeks:[],ownRestDates:[],ownScheduleMode:"scheduled",trainingMode:"coach",cardioTargetVersion:1});
 let unreadableSnapshot=null;
 let lastStoredRaw=null,loadedStateRaw=null;
@@ -621,10 +621,16 @@ function validCoachSequence(seq){
 function newSequence(from,pending,next){
  return {version:2,schedule:coachPreferences(),from,pending,next};
 }
-function sequenceItem(seq,index){
+function sequenceItem(seq,index,order){
  if(index<seq.pending.length)return seq.pending[index];
- const order=splitDays();
+ order=order||splitDays();
  return {day:order[(order.indexOf(seq.next)+index-seq.pending.length)%order.length]};
+}
+function insertPostponed(seq,index,item,order){
+ const prefix=Array.from({length:index},(_,i)=>sequenceItem(seq,i,order));
+ const pending=[...prefix,item,...seq.pending.slice(index)];
+ const next=index<=seq.pending.length?seq.next:sequenceItem(seq,index,order).day;
+ return {...seq,version:2,pending,next};
 }
 function plannedLogs(){
  return (state.sessions||[]).filter(s=>s.kind==="planned"&&s.sets>0&&s.date<=today());
@@ -706,7 +712,20 @@ function sequenceThrough(date){
 }
 function upcomingSequence(slot){
  const active=sequenceThrough(slot.date);
- return active&&active.from<=slot.date?sequenceAfterLogs(active):sequenceFromWeek(coachBaseSchedule(slot.date),slot.date);
+ if(!active)return sequenceFromWeek(coachBaseSchedule(slot.date),slot.date);
+ if(active.from<=slot.date)return sequenceAfterLogs(active);
+ // A saved change may start after the date being edited. Keep those future
+ // workouts and fill only the dates leading up to that change.
+ const prefix=[];
+ for(let w=ownWeek(slot.date);w<=ownWeek(active.from)&&prefix.length<=80;w=ownDay(w,7)){
+  const week=rawCoachSchedule(w),done=E.completedTemplateDays(week,state.sessions||[],state.history,today());
+  for(const e of week.entries)if(e.date>=slot.date&&e.date<active.from&&!done.has(e.day)){
+   prefix.push({day:workoutDay(e),source:e.workoutSource||e.date,light:e.light});
+  }
+  const away=awayOn(ownDay(w,6));
+  if(away&&ownWeek(away.to)>w)w=ownDay(ownWeek(away.to),-7);
+ }
+ return newSequence(slot.date,[...prefix,...active.pending],active.next);
 }
 function projectCoachWeek(base,seq){
  if(!seq||ownDay(base.week,6)<seq.from)return base;
@@ -858,11 +877,55 @@ function dayEntry(day){return weekSchedule().entries.find(r=>r.date===weekDates(
 function completedTemplateDays(){return E.completedTemplateDays(weekSchedule(),state.sessions||[],state.history,today())}
 function missedCandidates(){const w=weekSchedule(),done=completedTemplateDays();return w.entries.filter(r=>r.date<=today()&&!done.has(r.day)&&!w.missed.some(m=>m.date===r.date))}
 let missedOpen=false;
+function adjustedWorkoutChoices(week,rows){
+ const now=today(),sessions=(state.sessions||[]).filter(s=>s.date>=week.week&&s.date<=now);
+ const performed=sessions.map(s=>s.kind==="planned"&&Number.isInteger(s.day)?{...s,scheduleDay:s.day}:s);
+ const done=E.completedTemplateDays(week,performed,state.history,now);
+ const present=new Set(rows.map(workoutDay));
+ const options=splitDays().filter(d=>!present.has(d));
+ const missing=options.filter(d=>!done.has(d)&&!week.omitted?.includes(d)),seen=new Set(done);
+ const borrowed=rows.find(e=>{const day=workoutDay(e);if(seen.has(day))return true;seen.add(day);return false});
+ return {options,missing,borrowed};
+}
+function postponedWorkoutControl(week,rows){
+ if(!rows.length)return "";
+ const {options,missing,borrowed}=adjustedWorkoutChoices(week,rows);
+ if(!options.length)return "";
+ let suggested="";
+ if(missing.length===1&&borrowed){
+  const day=missing[0];
+  suggested='<button data-date="'+borrowed.date+'" data-day="'+day+'" onclick="restoreAdjustedWorkout(this.dataset.date,Number(this.dataset.day))">Restore '+esc(workoutLabel(day))+' on '+esc(ownLabel(borrowed.date))+'</button>';
+ }
+ if(suggested&&options.length===1)return suggested;
+ return suggested+'<details><summary>Restore a postponed workout</summary><label>Training date<select id="postponedDate">'+rows.map(e=>'<option value="'+e.date+'" '+(e===(borrowed||rows.at(-1))?'selected':'')+'>'+esc(ownLabel(e.date)+' · '+workoutLabel(workoutDay(e)))+'</option>').join('')+'</select></label><label>Workout to restore<select id="postponedDay">'+options.map(d=>'<option value="'+d+'" '+(d===missing[0]?'selected':'')+'>'+esc(workoutLabel(d))+'</option>').join('')+'</select></label><p class="compact muted">The workout currently on that date and the ones after it move to the following training dates.</p><button onclick="restoreAdjustedFromForm(this)">Restore workout</button></details>';
+}
+function restoreAdjustedFromForm(button){
+ const panel=button.closest("details");
+ restoreAdjustedWorkout(panel.querySelector("#postponedDate").value,Number(panel.querySelector("#postponedDay").value));
+}
+function restoreAdjustedWorkout(date,day){
+ if(state.draft||trainingMode()!=="coach")return;
+ const week=weekSchedule(),done=completedTemplateDays();
+ const rows=week.entries.filter(e=>e.date>=today()&&!done.has(e.day));
+ const index=rows.findIndex(e=>e.date===date);
+ if(!week.missed.length||index<0||!adjustedWorkoutChoices(week,rows).options.includes(day))return;
+ const original=upcomingSequence(rows[0]);
+ // Keep every earlier date and the workout that had been pulled forward.
+ // A held workout still explicitly queued later can be moved by identity.
+ const tail=original.pending.slice(index).findIndex(e=>e.day===day&&e.source&&e.source<=ownDay(week.week,6));
+ const base=tail<0?original:{...original,pending:original.pending.filter((_,i)=>i!==index+tail)};
+ const slot=coachBaseSchedule(week.week).entries.find(e=>e.day===day);
+ const item=tail<0?{day,source:slot?.date||ownDay(week.week,(day+6)%7),light:!!slot?.light}:original.pending[index+tail];
+ const seq=insertPostponed({...base,from:rows[0].date},index,item,splitDays());
+ if(!validCoachSequence(seq)){toast("The saved workout list is full. Finish a session before restoring another.");return}
+ if(saveTrainingSettings({coachSequence:seq}))toast(workoutLabel(day)+" restored on "+ownLabel(date)+".");
+}
 function missedWorkoutHTML(){
  if(trainingMode()==="own"||state.draft)return "";
  const w=weekSchedule(),candidates=missedCandidates(),label=d=>new Date(d+"T12:00:00").toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
  if(!candidates.length&&!w.missed.length)return "";
- const summary=w.missed.length?'<p>'+esc(w.note.endsWith("Your normal schedule resumes next week.")&&state.coachSequence&&unfinishedSequence()?carryNote(w):w.note)+'</p><div class="list">'+w.entries.filter(r=>r.date>=today()&&!completedTemplateDays().has(r.day)).map(r=>'<div class="row"><b>'+esc(label(r.date))+'</b><small>'+esc(workoutLabel(workoutDay(r)))+(r.light?' · lighter':'')+'</small></div>').join("")+'</div><details><summary>Reported missed workouts</summary>'+w.missed.map(m=>'<p class="compact">'+esc(label(m.date))+' · '+esc(E.missedReasons[m.reason])+'</p>').join("")+'</details>':'<p class="muted compact">Tell the coach if you cannot train today or missed an earlier session. Both weights and cardio are cancelled for that date.</p>';
+ const done=completedTemplateDays(),rows=w.entries.filter(r=>r.date>=today()&&!done.has(r.day));
+ const summary=w.missed.length?'<p>'+esc(w.note.endsWith("Your normal schedule resumes next week.")&&state.coachSequence&&unfinishedSequence()?carryNote(w):w.note)+'</p><div class="list">'+rows.map(r=>'<div class="row"><b>'+esc(label(r.date))+'</b><small>'+esc(workoutLabel(workoutDay(r)))+(r.light?' · lighter':'')+'</small></div>').join("")+'</div>'+postponedWorkoutControl(w,rows)+'<details><summary>Reported missed workouts</summary>'+w.missed.map(m=>'<p class="compact">'+esc(label(m.date))+' · '+esc(E.missedReasons[m.reason])+'</p>').join("")+'</details>':'<p class="muted compact">Tell the coach if you cannot train today or missed an earlier session. Both weights and cardio are cancelled for that date.</p>';
  return '<section class="card"><h2>'+ (w.missed.length?'Adjusted training week':'Missed a workout?')+'</h2>'+summary+(candidates.length?'<button class="alternative" onclick="toggleMissedWorkout()">'+(missedOpen?'Close':'I missed / cannot do a workout')+'</button>':'')+(missedOpen&&candidates.length?'<div class="stack"><label>Workout day<select id="missedDate">'+candidates.slice().reverse().map(r=>'<option value="'+esc(r.date)+'">'+esc(label(r.date))+'</option>').join("")+'</select></label><label>Reason<select id="missedReason">'+Object.entries(E.missedReasons).map(([v,t])=>'<option value="'+v+'">'+esc(t)+'</option>').join("")+'</select></label><label>Availability<select id="missedFlex">'+Object.entries(E.missedFlex).map(([v,t])=>'<option value="'+v+'">'+esc(t)+'</option>').join("")+'</select></label><label class="check"><input id="missedTwoRest" type="checkbox"> Keep two days off weights in every seven for this replan</label><button class="primary" onclick="reportMissedWorkout()">Replan my week</button></div>':'')+(w.missed.length?'<label>Availability for the rest of this week<select id="remainingMissedFlex" onchange="changeMissedAvailability(this.value)">'+Object.entries(E.missedFlex).map(([v,t])=>'<option value="'+v+'" '+(v===w.missed.at(-1).flex?"selected":"")+'>'+esc(t)+'</option>').join("")+'</select></label><label class="check"><input id="remainingTwoRest" type="checkbox" '+(w.twoRest?"checked":"")+'> Keep two days off weights in every seven for this replan</label><button onclick="changeMissedAvailability(document.getElementById(\'remainingMissedFlex\').value)">Replan remaining workouts</button>':"")+(w.missed.length?'<button class="subtle" onclick="undoMissedWeek()">Return to normal schedule</button>':'')+'</section>';
 }
 function toggleMissedWorkout(){missedOpen=!missedOpen;render()}
@@ -3372,13 +3435,17 @@ function repairPostponedWorkout(athlete){
  if(!seq||seq.version!==undefined||!validCoachSequence(seq)||!athlete.profile?.days||
     !sameCoachSchedule(seq.schedule,coachPreferences(athlete.profile)))return;
  const week=athlete.weekSchedules?.find(w=>w.week===ownWeek(seq.from));
- if(!week?.missed.length||week.rolling||week.dropped.length||week.signature!==[...seq.schedule.days].sort((a,b)=>a-b).join(","))return;
+ if(!week?.missed.length||week.dropped.length||week.signature!==[...seq.schedule.days].sort((a,b)=>a-b).join(","))return;
  const order=[...seq.schedule.days].sort((a,b)=>(a+6)%7-(b+6)%7);
  const done=E.completedTemplateDays(week,athlete.sessions||[],athlete.history,ownDay(seq.from,-1));
  const slots=week.entries.filter(e=>e.date>=seq.from&&!done.has(e.day)).sort((a,b)=>a.date.localeCompare(b.date));
- if(slots.length<2||slots[0].date!==seq.from||seq.next!==order[0])return;
- const count=slots.length-1,items=seq.pending.slice(0,count);
- if(items.length!==count||seq.pending.length>=80||seq.pending.slice(count).some(e=>!e.source||e.source<=ownDay(week.week,6)))return;
+ if(slots.length<2||slots[0].date!==seq.from&&!week.missed.some(m=>m.date===seq.from))return;
+ if(week.rolling&&(slots.length+done.size!==order.length||order.filter(d=>!done.has(d)).some((d,i)=>d!==slots[i]?.day)))return;
+ const count=slots.length-1,items=Array.from({length:count},(_,i)=>sequenceItem(seq,i,order));
+ // Some saves keep just the next template number. Expand the recurring part
+ // before comparing the split or inserting the lost occurrence.
+ const nextRound=seq.pending.length>count?seq.next:sequenceItem(seq,count,order).day;
+ if(nextRound!==order[0]||seq.pending.length>=80||seq.pending.slice(count).some(e=>!e.source||e.source<=ownDay(week.week,6)))return;
  const selected=slots.findIndex(e=>e.day===items[0].day);
  if(selected<1)return;
  const expected=[slots[selected],...slots.slice(1).filter((_,i)=>i+1!==selected)];
@@ -3389,14 +3456,15 @@ function repairPostponedWorkout(athlete){
  const original=expected.every((e,i)=>items[i].source===nominal(e));
  // Some older carry-overs saved the template alone. The completed earlier
  // templates and a full, ordered week must corroborate an undated prefix.
- const undated=items.every(e=>!e.source)&&seq.pending.length===count&&slots.length+done.size===order.length&&
+ const undated=items.some(e=>!e.source)&&seq.pending.length<=count&&
+  expected.every((e,i)=>!items[i].source||[e.date,nominal(e)].includes(items[i].source))&&slots.length+done.size===order.length&&
   order.filter(d=>!done.has(d)).every((d,i)=>d===slots[i]?.day);
  if(!rearranged&&!original&&!undated)return;
  const logs=(athlete.sessions||[]).filter(s=>s.kind==="planned"&&s.sets>0&&s.date>=seq.from).sort((a,b)=>a.date.localeCompare(b.date));
  if(logs.length>count||logs.some((s,i)=>s.day!==items[i].day)||
     logs.length===count&&athlete.draft?.kind==="planned")return;
  const displaced=slots[0],item={day:displaced.day,source:rearranged?displaced.date:nominal(displaced),light:displaced.light};
- athlete.coachSequence={...seq,version:2,pending:[...items,item,...seq.pending.slice(count)]};
+ athlete.coachSequence=insertPostponed(seq,count,item,order);
 }
 function reviewLegacyRecords(athlete){
  repairPostponedWorkout(athlete);

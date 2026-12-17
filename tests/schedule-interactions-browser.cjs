@@ -229,6 +229,61 @@ const server=http.createServer((req,res)=>{
    assert.deepEqual(await forecast(),expected);assert.equal(await savedRecords(),oldRecords);
    assert(await page.evaluate(()=>{const once=JSON.stringify(state);reviewLegacyRecords(state);return validBackup(state)&&JSON.stringify(state)===once}));
   }
+  const loadQueue=async(saved,queue)=>{
+   const old=structuredClone(saved);
+   old.coachSequence={schedule:{days:[1,2,3,4,5],splitPreference:'ppl'},from:'2026-12-17',...queue};
+   await page.evaluate(old=>localStorage.setItem(KEY,JSON.stringify(old)),old);await page.reload();await page.evaluate(()=>go('Today'));
+  };
+  // The same three displayed rows can come from a compact recurring queue.
+  for(const queue of [{pending:[{day:4}],next:5},{pending:[],next:4},{from:'2026-12-16',pending:[{day:4,source:'2026-12-18'}],next:5}]){
+   await loadQueue(baseline,queue);
+   assert.deepEqual(await forecast(),expected);assert.equal(await savedRecords(),oldRecords);
+  }
+  console.log('PASS compact and partly dated pre-update queues automatically recover Saturday Legs');
+  // A previously saved calendar edit can have this pattern too. Respect the edit
+  // until the athlete requests the correction for a specific date.
+  const compact={version:2,pending:[{day:4}],next:5};
+  await loadQueue(baseline,compact);
+  assert.match(await summary.innerText(),/Sat 19 Dec\s+Push · Mon plan/);
+  await summary.getByRole('button',{name:'Restore Legs on Sat 19 Dec'}).click();
+  assert.deepEqual(await forecast(),expected);assert.equal(await savedRecords(),oldRecords);
+  const stored=await page.evaluate(()=>localStorage.getItem(KEY));
+  await page.evaluate(()=>restoreAdjustedWorkout('2026-12-19',3));
+  assert.equal(await page.evaluate(()=>localStorage.getItem(KEY)),stored);
+  await page.reload();assert.deepEqual(await forecast(),expected);
+  await page.evaluate(()=>go('Train'));
+  await page.getByRole('button',{name:'Replan remaining workouts'}).click();
+  assert.deepEqual(await forecast(),expected);
+  console.log('PASS restoring from the adjusted week updates the schedule, survives reload and replan, and ignores duplicate taps');
+  await loadQueue(baseline,compact);
+  await summary.getByText('Restore a postponed workout',{exact:true}).click();
+  await summary.locator('#postponedDate').selectOption('2026-12-19');
+  await summary.locator('#postponedDay').selectOption('3');
+  await summary.getByRole('button',{name:'Restore workout',exact:true}).click();
+  assert.deepEqual(await forecast(),expected);assert.equal(await savedRecords(),oldRecords);
+  await loadQueue(baseline,{...compact,pending:[{day:4},{day:5},{day:1},{day:3,source:'2026-12-16',light:true}],next:2});
+  await summary.getByRole('button',{name:'Restore Legs on Sat 19 Dec'}).click();
+  assert.deepEqual(await forecast(),expected);
+  assert(await page.evaluate(()=>state.coachSequence.pending.map(e=>e.day).join() === '4,5,3,1' && state.coachSequence.pending[2].light));
+  await loadQueue(baseline,compact);
+  assert(await page.evaluate(()=>{
+   const old=localStorage.getItem(KEY),fn=Storage.prototype.setItem;
+   try{Storage.prototype.setItem=()=>{throw Error('full')};restoreAdjustedWorkout('2026-12-19',3)}
+   finally{Storage.prototype.setItem=fn}
+   return localStorage.getItem(KEY)===old&&state.coachSequence.next===5&&validBackup(state);
+  }));
+  await loadQueue(baseline,{version:2,from:'2026-12-19',pending:[{day:1},{day:5,source:'2026-12-22',light:true}],next:2});
+  const future=await forecast();
+  await summary.getByText('Restore a postponed workout',{exact:true}).click();
+  await summary.locator('#postponedDate').selectOption('2026-12-19');
+  await summary.locator('#postponedDay').selectOption('2');
+  await summary.getByRole('button',{name:'Restore workout',exact:true}).click();
+  const after=await forecast();
+  assert.deepEqual(after.slice(0,2),future.slice(0,2));
+  assert.deepEqual(after.slice(2).map(x=>x[1]),[2,future[2][1],future[3][1]]);
+  assert(await page.evaluate(()=>state.coachSequence.pending.some(e=>e.source==='2026-12-22'&&e.day===5&&e.light)));
+  await loadQueue(baseline,{pending:[{day:4}],next:5});
+  console.log('PASS date selection, preservation of a held lighter session and rollback on failed storage');
   const migrationChecks=await page.evaluate(baseline=>{
    const old={...baseline,coachSequence:{schedule:coachPreferences(),from:'2026-12-17',
     pending:[{day:4,source:'2026-12-17'},{day:5,source:'2026-12-18'}],next:1}};
